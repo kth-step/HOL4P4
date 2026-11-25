@@ -247,6 +247,96 @@ Proof
  fs [listTheory.EL_restricted]
 QED
 
+(* The number of hs.next expressions, which an unreduced stack index can replace by a larger call *)
+Definition e_next_count_def:
+ (e_next_count (e_next e) = e_next_count e + 1) /\
+ (e_next_count (e_acc e x) = e_next_count e) /\
+ (e_next_count (e_unop unop e) = e_next_count e) /\
+ (e_next_count (e_cast cast e) = e_next_count e) /\
+ (e_next_count (e_binop e1 binop e2) = e_next_count e1 + e_next_count e2) /\
+ (e_next_count (e_concat e1 e2) = e_next_count e1 + e_next_count e2) /\
+ (e_next_count (e_slice e1 e2 e3) = e_next_count e1 + e_next_count e2 + e_next_count e3) /\
+ (e_next_count (e_index e1 e2) = e_next_count e1 + e_next_count e2) /\
+ (e_next_count (e_call funn e_l) = e_l_next_count e_l) /\
+ (e_next_count (e_select e s_l_x_l x) = e_next_count e) /\
+ (e_next_count (e_struct x_e_l) = x_e_l_next_count x_e_l) /\
+ (e_next_count (e_header boolv x_e_l) = x_e_l_next_count x_e_l) /\
+ (e_next_count (e_saved e v) = e_next_count e) /\
+ (e_next_count _ = 0) /\
+ (e_l_next_count [] = 0) /\
+ (e_l_next_count (e::e_l) = e_next_count e + e_l_next_count e_l) /\
+ (x_e_l_next_count [] = 0) /\
+ (x_e_l_next_count ((x:x, e)::x_e_l) = e_next_count e + x_e_l_next_count x_e_l)
+End
+
+Theorem e_l_next_count_mem:
+!e e_l. MEM e e_l ==> e_next_count e <= e_l_next_count e_l
+Proof
+Induct_on ‘e_l’ >>
+rw[e_next_count_def] >>
+res_tac >>
+decide_tac
+QED
+
+Theorem x_e_l_next_count_mem:
+!e x_e_l. MEM e (MAP SND x_e_l) ==> e_next_count e <= x_e_l_next_count x_e_l
+Proof
+Induct_on ‘x_e_l’ >-
+ rw[] >>
+Cases >>
+rw[e_next_count_def] >>
+res_tac >>
+decide_tac
+QED
+
+Theorem e_unred_index_next_count:
+!e e'.
+e_unred_index e = SOME e' ==>
+e_next_count e' <= e_next_count e /\
+(e_next_count e' = e_next_count e ==> e_size e' < e_size e)
+Proof
+recInduct e_unred_index_ind >>
+rw[e_unred_index_def, e_size_def, e_next_count_def] >>
+gvs[AllCaseEqs(), e_next_count_def] >>
+res_tac >>
+decide_tac
+QED
+
+Theorem extract_into_next_SOME:
+!f e f' e'.
+extract_into_next f e = SOME (f', e') <=>
+e = e_next e' /\ extract_next_method f = SOME f'
+Proof
+rpt gen_tac >>
+Cases_on ‘e’ >>
+gvs[extract_into_next_def, AllCaseEqs()] >>
+eq_tac >>
+rw[]
+QED
+
+(* The method for hs.next has no method for hs.next *)
+Theorem extract_next_method_next:
+!funn funn'.
+extract_next_method funn = SOME funn' ==>
+extract_next_method funn' = NONE
+Proof
+rw[extract_next_method_def] >>
+rw[extract_next_method_def]
+QED
+
+(* The argument hs.next has a stack index that is not a value *)
+Theorem extract_into_next_unred_index:
+!f e x.
+extract_into_next f e = SOME x ==>
+?e'. e_unred_index e = SOME e'
+Proof
+rpt strip_tac >>
+Cases_on ‘e’ >>
+gvs[extract_into_next_def, e_unred_index_def] >>
+Cases_on ‘e_unred_index e'’ >>
+simp[]
+QED
+
 Theorem unred_arg_index_in_range:
  !d_l e_l i. unred_arg_index d_l e_l = SOME i ==> i < LENGTH e_l
 Proof
@@ -525,8 +615,8 @@ Cases_on ‘d’ >> (
 QED
 
 Theorem save_arg_SOME:
-!gsl ss e e'.
-save_arg gsl ss e = SOME e' ==>
+!gsl ss e i random_oracle e' i_opt.
+save_arg gsl ss e i random_oracle = SOME (e', i_opt) ==>
 ?v. e' = e_saved e v
 Proof
 rpt strip_tac >>
@@ -534,9 +624,120 @@ gvs[save_arg_def, AllCaseEqs()]
 QED
 
 Theorem save_arg_APPEND:
-!gsl ss e. save_arg gsl ss e = save_arg (ss ++ gsl) [] e
+!gsl ss e i random_oracle. save_arg gsl ss e i random_oracle = save_arg (ss ++ gsl) [] e i random_oracle
 Proof
 simp[save_arg_def]
+QED
+
+Theorem lval_unred_index_lookup_lval:
+!lval e ss.
+lval_unred_index lval = SOME e ==>
+lookup_lval ss lval = NONE
+Proof
+Induct_on ‘lval’ >> (
+ rw[lval_unred_index_def, lookup_lval_def]
+) >> (
+ Cases_on ‘lval_unred_index lval’ >> (
+  gvs[]
+ ) >>
+ Cases_on ‘e’ >> (
+  gvs[is_const_def] >>
+  rpt CASE_TAC
+ )
+)
+QED
+
+Theorem lval_unred_index_lval_oob:
+!lval e ss.
+lval_unred_index lval = SOME e ==>
+~lval_oob ss lval
+Proof
+Induct_on ‘lval’ >> (
+ rw[lval_unred_index_def, lval_oob_def]
+) >> (
+ gvs[AllCaseEqs()] >>
+ res_tac >>
+ imp_res_tac lval_unred_index_lookup_lval >>
+ gvs[is_const_def] >>
+ rpt CASE_TAC >>
+ gvs[is_const_def]
+)
+QED
+
+Theorem lval_unred_index_assign:
+!lval e ss v.
+lval_unred_index lval = SOME e ==>
+assign ss v lval = NONE
+Proof
+Induct_on ‘lval’ >> (
+ rw[lval_unred_index_def, assign_def]
+) >> (
+ Cases_on ‘lval_unred_index lval’ >> (
+  gvs[]
+ ) >>
+ imp_res_tac lval_unred_index_lval_oob >>
+ imp_res_tac lval_unred_index_lookup_lval >>
+ gvs[lval_oob_def] >>
+ rpt CASE_TAC >>
+ gvs[is_const_def]
+)
+QED
+
+Theorem lval_oob_assign:
+!lval ss v.
+lval_oob ss lval ==>
+assign ss v lval = SOME ss
+Proof
+Induct_on ‘lval’ >> (
+ rw[lval_oob_def, assign_def]
+) >> (
+ gvs[AllCaseEqs()]
+)
+QED
+
+Theorem lookup_lval_read_lval:
+!lval ss v i random_oracle.
+lookup_lval ss lval = SOME v ==>
+read_lval ss lval i random_oracle = SOME (v, i)
+Proof
+Induct_on ‘lval’ >> (
+ rw[lookup_lval_def, read_lval_def] >>
+ gvs[AllCaseEqs()] >>
+ res_tac >>
+ simp[]
+)
+QED
+
+Theorem save_arg_read_lval:
+!gsl ss e i random_oracle e' i_opt.
+save_arg gsl ss e i random_oracle = SOME (e', i_opt) ==>
+?lval v i'.
+ get_lval_of_e e = SOME lval /\
+ read_lval (ss ++ gsl) lval i random_oracle = SOME (v, i') /\
+ e' = e_saved e v
+Proof
+rw[save_arg_def] >>
+gvs[AllCaseEqs()] >>
+imp_res_tac lookup_lval_read_lval >>
+simp[]
+QED
+
+Theorem lval_unred_index_read_lval:
+!lval e ss i random_oracle.
+lval_unred_index lval = SOME e ==>
+read_lval ss lval i random_oracle = NONE
+Proof
+Induct_on ‘lval’ >> (
+ rw[lval_unred_index_def, read_lval_def]
+) >> (
+ Cases_on ‘lval_unred_index lval’ >> (
+  gvs[]
+ ) >>
+ Cases_on ‘e’ >> (
+  gvs[is_const_def] >>
+  rpt CASE_TAC
+ )
+)
 QED
 
 Theorem index_not_const_NONE:
@@ -2548,7 +2749,8 @@ Definition zero_val_from_tau_def:
   v_struct ((x0, zero_val_from_tau t0)::(MAP (λ(x,t). (x, zero_val_from_tau t)) xtl))) /\
  (zero_val_from_tau (tau_xtl struct_ty_header []) =  v_header F []) /\
  (zero_val_from_tau (tau_xtl struct_ty_header ((x0,t0)::xtl)) =
-   v_header F ((x0,zero_val_from_tau t0)::(MAP (λ(x,t). (x, zero_val_from_tau t)) xtl)))
+   v_header F ((x0,zero_val_from_tau t0)::(MAP (λ(x,t). (x, zero_val_from_tau t)) xtl))) /\
+ (zero_val_from_tau (tau_stack t n) = v_stack (REPLICATE n (zero_val_from_tau t)) 0)
 End
 
 Theorem bits_LENGTH:
@@ -2603,49 +2805,11 @@ assign scope_list v lval = SOME scope_list' ==>
 LENGTH scope_list' = LENGTH scope_list
 Proof
 Induct_on ‘lval’ >> (
- fs[assign_def]
-) >| [
- rpt strip_tac >>
- Cases_on ‘find_topmost_map scope_list v’ >> (
-  fs[]
- ) >>
- PairCases_on ‘x’ >>
- fs[] >>
- Cases_on ‘lookup_out scope_list v’ >> (
-  fs[]
- ) >>
- metis_tac[listTheory.LENGTH_LUPDATE],
-
- rpt strip_tac >>
- Cases_on ‘lookup_lval scope_list lval’ >> (
-  fs[]
- ) >>
- Cases_on ‘x’ >> (
-  fs[]
- ) >> (
-  Cases_on ‘INDEX_OF s (MAP FST l)’ >> (
-   fs[]
-  ) >>
-  res_tac
- ),
-
- rpt strip_tac >>
- Cases_on ‘v’ >> (
-  fs[]
- ) >>
- Cases_on ‘lookup_lval scope_list lval’ >> (
-  fs[]
- ) >>
- Cases_on ‘x’ >> (
-  fs[]
- ) >>
- Cases_on ‘assign_to_slice p p' e0 e’ >> (
-  fs[]
- ) >>
- res_tac,
-
- metis_tac[]
-]
+ rw[assign_def] >>
+ gvs[AllCaseEqs()] >>
+ res_tac
+) >>
+metis_tac[listTheory.LENGTH_LUPDATE]
 QED
 
 (*************************)
@@ -2661,6 +2825,8 @@ p_tau =
  | p_tau_bot
  (* Note that structs can be type-parametrized *)
  | p_tau_xtl struct_ty ((x#p_tau) list)
+ (* Header stack of the given size *)
+ | p_tau_stack p_tau num_exp
  (* The string is the name of the extern object *)
  | p_tau_ext string
  (* The string is the name of the programmable block *)
@@ -2682,6 +2848,9 @@ Definition deparameterise_tau_def:
   | p_tau_xtl struct_ty fields =>
    deparameterise_x_taus fields >>= \fields'.
    SOME (tau_xtl struct_ty fields')
+  | p_tau_stack p_tau' num_exp =>
+   deparameterise_tau p_tau' >>= \tau.
+   SOME (tau_stack tau num_exp)
   | p_tau_ext ext_name => SOME tau_ext
   | p_tau_blk blk_name => NONE
   | p_tau_pkg pkg_name => NONE
@@ -2708,6 +2877,7 @@ Definition parameterise_tau_def:
   | tau_bot => p_tau_bot
   | tau_xtl struct_ty fields =>
    (p_tau_xtl struct_ty (parameterise_x_taus fields))
+  | tau_stack tau num_exp => p_tau_stack (parameterise_tau tau) num_exp
   | tau_ext => p_tau_ext "") /\
 (parameterise_x_taus [] = []) /\
 (parameterise_x_taus ((name, tau)::t) = ((name, parameterise_tau tau)::(parameterise_x_taus t)))
