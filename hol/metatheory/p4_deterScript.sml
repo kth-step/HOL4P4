@@ -137,6 +137,48 @@ QED
 
 
 
+(* An l-value with a stack index that is not a value has no value *)
+Theorem e_unred_index_get_lval_of_e[local]:
+!e e'' lval.
+e_unred_index e = SOME e'' /\
+get_lval_of_e e = SOME lval ==>
+?e'. lval_unred_index lval = SOME e'
+Proof
+recInduct e_unred_index_ind >>
+rw[e_unred_index_def, get_lval_of_e_def] >> (
+ gvs[AllCaseEqs(), lval_unred_index_def]
+) >>
+Cases_on ‘lval_unred_index lval'’ >> (
+ simp[]
+)
+QED
+
+Theorem e_unred_index_save_arg[local]:
+!e e'' gsl ss i random_oracle.
+e_unred_index e = SOME e'' ==>
+save_arg gsl ss e i random_oracle = NONE
+Proof
+rw[save_arg_def] >>
+Cases_on ‘get_lval_of_e e’ >> (
+ simp[]
+) >>
+imp_res_tac e_unred_index_get_lval_of_e >>
+imp_res_tac lval_unred_index_lookup_lval >>
+imp_res_tac lval_unred_index_read_lval >>
+simp[]
+QED
+
+Theorem extract_into_next_save_arg[local]:
+!f e x gsl ss i random_oracle.
+extract_into_next f e = SOME x ==>
+save_arg gsl ss e i random_oracle = NONE
+Proof
+rpt strip_tac >>
+imp_res_tac extract_into_next_unred_index >>
+imp_res_tac e_unred_index_save_arg >>
+simp[]
+QED
+
 (*determinism proof of expressions*)
 
 val det_call_newframe_tac =
@@ -206,6 +248,105 @@ IMP_RES_TAC lemma_MAP2 >>
 `i = i''` by METIS_TAC [ option_case_def]>> rw[] >> rfs[] >>
 gvs[same_frame_exp_def];
 
+(* An argument is saved in one way only, and not at all with an unreduced index *)
+val det_call_save_tac =
+det_call_same_index_tac >>
+imp_res_tac e_unred_index_save_arg >>
+gvs[save_arg_def, AllCaseEqs()];
+
+(* An extract into hs.next has no argument to save *)
+val det_call_extract_save_tac =
+det_call_same_index_tac >>
+imp_res_tac extract_into_next_save_arg >>
+gvs[];
+
+(* The argument hs.next of an extract method is not reduced by its index *)
+val det_call_extract_index_tac =
+`SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list) =
+SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list') ` by METIS_TAC [SOME_EL,SOME_11] >>
+rw[] >>
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+IMP_RES_TAC lemma_MAP2 >>
+gvs[];
+
+(* Both reductions are of the unreduced index of the same argument *)
+val det_call_index_tac =
+det_call_same_index_tac >>
+imp_res_tac unred_arg_index_in_range >>
+imp_res_tac EL_MEM >>
+res_tac >>
+fs[det_exp_def] >>
+res_tac >>
+gvs[same_frame_exp_def];
+
+(* The call case of P4_exp_det, also used for the index call that hs.next reduces to *)
+Theorem det_exp_call[local]:
+!(ty:'a itself) l.
+ (det_exp_list l ty /\ !e e''. MEM e l /\ e_unred_index e = SOME e'' ==> det_exp e'' ty) ==>
+ !f. det_exp (e_call f l) ty
+Proof
+STRIP_TAC >>
+GEN_TAC >>
+STRIP_TAC >>
+GEN_TAC >>
+SIMP_TAC (srw_ss()) [det_exp_def] >>
+REPEAT STRIP_TAC >>
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+RW_TAC (srw_ss()) []  >| [
+
+(* e'' by call_newframe *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_tac,
+ det_call_newframe_other_tac,
+ det_call_newframe_other_tac,
+ det_call_newframe_other_tac,
+ det_call_newframe_other_tac
+]
+,
+(* e'' by call_args *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_args_tac,
+ det_call_same_index_tac,
+ det_call_same_index_tac,
+ det_call_same_index_tac
+]
+,
+(* e'' by call_save *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_same_index_tac,
+ det_call_same_index_tac,
+ det_call_save_tac,
+ det_call_extract_save_tac
+]
+,
+(* e'' by call_index *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_same_index_tac,
+ det_call_save_tac,
+ det_call_index_tac,
+ det_call_extract_index_tac
+]
+,
+(* e'' by call_extract_next *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_same_index_tac,
+ det_call_extract_save_tac,
+ det_call_extract_index_tac,
+ det_call_same_index_tac
+]
+]
+QED
+
 Theorem P4_exp_det:
  ! (ty:'a itself) .
 (!  e .          det_exp e ty) /\
@@ -215,7 +356,16 @@ Theorem P4_exp_det:
 Proof
 
 STRIP_TAC >>
-Mutual.MUTUAL_INDUCT_TAC e_mutual_induction >|[
+(* Strengthened with the index that e_call_index reduces *)
+‘(!e. det_exp e ty /\ !e''. e_unred_index e = SOME e'' ==> det_exp e'' ty) /\
+ (!l1. det_exp_list l1 ty /\ !e e''. MEM e l1 /\ e_unred_index e = SOME e'' ==> det_exp e'' ty) /\
+ (!l2. det_strexp_list l2 ty) /\
+ (!tup. det_strexp_tup tup ty)’ suffices_by (
+ simp[]
+) >>
+Mutual.MUTUAL_INDUCT_TAC e_mutual_induction >> (
+ fs[e_unred_index_def]
+) >|[
 
 (*****************************)
 (*       e_v case            *)
@@ -326,7 +476,7 @@ OPEN_EXP_RED_TAC ``(e_binop a b c)`` >>
 RW_TAC (srw_ss()) [] >>
 IMP_RES_TAC lemma_v_red_forall >>
 FULL_SIMP_TAC (srw_ss()) [det_exp_def,lemma_v_red_forall, same_frame_exp_def, option_case_def] >>
-FULL_SIMP_TAC (srw_ss()) [is_short_circuitable_def] )
+FULL_SIMP_TAC (srw_ss()) [is_short_circuitable_def, v_composite_def] )
 ,
 
 (*****************************)
@@ -356,38 +506,51 @@ FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def]
 ,
 
 (*****************************)
+(*         e_index           *)
+(*****************************)
+reverse conj_tac >- (
+ rpt strip_tac >>
+ gvs[AllCaseEqs()]
+) >>
+NTAC 2 (SIMP_TAC (srw_ss()) [det_exp_def] >>
+REPEAT STRIP_TAC >>
+OPEN_EXP_RED_TAC ``e_index e e'`` >>
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+RW_TAC (srw_ss()) []) >>
+FULL_SIMP_TAC (srw_ss()) [det_exp_def,lemma_v_red_forall, same_frame_exp_def] >>
+RES_TAC >>
+FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >> (
+ gvs[stack_el_oob_def, oEL_THM]
+)
+,
+
+(*****************************)
+(*         e_next            *)
+(*****************************)
+conj_tac >- (
+ NTAC 2 (SIMP_TAC (srw_ss()) [det_exp_def] >>
+ REPEAT STRIP_TAC >>
+ OPEN_EXP_RED_TAC ``e_next e`` >>
+ REV_FULL_SIMP_TAC (srw_ss()) [] >>
+ RW_TAC (srw_ss()) []) >>
+ FULL_SIMP_TAC (srw_ss()) [det_exp_def,lemma_v_red_forall, same_frame_exp_def] >>
+ RES_TAC >>
+ FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def]
+) >>
+rpt strip_tac >>
+gvs[AllCaseEqs()] >>
+irule det_exp_call >>
+gvs[det_exp_list_def]
+,
+
+(*****************************)
 (*    e_func_call            *)
 (*****************************) 
-SIMP_TAC (srw_ss()) [det_exp_def] >>
-REPEAT STRIP_TAC >>
-OPEN_EXP_RED_TAC ``(e_call s l)`` >>
-REV_FULL_SIMP_TAC (srw_ss()) [] >>
-RW_TAC (srw_ss()) []  >| [
-
-(* e'' by call_newframe *)
-OPEN_EXP_RED_TAC ``(e_call s l)`` >>
-RW_TAC (srw_ss()) [] >| [
- det_call_newframe_tac,
- det_call_newframe_other_tac,
- det_call_newframe_other_tac
-]
-,
-(* e'' by call_args *)
-OPEN_EXP_RED_TAC ``(e_call s l)`` >>
-RW_TAC (srw_ss()) [] >| [
- det_call_newframe_other_tac,
- det_call_args_tac,
- det_call_same_index_tac
-]
-,
-(* e'' by call_save *)
-OPEN_EXP_RED_TAC ``(e_call s l)`` >>
-RW_TAC (srw_ss()) [] >| [
- det_call_newframe_other_tac,
- det_call_same_index_tac,
- det_call_same_index_tac
-]
-]
+rpt strip_tac >>
+irule det_exp_call >>
+rpt strip_tac >>
+res_tac >>
+fs[]
 ,
 
 (*****************************)
@@ -533,7 +696,8 @@ FULL_SIMP_TAC list_ss [det_exp_list_def]
 (*****************************)
 FULL_SIMP_TAC list_ss [det_exp_list_def] >>
 REPEAT STRIP_TAC >>
-rw []
+rw [] >>
+res_tac
 ,
 
 (*****************************)
@@ -591,6 +755,7 @@ QED
 (**************************************************)
 (**************************************************)
 
+(* No assignment to an l-value with a stack index that is not a value *)
 Theorem P4_stmt_det:
  !stmt ty. det_stmt stmt ty
 Proof 
@@ -636,7 +801,10 @@ rw[] >>
 ASSUME_TAC P4_exp_det >>
 fs [det_exp_def]  >>
 RES_TAC >>
-fs [same_frame_exp_def]
+fs [same_frame_exp_def] >> (
+ imp_res_tac lval_unred_index_assign >>
+ gvs[]
+)
 
 ,
 

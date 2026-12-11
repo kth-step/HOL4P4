@@ -382,7 +382,8 @@ QED
 val co_wf_arg_def = Define ‘
 co_wf_arg d x (ts_curr_local: t_scope list) passed_tslg pre_ts T_e =                         
 (is_d_out d ⇒ ∃ t lval.  lookup_map ts_curr_local (varn_name x) = SOME (t, SOME lval) ∧
-                            lval_typ (passed_tslg,pre_ts) T_e lval (t_tau t) ) ’;
+                            lval_typ (passed_tslg,pre_ts) T_e lval (t_tau t) ∧
+                            lval_unred_index lval = NONE ) ’;
 
 
 

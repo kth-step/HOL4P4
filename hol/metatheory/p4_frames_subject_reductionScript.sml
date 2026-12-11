@@ -1932,10 +1932,11 @@ QED
 
 Theorem lval_typ_any_order_f[local]:
 ∀ order order' funn funn'  delta l tau  tslg tsl h.
-lval_typ (tslg,tsl) ( order , funn   , delta ) l (t_tau tau) ⇒
+lval_typ (tslg,tsl) ( order , funn   , delta ) l (t_tau tau) ∧
+lval_unred_index l = NONE ⇒
 lval_typ (tslg,tsl) ( order' , funn' , delta ) l (t_tau tau)
 Proof
-Induct_on ‘l’ >> gvs[] >>
+Induct_on ‘l’ >> gvs[lval_unred_index_def] >>
 REPEAT STRIP_TAC >>
 SIMP_TAC list_ss [Once lval_typ_cases] >| [
   OPEN_LVAL_TYP_TAC “(lval_varname v)” >>
@@ -1951,6 +1952,19 @@ SIMP_TAC list_ss [Once lval_typ_cases] >| [
   ,
   OPEN_LVAL_TYP_TAC “(lval_slice l e0 e)” >> gvs[] >>
   METIS_TAC []
+  ,
+  (* Header stack element *)
+  OPEN_LVAL_TYP_TAC “(lval_index l e)” >>
+  gvs[AllCaseEqs()] >>
+  Cases_on ‘e’ >> (
+   gvs[is_const_def]
+  ) >>
+  gvs[Once e_typ_cases] >>
+  simp[Once e_typ_cases] >>
+  METIS_TAC []
+  ,
+  (* An unresolved hs.next has an index that is not a value *)
+  gvs[AllCaseEqs()]
   ,
   OPEN_LVAL_TYP_TAC “(lval_paren l)” >> gvs[] >>
   METIS_TAC []     
@@ -2549,9 +2563,10 @@ type_scopes_list gscope tslg ∧
           
 (∀x t' lop.
           ALOOKUP (LAST h') x = SOME (t',SOME lop) ⇒
-          lval_typ (tslg,h) T_e  lop (t_tau t')) ∧
+          lval_typ (tslg,h) T_e  lop (t_tau t') ∧
+          lval_unred_index lop = NONE) ∧
 
-lookup_map [LAST curr_local] (varn_name x) = SOME (v,SOME lval)  ⇒
+lookup_map [LAST curr_local] (varn_name x) = SOME (v,SOME lval) ⇒
 
 ∃ assigned_sc scopest_sep gscope_sep.
                  assign (pre_local ⧺ gscope) v lval = SOME (assigned_sc) ∧
@@ -2667,7 +2682,7 @@ Cases_on ‘is_d_none_in h1’ >> gvs[] >| [
                  LENGTH assigned_sc =  LENGTH pre_local + LENGTH gscope ’ >-(
         ASSUME_TAC copyout_assign_exists >> 
         FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘curr_local’, ‘pre_local’, ‘h''’,‘h'’, ‘T_e’, ‘h0’,‘x'0’, ‘x'’, ‘tslg’, ‘gscope’])) >>
-        gvs[] >> IMP_RES_TAC type_scopes_list_LENGTH >> gvs[] >> METIS_TAC []
+        gvs[] >> IMP_RES_TAC type_scopes_list_LENGTH >> gvs[] >> srw_tac [SatisfySimps.SATISFY_ss][]
         ) >>
       
       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [ ‘h'’, ‘h''’, ‘T_e’, ‘tslg’, ‘n’,‘x’, ‘curr_local’, ‘scopest_sep’, ‘gscope_sep’])) >>
