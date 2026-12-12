@@ -171,7 +171,7 @@ val v1model_dict = listSyntax.mk_list (map mk_pair v1model_items_sorted, mk_prod
 fun transform_actx arch dict actx =
  let
   val dict' = rhs $ concl $ EVAL “add_varnames_actx ^dict ^actx”
-  val (_, _, _, input_f, _, _, _, apply_table_f, _, _) = dest_actx actx
+  val (_, _, _, input_f, _, _, _, apply_table_f, _, _, _, _, _) = dest_actx actx
 
   val (input_f', dict''') =
    if arch = "v1model"
@@ -190,11 +190,10 @@ fun transform_actx arch dict actx =
     end
    else
     let
-     val param = snd $ dest_comb input_f
-     val dict'' = rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “add_varnames_v ^dict' ^param”
-     val param' = dest_some $ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “transform_v ^dict'' ^param”
+     (* The argument of ebpf_input_f is the number of persistent extern objects *)
+     val n = snd $ dest_comb input_f
     in
-     (mk_comb (“ebpf_input_f'”, param'), dict'')
+     (mk_comb (“ebpf_input_f'”, n), dict')
     end
   val actx'_opt =
    if arch = "v1model"
@@ -211,14 +210,23 @@ fun transform_actx arch dict actx =
       case strip_pair $ dest_some actx'_opt of
          [a, b, c, d] => (a, b, c, d)
        | _ => raise Fail "Expected 4 components of transformed actx'"
-     val postparser_w = dest_some $ rhs $ concl $ EVAL “ALOOKUP ^dict''' "postparser"”
-     val preingress_w = dest_some $ rhs $ concl $ EVAL “ALOOKUP ^dict''' "preingress"”
+     (* The fixed-function blocks of the CakeML-adjusted v1model, by block name.
+      * Only the blocks used by the program's ab_list are in the dictionary *)
+     val ffblocks =
+      List.mapPartial
+       (fn (name, ff) =>
+         let val w_opt = rhs $ concl $ EVAL “ALOOKUP ^dict''' ^(stringSyntax.fromMLstring name)”
+         in if is_some w_opt then SOME (mk_pair (dest_some w_opt, mk_comb (“ffblock'_ff:(v1model_ascope' -> v1model_ascope' option) -> v1model_ascope' ffblock'”, ff))) else NONE end)
+       [("postparser", “v1model_postparser'”),
+        ("preingress", “v1model_preingress'”),
+        ("traffic_manager", “v1model_traffic_manager'”),
+        ("next_copy", “v1model_next_copy'”)]
     in
      (dict''',
       list_mk_pair [
        “^ab_list':ab_list'”,
        “^pblock_map':pblock_map'”,
-       “[(^postparser_w,ffblock_ff v1model_postparser'); (^preingress_w,ffblock_ff v1model_preingress')]:v1model_ascope' ffblock_map'”,
+       mk_list (ffblocks, “:(identifier # v1model_ascope' ffblock')”),
        “(^input_f'):v1model_ascope' input_f'”,
        “v1model_output_f':v1model_ascope' output_f'”,
        “v1model_copyin_pbl':v1model_ascope' copyin_pbl'”,
@@ -240,7 +248,11 @@ fun transform_actx arch dict actx =
       list_mk_pair [
        “^ab_list':ab_list'”,
        “^pblock_map':pblock_map'”,
-       “[]:ebpf_ascope' ffblock_map'”,
+       (* The parser_reject block of p4_ebpf is the identity here, as before *)
+       (case rhs $ concl $ EVAL “ALOOKUP ^dict''' "parser_reject"” of
+          w_opt => if is_some w_opt
+                   then “[(^(dest_some w_opt), ffblock'_ff (\ascope. SOME ascope))]:ebpf_ascope' ffblock_map'”
+                   else “[]:ebpf_ascope' ffblock_map'”),
        “(^input_f'):ebpf_ascope' input_f'”,
        “ebpf_output_f':ebpf_ascope' output_f'”,
        “ebpf_copyin_pbl':ebpf_ascope' copyin_pbl'”,
@@ -412,8 +424,15 @@ val ctrl' = “[]:v1model_ctrl'”;
 *)
 fun transform_program dict arch actx astate =
  let
+  (* The values of the architectural variables, e.g. the headers of the eBPF model,
+   * may contain names that the program does not mention *)
+  val v_map = #3 $ p4Syntax.dest_ascope $ #4 $ dest_aenv $ #1 $ dest_astate astate
+  val dict = rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”]
+              “FOLDL (\d (x, v). add_varnames_v (add_string x d) v) ^dict ^v_map”
   val (dict', actx') = transform_actx arch dict actx
-  val ctrl = #4 $ p4_testLib.dest_ascope $ #4 $ dest_aenv $ #1 $ dest_astate astate;
+  val ctrl = #4 $ p4Syntax.dest_ascope $ #4 $ dest_aenv $ #1 $ dest_astate astate;
+  (* The v1model control plane state also holds the multicast groups *)
+  val ctrl = if pairSyntax.is_pair ctrl then fst $ pairSyntax.dest_pair ctrl else ctrl;
   val ctrl' = transform_ctrl dict' ctrl
   val astate'_opt =
    if arch = "v1model"

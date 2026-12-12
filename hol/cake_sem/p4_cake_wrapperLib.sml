@@ -12,7 +12,6 @@ open p4_cake_archTheory;
 
 (* CakeML: *)
 open preamble ml_translatorLib ml_progLib basisFunctionsLib;
-open fromSexpTheory;
 
 open stringTheory;
 
@@ -195,8 +194,8 @@ fun append_prog_p4_wrapper debug_mode () =
  in
   (* TODO: Can this be replaced with something more short-handish? *)
   “SNOC
-    (Dlet unknown_loc (Pcon NONE [])
-     (App Opapp [Var (Short "main"); Con NONE []]))
+    (Dlet NoLocs (Pcon NONE [])
+     (App Opapp [Var (Short «main»); Con NONE []]))
      ^(get_ml_prog_state() |> get_prog)”
    |> EVAL |> concl |> rhs
  end

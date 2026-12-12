@@ -1,30 +1,12 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-open arithmeticTheory stringTheory containerTheory pred_setTheory
-     listTheory finite_mapTheory;
-
-open p4Lib;
-open blastLib bitstringLib;
-open p4Theory p4_auxTheory ottTheory;
-open bitstringTheory;
-open wordsTheory;
-open optionTheory;
-open sumTheory;
-open stringTheory;
-open ottTheory;
-open pairTheory;
-open rich_listTheory;
-
-open p4_exec_semTheory p4_exec_sem_arch_soundnessTheory;
-
-val _ = new_theory "p4_concurrent";
-
-
+Theory p4_concurrent
+Ancestors
+  arithmetic p4 ott option p4_exec_sem p4_exec_sem_arch_soundness
+Libs
+  simpLib
 
 Definition trace_path_def:
  trace_path R (n:num) init fin = NRC R (n:num) init fin
 End
-
-
 
 (* The Compositionality of Trace Paths Theorem *)        
 Theorem paths_compose:
@@ -38,7 +20,6 @@ REPEAT STRIP_TAC >>
 IMP_RES_TAC NRC_ADD_I >>
 gvs[]
 QED     
-
 
       
 Theorem arch_paths_compose:
@@ -126,7 +107,7 @@ QED
 
 Theorem arch_exec_trace_1:
 !actx s s'.
- arch_multi_exec uninit_arb actx s 1 = SOME s' ==>
+ arch_multi_exec actx s 1 = SOME s' ==>
  trace_path ( \s s'. arch_red actx s s') 1 s s'
 Proof
 rpt strip_tac >>
@@ -138,7 +119,7 @@ QED
 
 Theorem arch_exec_trace_n:
 !actx n s s'.
- arch_multi_exec uninit_arb actx s n = SOME s' ==>
+ arch_multi_exec actx s n = SOME s' ==>
  trace_path ( \s s'. arch_red actx s s') n s s'
 Proof
 Induct_on ‘n’ >| [
@@ -147,13 +128,13 @@ Induct_on ‘n’ >| [
  fs[arch_multi_exec_def, trace_path_def],
 
  rpt strip_tac >>
- subgoal ‘?s''. arch_multi_exec uninit_arb actx s n = SOME s'' /\
-                arch_multi_exec uninit_arb actx s'' 1 = SOME s'’ >- (
+ subgoal ‘?s''. arch_multi_exec actx s n = SOME s'' /\
+                arch_multi_exec actx s'' 1 = SOME s'’ >- (
   fs [arithmeticTheory.SUC_ONE_ADD] >>
   PairCases_on ‘s’ >>
   FULL_SIMP_TAC empty_ss [Once ADD_SYM] >>
   fs[arch_multi_exec_add] >>
-  Cases_on ‘arch_multi_exec uninit_arb actx ((s0,s1,s2,s3),s4,s5,s6) n’ >> (
+  Cases_on ‘arch_multi_exec actx ((s0,s1,s2,s3),s4,s5,s6) n’ >> (
    fs[]
   ) >>
   PairCases_on ‘x’ >>
@@ -168,7 +149,3 @@ Definition p4_conc_finished_def:
  p4_conc_finished ((io1, io2, a), ((i1:num, gsl1, framel1, status1), (i2:num, gsl2, framel2, status2))) =
   (io1 = [] /\ i1 = 0 /\ i2 = 0 /\ status1 = status_running /\ status2 = status_running)
 End
-
-
-
-val _ = export_theory ();

@@ -151,24 +151,21 @@ End
 (* NOTE: "b" renamed to "b_in" *)
 (* TODO: Note that this also resets parseError to 0 *)
 Definition ebpf_input_f'_def:
- (ebpf_input_f' tau_uninit_v (io_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):ebpf_ascope') =
+ (ebpf_input_f' n (io_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):ebpf_ascope') =
   case io_list of
   | [] => NONE
   | ((bl,p)::t) =>
-   (* TODO: Implement persistence between packets when you fully model persistent extern objects *)
-   let ext_obj_map' = AUPDATE_LIST [] [(0, INL (core_v_ext'_packet bl));
-                                       (1, INL (core_v_ext'_packet bl))] in
-   let counter' = 2 in
-   (* TODO: Garbage collection? *)
+   (* As ebpf_input_f: the extern objects constructed before the first packet (those
+    * with index below n) persist, and the packet and its copy are 0 and 1 *)
+   let ext_obj_map' = AUPDATE_LIST (FILTER (\ (k, v_ext). k < n) ext_obj_map)
+                                   [(0, INL (core_v_ext'_packet bl));
+                                    (1, INL (core_v_ext'_packet bl))] in
    let v_map' = AUPDATE_LIST v_map [(^(get_id "packet"), v'_ext_ref 0);
                                     (^(get_id "packet_copy"), v'_ext_ref 1);
-                                    (^(get_id "headers"), tau_uninit_v);
-                                    (^(get_id "accept"), v'_bit ([F], 1));
-                                    (^(get_id "inCtrl"), v'_struct [(^(get_id "inputPort"),v'_bit ((fixwidth 4 $ n2v p, 4)))]);
+                                    (^(get_id "inCtrl"), v'_struct [(^(get_id "inputPort"),v'_bit ((fixwidth 32 $ n2v p, 32)))]);
                                     (^(get_id "parseError"), v'_bit (fixwidth 32 (n2v 0), 32));
-] in
-     SOME (t, (counter', ext_obj_map', v_map', ctrl):ebpf_ascope')
-    | _ => NONE)
+                                    (^(get_id "parser_rejected"), v'_bool F)] in
+     SOME (t, (n, ext_obj_map', v_map', ctrl):ebpf_ascope'))
 End
 (*
 Definition ebpf_input_f_def:
@@ -227,7 +224,11 @@ Definition ebpf_copyout_pbl'_def:
   case copyout_pbl_gen' xlist dlist g_scope_list v_map of
   | SOME [v_map_scope] =>
    (case scope_to_vmap' v_map_scope of
-    | SOME v_map' => SOME ((counter, ext_obj_map, v_map', ctrl):ebpf_ascope')
+    | SOME v_map' =>
+     (* A parser reject is recorded, as in ebpf_copyout_pbl *)
+     if status = status'_trans ^(get_id "reject")
+     then SOME ((counter, ext_obj_map, AUPDATE v_map' (^(get_id "parser_rejected"), v'_bool T), ctrl):ebpf_ascope')
+     else SOME ((counter, ext_obj_map, v_map', ctrl):ebpf_ascope')
     | NONE => NONE)
   | _ => NONE
 End
@@ -255,6 +256,12 @@ End
 (* This will also look up the value of "pass" and only output a packet if it is true *)
 Definition ebpf_output_f'_def:
  ebpf_output_f' (in_out_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):ebpf_ascope') =
+ (* A packet rejected by the parser is dropped, as by ebpf_parser_reject, which is the
+  * identity in the CakeML-adjusted model since a fixed-function block here cannot skip
+  * the blocks that follow it *)
+ case ALOOKUP v_map ^(get_id "parser_rejected") of
+ | SOME (v'_bool T) => SOME (in_out_list, (counter, ext_obj_map, v_map, ctrl))
+ | _ =>
   case ALOOKUP v_map ^(get_id "accept") of
   | SOME (v'_bool T) =>
    (case ebpf_lookup_obj' ext_obj_map v_map ^(get_id "packet_copy") of

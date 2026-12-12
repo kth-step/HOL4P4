@@ -7,6 +7,8 @@ open p4Syntax p4_testLib;
 
 open p4_cake_validationTheory;
 
+val ERR = mk_HOL_ERR "p4_cake_validationLib";
+
 val (arch_multi_exec''_tm, _, dest_arch_multi_exec'', is_arch_multi_exec'') =
   syntax_fns3 "p4_cake_validation" "arch_multi_exec''";
 val mk_arch_multi_exec'' =
@@ -58,25 +60,70 @@ fun get_existentials eval_thm =
   [steps, ab_index', ascope', g_scope_list', arch_frame_list', status']
  end
 
- fun exists_bits_tac' tm =
+ fun is_v2w8l' tm = is_comb tm andalso same_const (rator tm) “v2w8l'”
+
+ (* Splits an expected bit list into its leading elements and its end: nil for
+  * packets matched exactly, a tail variable for packets matched as a prefix *)
+ fun split_bits tm =
   let
-   val (test_l, test_r) = dest_eq tm;
-   val bits_r = fst $ dest_list $ rhs $ concl $ EVAL “FLAT $ MAP w2v ^test_r”;
-   val bits_l = fst $ dest_list $ snd $ dest_comb test_l;
-   val witnesses = map snd $ filter (fn (a,b) => not $ term_eq a b) $ zip bits_l bits_r;
+   val (prefix, rest) = strip_cons tm
   in
-   EVERY $ map EXISTS_TAC witnesses
+   if is_append rest
+   then
+    let
+     val (l1, l2) = dest_append rest
+     val (prefix', rest') = split_bits l1
+    in
+     if is_nil rest'
+     then (prefix@prefix', l2)
+     else raise ERR "split_bits" "unexpected shape of expected packet"
+    end
+   else (prefix, rest)
   end
+
+ (* Witnesses for the existentially quantified variables of one conjunct
+  * v2w8l' expected = computed: the bits that are don't-care in the expected
+  * packet, and the tail that remains after the expected prefix *)
+ fun bits_witnesses tm =
+  if not (is_eq tm) then [] else
+  let
+   val (test_l, test_r) = dest_eq tm
+   val (test_l, test_r) =
+    if is_v2w8l' test_l then (test_l, test_r)
+    else if is_v2w8l' test_r then (test_r, test_l)
+    else raise ERR "bits_witnesses" "no v2w8l'"
+   val bits_r = fst $ dest_list $ rhs $ concl $ EVAL “FLAT $ MAP w2v ^test_r”
+   val (prefix, rest) = split_bits $ rand test_l
+   val n = length prefix
+   val _ =
+    if length bits_r < n
+    then raise ERR "bits_witnesses" "output packet is shorter than the expected packet"
+    else ()
+   val bit_wits =
+    List.mapPartial (fn (a, b) => if is_var a then SOME (a |-> b) else NONE)
+     (zip prefix (List.take (bits_r, n)))
+   val tail_wits =
+    if is_var rest
+    then [rest |-> mk_list (List.drop (bits_r, n), bool)]
+    else []
+  in
+   bit_wits@tail_wits
+  end
+  handle HOL_ERR _ => []
 
 val exists_bits_tac =
   goal_term
    (fn tm =>
     let
      val (existentials, pred) = strip_exists tm
+     val witnesses = List.concat $ map bits_witnesses (strip_conj pred)
+     fun witness v =
+      case subst_assoc (term_eq v) witnesses of
+        SOME w => w
+      | NONE => raise ERR "exists_bits_tac" ("no witness for "^(term_to_string v))
     in
-     if null existentials
-     then FULL_SIMP_TAC (bool_ss++bitstringLib.v2w_n2w_ss) [v2w8l'_def]
-     else EVERY $ map exists_bits_tac' (strip_conj pred) >> FULL_SIMP_TAC (bool_ss++bitstringLib.v2w_n2w_ss) [v2w8l'_def]
+     MAP_EVERY (EXISTS_TAC o witness) existentials
+     >> FULL_SIMP_TAC (bool_ss++bitstringLib.v2w_n2w_ss) [v2w8l'_def]
     end)
 
 in

@@ -1,15 +1,14 @@
-open HolKernel boolLib Parse bossLib ;
-open BasicProvers boolSimps markerLib optionTheory ;
-open listTheory rich_listTheory ;
-open stringTheory ASCIInumbersTheory arithmeticTheory ;
+Theory parse_json
+Ancestors
+  option list rich_list string ASCIInumbers arithmetic
+Libs
+  BasicProvers markerLib
 
 (*
  * This file offers functionality to evaluate a term given preconditions.
  * This is a copy of functionality hosted in a branch of a HOL4 fork:
  *   https://github.com/kth-step/HOL/tree/json
  *)
-
-val _ = new_theory "parse_json";
 
 (*
 HOL4 integer operations are not evaluatable:
@@ -35,6 +34,11 @@ Datatype:
 End
 
 val json_size_def = fetch "-" "json_size_def";
+
+(* json1_size: size of a (string # json) list
+ * json3_size: size of a json list *)
+Overload json1_size = “list_size (pair_size (list_size char_size) json_size)”
+Overload json3_size = “list_size json_size”
 
 Theorem json_size_MEM1:
   !l a. MEM a l ==> json_size a < json3_size l
@@ -622,6 +626,3 @@ EVAL ``parse (OUTL $ lex "{\"1\": {\"2\": {\"3\": [{\"4\": {}}]}}}" []) [] T``
 EVAL ``CONCAT $ json_to_string $ Object [("a",Array [])]``
 EVAL ``CONCAT $ json_to_string $ String "\u0022"``
 *)
-
-val _ = export_theory();
-

@@ -33,7 +33,7 @@ frame {{ tex \Phi }} :: frame_ ::=
 | ( funn , stmt_stack , scope_list ) :: M :: tup
  {{ hol ([[funn]] , [[stmt_stack]] , [[scope_list]]) }}
  {{ tex ( {[[stmt_stack]])}_{[[scope_list]]}^{[[funn]]} }}
-
+ 
 embed
 {{ hol
 
@@ -69,23 +69,24 @@ state {{ tex s }} :: state_ ::=
 {{ com execution state }}
 | ( ascope , g_scope_list , frame_list , status ) :: M :: tup
 {{ hol ([[ascope]], [[g_scope_list]], [[frame_list]], [[status]]) }}
+%TODO: Allow set_oracle index here or in ascope definition?
+| ( set_oracle_index i_opt ascope , g_scope_list , frame_list , status ) :: M :: set_oracle_index
+{{ hol (set_oracle_index [[i_opt]] [[ascope]], [[g_scope_list]], [[frame_list]], [[status]]) }}
 
-aenv {{ tex { \mathit{env}_\mathit{A} } }} :: aenv_ ::=
-{{ com architectural environment }}
-{{ hol (num # in_out_list # in_out_list # ascope_ty) }}
-| empty :: M :: empty
-  {{ com empty architectural environment }}
-  {{ hol (0, [], [], []) }}
-| ( num_exp , in_out_list , in_out_list' , ascope ) :: M :: tup
-  {{ com tuple }}
-  {{ hol ([[num_exp]], [[in_out_list]], [[in_out_list']], [[ascope]]) }}
-
-%Fence so that ott does not re-order aenv and astate
 embed
 {{ hol
 
 }}
 grammar
+
+e_red_res :: e_red_res_ ::=
+{{ hol (frame_list # (num option)) }}
+| empty :: M :: empty
+  {{ hol ([], (NONE:num option)) }}
+| ( frame_list , i ) :: M :: some
+  {{ hol ([[frame_list]] , SOME [[i]]) }}
+| ( frame_list , i_opt ) :: M :: option
+  {{ hol ([[frame_list]] , [[i_opt]]) }}
 
 arch_frame_list :: arch_frame_list_ ::=
 {{ com architecture-level frame list }}
@@ -162,6 +163,8 @@ formula :: formula_ ::=
 %TODO: Unify the below eq_ to equality over values?
 | bitv EQ bitv' = b :: M :: eq_word
   {{ hol (([[bitv]] = [[bitv']]) <=> [[b]]) }}
+| varbit bitv w EQ varbit bitv' w' = b :: M :: eq_varbit
+  {{ hol (([[bitv]] = [[bitv']]) <=> [[b]]) }}
 | b EQ b' = b'' :: M :: eq_bool
   {{ hol ([[b]] = [[b']] <=> [[b'']]) }}
 | ( x EQ x' ) = b :: M :: eq_error
@@ -184,6 +187,8 @@ formula :: formula_ ::=
   {{ hol ((bitv_binpred binop_gt [[bitv]] [[bitv']]) = SOME [[b]]) }}
 %TODO: Unify the below neq_ to inequality over values?
 | bitv NE bitv' = b :: M :: neq_word
+  {{ hol (([[bitv]] <> [[bitv']]) <=> [[b]]) }}
+| varbit bitv w NE varbit bitv' w' = b :: M :: neq_varbit
   {{ hol (([[bitv]] <> [[bitv']]) <=> [[b]]) }}
 | ( x <> x' ) = b :: M :: neq_error
   {{ com inequality over strings - used for errors }}
@@ -254,9 +259,9 @@ formula :: formula_ ::=
   {{ com access of string in select key-value list }}
   {{ hol [[x']] = sel [[v]] [[s_list1 x1 ... s_listn xn]] [[x]]}}
   {{ tex [[x']] = \{ sl_1 : x_1 ; ... ; sl_n : x_n ; \_ : x \} [[v]] }}
-| check_args_red d_list e_list :: M :: signature_check  
-  {{ com check if arguments are isvar or isconst }}
-  {{ tex \forall i \leqslant n. \, ((d_i \in \{\circ , \downarrow\} \implies \mathrm{is\_const} \, e_i ) \land (d_i \in \{\updownarrow , \uparrow\} \implies \mathrm{is\_var} \, e_i))  }}
+| check_args_red d_list e_list :: M :: signature_check
+  {{ com check if arguments are saved or isconst }}
+  {{ tex \forall i \leqslant n. \, ((d_i \in \{\circ , \downarrow\} \implies \mathrm{is\_const} \, e_i ) \land (d_i \in \{\updownarrow , \uparrow\} \implies \mathrm{is\_saved} \, e_i))  }}
  % {{ tex \forall d ,\, e ,\, i \leqslant n. \, d = [[d_list]] [i] \, \land \, e = [[e_list]] [i] \, \implies  
  %        ((d \in \{\circ , \downarrow\} \implies \mathrm{is\_const} \, e ) \land (d \in \{\updownarrow , \uparrow\} \implies \mathrm{is\_var} \, e)) }}
   {{ hol (check_args_red [[d_list]] [[e_list]]) }}
@@ -268,8 +273,17 @@ formula :: formula_ ::=
   {{ hol ([[d]] = HD [[d_list]]) }}
   {{ tex [[d]] = \mathrm{hd} \,\, [[d_list]] }} 
 | unred_arg_index d_list e_list = i :: M :: parameter_index
-  {{ tex i = \mathrm{min} \, \{ j . \,\, [[d_list]] [j]  \in \{\circ , \downarrow\} \wedge \neg ( \mathrm{is\_const} \, [[e_list]] [j] ) \} }}
+  {{ tex i = \mathrm{min} \, \{ j . \,\, \neg \mathrm{is\_arg\_red} ( [[d_list]] [j] , [[e_list]] [j] ) \} }}
   {{ hol (unred_arg_index [[d_list]] [[e_list]] = SOME [[i]]) }}
+| is_d_out d :: M :: is_d_out
+  {{ tex [[d]] \in \{\updownarrow , \uparrow\} }}
+  {{ hol (is_d_out [[d]]) }}
+| ~is_d_out d :: M :: not_is_d_out
+  {{ tex [[d]] \in \{\circ , \downarrow\} }}
+  {{ hol (~is_d_out [[d]]) }}
+| e' = save_arg ( g_scope_list , scope_list , e ) :: M :: save_arg
+  {{ tex [[e']] = \mathrm{save\_arg} ([[g_scope_list]], [[scope_list]], [[e]]) }}
+  {{ hol (save_arg [[g_scope_list]] [[scope_list]] [[e]] = SOME [[e']]) }}
 
 %some operations on the headers and structs
 | unred_mem_index e_list = i :: M :: mem_index
@@ -400,17 +414,13 @@ formula :: formula_ ::=
   {{ hol ([[x]] = "start") }}
   {{ tex [[x]] = ``\mathit{start}" }}
   %Dummy to keep syntax highlighting from freaking out: "
-| scope' = copyin_pbl ( ( x1 , .. , xn ) , d_list , e_list , ascope ) :: M :: copyin_pbl
+| ( scope' , i_opt ) = copyin_pbl ( ( x1 , .. , xn ) , d_list , e_list , ascope , random_oracle ) :: M :: copyin_pbl
   {{ com copy in to programmable blocks }}
-  {{ hol (SOME [[scope']] = [[copyin_pbl]] ([[x1 .. xn]], [[d_list]], [[e_list]], [[ascope]])) }}
-| scope' = copyin ( ( x1 , .. , xn ) , d_list , e_list , g_scope_list , scope_list ) :: M :: copyin
+  {{ hol (SOME ([[scope']], [[i_opt]]) = [[copyin_pbl]] ([[x1 .. xn]], [[d_list]], [[e_list]], [[ascope]], [[random_oracle]])) }}
+| ( scope' , i_opt ) = copyin ( ( x1 , .. , xn ) , d_list , e_list , g_scope_list , scope_list , i , random_oracle ) :: M :: copyin
   {{ com build new scope and copyin }}
-  {{ tex [[scope']] = \mathrm{copyin} ([x_1 , \; .. \; , x_n] , [e_1 , \; .. \; , e_n] , [d_1 , \; .. \; , d_n] , [[g_scope_list]] , \overrightarrow{\gamma}) }}
-  {{ hol (SOME [[scope']] = copyin [[x1 .. xn]] [[d_list]] [[e_list]] [[g_scope_list]] [[scope_list]]) }}
-| v = arb_from_tau tau :: M :: make_arb
-  {{ com create new varaible in declaration }}
-  {{ hol ([[v]] = arb_from_tau [[tau]]) }}
-  {{ tex [[v]] = \mathrm{arb\_from\_t} \, [[tau]] }}
+  {{ tex ( [[scope']] , [[i_opt]]) = \mathrm{copyin} ([x_1 , \; .. \; , x_n] , [e_1 , \; .. \; , e_n] , [d_1 , \; .. \; , d_n] , [[g_scope_list]] , \overrightarrow{\gamma}, [[i]], [[random_oracle]]) }}
+  {{ hol (SOME ([[scope']], [[i_opt]]) = copyin [[x1 .. xn]] [[d_list]] [[e_list]] [[g_scope_list]] [[scope_list]] [[i]] [[random_oracle]]) }}
 | scope_list' = assign ( scope_list , v , lval ) :: M :: assign
   {{ com assign v to lval in the frame }}
   {{ hol (SOME [[scope_list']] = assign [[scope_list]] [[v]] [[lval]]) }}
@@ -432,7 +442,12 @@ formula :: formula_ ::=
 | not_empty stmt_stack :: M :: not_empty_stmt_stack
   {{ com check so that statement stack is not the empty statement stack }}
   {{ tex \mathrm{not\_empty} \; [[stmt_stack]] }}
-  {{ hol ([[stmt_stack]] <> []) }}  
+  {{ hol ([[stmt_stack]] <> []) }}
+%TODO: Instead, obtain the ectx mainly by pattern matching?
+| ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope :: M :: get_ectx
+  {{ com obtain the ectx from the ctx }}
+  {{ tex [[ectx]] = \mathrm{get\_ectx} ([[apply_table_f]], [[ext_map]], [[func_map]], [[b_func_map]], [[pars_map]], [[tbl_map]], [[get_oracle_index]], [[set_oracle_index]], [[random_oracle]]) [[ascope]] }}
+  {{ hol ([[ectx]] = get_ectx ([[apply_table_f]], [[ext_map]], [[func_map]], [[b_func_map]], [[pars_map]], [[tbl_map]], [[get_oracle_index]], [[set_oracle_index]], [[random_oracle]]) [[ascope]]) }}  
 
 %Architecture-level semantics-related formulae
 | pbl_type [ ( x1 , d1 ) , .. , ( xn , dn ) ] b_func_map t_scope pars_map tbl_map  = pblock_map ( f ) :: M :: lookup_pb
@@ -447,9 +462,9 @@ formula :: formula_ ::=
 | arch_block = ab_list [ i ] :: M :: ab_index
   {{ com ab at index i }}
   {{ hol ( [[arch_block]] = EL [[i]] [[ab_list]] ) }}
-| ascope' = ff ( ascope ) :: M :: app_ff
+| aenv' = ff ( aenv ) :: M :: app_ff
   {{ com apply fixed function }}
-  {{ hol (SOME [[ascope']] = [[ff]] ([[ascope]]) ) }}
+  {{ hol (SOME [[aenv']] = [[ff]] ([[aenv]]) ) }}
 | ( in_out_list' , ascope' ) = input_f ( in_out_list , ascope ) :: M :: input_f
   {{ com apply input function }}
   {{ hol ( SOME ( [[in_out_list']] , [[ascope']] ) = [[input_f]] ( [[in_out_list]] , [[ascope]] ) ) }}
@@ -505,14 +520,14 @@ formula :: formula_ ::=
 | tbl_map' = tbl_to_pass funn b_func_map tbl_map :: :: tbl_to_pass
   {{ hol SOME [[tbl_map']] = tbl_to_pass [[funn]] [[b_func_map]] [[tbl_map]]}}
   {{ tex [[tbl_map']] = \mathrm{tbl\_to\_pass} ([[funn]], [[b_func_map]] , [[tbl_map]]) }} 
-| scope' = declare_list_in_scope ( t_scope , scope ) :: M :: decl_in_scope  
+| ( scope' , i_opt' ) = declare_list_in_scope ( t_scope , scope , i_opt , get_oracle_index ascope , random_oracle ) :: M :: decl_in_scope  
   {{ com update a scope with a list of declarations }}
-  {{ hol [[scope']] = declare_list_in_scope ([[t_scope]], [[scope]]) }}
-  {{ tex [[scope']] = \mathrm{replicate} ([[t_scope]], [[scope]]) }}
-| scope = declare_list_in_fresh_scope ( t_scope ) :: M :: decl_in_fresh_scope  
+  {{ hol ([[scope']], [[i_opt']]) = declare_list_in_scope ([[t_scope]], [[scope]], [[i_opt]] , [[get_oracle_index]] [[ascope]] , [[random_oracle]]) }}
+  {{ tex ([[scope']], [[i_opt']]) = \mathrm{replicate} ([[t_scope]], [[scope]], [[i_opt]] , [[get_oracle_index]] [[ascope]] , [[random_oracle]]) }}
+| ( scope , i_opt ) = declare_list_in_fresh_scope ( t_scope , get_oracle_index ascope , random_oracle ) :: M :: decl_in_fresh_scope  
   {{ com create a scope from the list of declarations }}
-  {{ hol [[scope]] = declare_list_in_fresh_scope ([[t_scope]]) }}
-  {{ tex [[scope]] = \mathrm{replicate} ([[t_scope]]) }}
+  {{ hol ([[scope]], [[i_opt]]) = declare_list_in_fresh_scope ([[t_scope]], [[get_oracle_index]] [[ascope]] , [[random_oracle]]) }}
+  {{ tex ([[scope]], [[i_opt]]) = \mathrm{replicate} ([[t_scope]], [[get_oracle_index]] [[ascope]] , [[random_oracle]]) }}
 
 | ( g_scope_list' , scope_list'' ) = copyout ( ( x1 , .. , xn ) , d_list , g_scope_list , scope_list , scope_list' ) :: M :: copyout
    %scope_list is the callee stack, whereas scope_list' is the caller stack
@@ -549,6 +564,10 @@ formula :: formula_ ::=
   {{ com width of bitstring}}
   {{ tex [[w]] = \mathrm{width} \ ([[bitv]]) }}
   {{ hol ([[w]] = bs_width [[bitv]]) }}
+| width bitv <= w :: M :: width_le
+  {{ com width of bitstring at most w}}
+  {{ tex \mathrm{width} \ ([[bitv]]) \leq [[w]] }}
+  {{ hol (bs_width [[bitv]] <= [[w]]) }}
 | tau = lookup_tau ( t_scope_list , t_scope_list_g , varn ) :: :: topmost
   {{ tex [[tau]] = \mathrm{topmost} ([[t_scope_list]] , [[t_scope_list_g]] , [[varn]]) }}
   {{ hol SOME [[tau]] =  lookup_tau [[t_scope_list]] [[t_scope_list_g]] [[varn]] }}
@@ -627,6 +646,8 @@ formula :: formula_ ::=
   {{ hol is_bv_op [[binop]]}}
 | is_bv_bool_op binop :: :: is_bv_bool_op   
   {{ hol is_bv_bool_op [[binop]]}}
+| is_eq_op binop :: :: is_eq_op
+  {{ hol is_eq_op [[binop]]}}
 | is_bool_op binop :: :: is_bool_op   
   {{ hol is_bool_op [[binop]]}}
 | is_err_bool binop :: :: is_err_bool
@@ -1642,7 +1663,13 @@ val get_lval_of_e_def = Define `
    case get_lval_of_e e of
    | SOME lval => SOME (lval_slice lval ev1 ev2)
    | NONE => NONE) /\
+  (get_lval_of_e (e_saved e v) = get_lval_of_e e) /\
   (get_lval_of_e _ = NONE)
+`;
+
+val is_e_saved_def = Define `
+  (is_e_saved (e_saved e v) = T) /\
+  (is_e_saved _ = F)
 `;
 
 val is_e_lval_def = Define `
@@ -1672,12 +1699,12 @@ val unred_mem_index_def = Define `
 (* Checks if function arguments have been appropriately reduced. *)
 val is_arg_red_def = Define `
   is_arg_red d e =
-   ((~(is_d_out d) ==> is_const e) /\ (is_d_out d ==> is_e_lval e))
+   ((~(is_d_out d) ==> is_const e) /\ (is_d_out d ==> is_e_saved e))
 `;
 
 (* Obtains the minimum index where an unreduced argument is found:
  * for non-out-directed arguments, if it's not a constant, for
- * out-directed arguments, if it's not a lval *)
+ * out-directed arguments, if its value has not been saved *)
 val find_unred_arg_def = Define `
   find_unred_arg dlist elist = 
     (INDEX_FIND 0 (\(d, e). ~(is_arg_red d e)) (ZIP (dlist, elist)))
@@ -1699,6 +1726,9 @@ val check_args_red_def = Define `
 
 val v_size_def = DB.fetch "p4" "v_size_def";
 
+(* The size of a (string # v) list *)
+Overload v1_size = “list_size (pair_size (list_size char_size) v_size)”
+
 Theorem v1_size_append:
  !v_l1 v_l2. v1_size (v_l1 ++ v_l2) = (v1_size v_l1 + v1_size v_l2)
 Proof
@@ -1714,30 +1744,41 @@ Proof
  fs [listTheory.MEM_SPLIT, v1_size_append, v_size_def]
 QED
 
-val init_out_v_def = TotalDefn.tDefine "init_out_v" `
-  (init_out_v (v_bool boolv) = v_bool ARB) /\
-  (init_out_v (v_bit (bl, n)) = v_bit (extend ARB n [], n)) /\
-  (init_out_v (v_str x) = v_str ARB) /\
-  (init_out_v (v_struct ((x,v)::t)) = v_struct (((x, init_out_v v))::(MAP (\(x',v'). (x', init_out_v v')) t))) /\
-  (init_out_v (v_struct []) = v_struct []) /\
-  (init_out_v (v_header boolv ((x,v)::t)) =
-    v_header F (( (x, init_out_v v) )::(MAP (\(x',v'). (x', init_out_v v')) t))) /\
-  (init_out_v (v_header boolv []) = v_header F []) /\
-  (init_out_v (v_ext_ref i) = v_ext_ref i) /\
-  (init_out_v v_bot = v_bot)
-`
-(WF_REL_TAC `measure v_size` >>
- fs [v_size_def] >>
- REPEAT STRIP_TAC >>
- `v_size v' < v1_size t` suffices_by (
-  fs []
- ) >>
- METIS_TAC [v1_size_mem]
-);
+Definition get_oracle_calls_def:
+ (get_oracle_calls 0 i f = []) /\
+ (get_oracle_calls (SUC n) i f =
+  (f i)::(get_oracle_calls n (i+1) f)
+ )
+End
 
-
+Definition init_out_v_def:
+ (init_out_v random_oracle i (v_bool boolv) = (v_bool $ random_oracle i, i+1)) /\
+ (init_out_v random_oracle i (v_bit (bl, n)) = (v_bit (get_oracle_calls n i random_oracle, n), i+n)) /\
+ (init_out_v random_oracle i (v_varbit (bl, n) w) = (v_varbit ([], 0) w, i)) /\
+ (* Note you can't have string variables in P4 (but you can pass string literals to externs) *)
+ (init_out_v random_oracle i (v_str x) = (v_str "", i)) /\
+ (init_out_v random_oracle i (v_struct x_v_l) =
+  let
+   (x_v_l'', i''') = FOLDL ( \ (x_v_l', i') (x, v). let (v', i'') = init_out_v random_oracle i' v in ((x, v')::x_v_l', i'')) ([], i) x_v_l
+  in
+   (v_struct $ REVERSE x_v_l'', i''')
+ ) /\
+ (init_out_v random_oracle i (v_header boolv x_v_l) =
+  let
+   (x_v_l'', i''') = FOLDL ( \ (x_v_l', i') (x, v). let (v', i'') = init_out_v random_oracle i' v in ((x, v')::x_v_l', i'')) ([], i) x_v_l
+  in
+   (v_header F (REVERSE x_v_l''), i''')
+ ) /\
+ (init_out_v random_oracle i (v_ext_ref i') = (v_ext_ref i', i)) /\
+ (init_out_v random_oracle i v_bot = (v_bot, i))
+Termination
+WF_REL_TAC ‘measure ( \ (a,b,c). v_size c)’
+End
 
 val tau_size_def = DB.fetch "p4" "tau_size_def";
+
+(* The size of a (string # tau) list *)
+Overload tau1_size = “list_size (pair_size (list_size char_size) tau_size)”
 
 Theorem tau1_size_append:
  !l1 l2. tau1_size (l1 ++ l2) = (tau1_size l1 + tau1_size l2)
@@ -1754,48 +1795,74 @@ Proof
  fs [listTheory.MEM_SPLIT, tau1_size_append, tau_size_def]
 QED
 
-(* generate an undetermined value for a given type *)
-val arb_from_tau_def = TotalDefn.tDefine "arb_from_tau" `
-  (arb_from_tau tau_bool   = (v_bool ARB))  /\
-  (arb_from_tau (tau_bit w)  = (v_bit ( (GENLIST (\x.ARB) w ) , w)))  /\
-  (arb_from_tau tau_bot    = v_bot)   /\
-  (arb_from_tau tau_ext   = (v_ext_ref ARB)) /\
-  (arb_from_tau (tau_xtl struct_ty_struct [] ) =  v_struct [] ) /\ 
-  (arb_from_tau (tau_xtl struct_ty_struct ((x0,t0)::xtl) ) =  
-   v_struct ((x0,arb_from_tau t0)::(MAP (λ(x,t). (x,arb_from_tau t)) xtl))) /\
-  (arb_from_tau (tau_xtl struct_ty_header [] ) =  v_header ARB [] ) /\            
-  (arb_from_tau (tau_xtl struct_ty_header ((x0,t0)::xtl)) =
-    v_header ARB ((x0,arb_from_tau t0)::(MAP (λ(x,t). (x,arb_from_tau t)) xtl))) 
-  `
- (WF_REL_TAC `measure tau_size` >>
- REPEAT STRIP_TAC >>
- FULL_SIMP_TAC std_ss [] >>
- fs [tau_size_def] >>  
- `tau_size t < tau1_size xtl` suffices_by (
-  fs [] ) >>  
- IMP_RES_TAC tau1_size_mem);
+(* Initialise values for a given type *)
+Definition init_from_tau_def:
+ (init_from_tau random_oracle i tau_bool     = (v_bool $ random_oracle i, i+1)) /\
+ (init_from_tau random_oracle i (tau_bit w)  = (v_bit (get_oracle_calls w i random_oracle, w), i+w)) /\
+ (init_from_tau random_oracle i (tau_varbit w) = (v_varbit ([], 0) w, i)) /\
+ (init_from_tau random_oracle i tau_bot      = (v_bot, i)) /\
+ (* NOTE: Extern objects can't be declared in blocks.
+  *       They can be block-local, but will then always be instantiated, so this value doesn't matter *)
+ (init_from_tau random_oracle i tau_ext      = (v_ext_ref 0, i)) /\
+ (init_from_tau random_oracle i (tau_xtl struct_ty_struct xtl) =
+  let
+   (x_v_l', i''') = FOLDL ( \ (x_v_l, i') (x, tau). let (v, i'') = init_from_tau random_oracle i' tau in ((x, v)::x_v_l, i'')) ([], i) xtl
+  in
+   (v_struct $ REVERSE x_v_l', i''')
+ ) /\
+ (init_from_tau random_oracle i (tau_xtl struct_ty_header xtl) =
+  let
+   (x_v_l', i''') = FOLDL ( \ (x_v_l, i') (x, tau). let (v, i'') = init_from_tau random_oracle i' tau in ((x, v)::x_v_l, i'')) ([], i) xtl
+  in
+   (v_header F (REVERSE x_v_l'), i''')
+ )
+Termination
+WF_REL_TAC ‘measure ( \ (a,b,c). tau_size c)’ >>
+rpt strip_tac >> (
+ imp_res_tac tau1_size_mem >>
+ gs[]
+)
+End
 
 
 
+(* Saves the current value of an out- or inout-directed argument *)
+val save_arg_def = Define `
+  save_arg gsl ss e =
+   case get_lval_of_e e of
+   | SOME lval =>
+    (case lookup_lval (ss++gsl) lval of
+     | SOME v => SOME (e_saved e v)
+     | NONE => NONE)
+   | NONE => NONE
+`;
+
+(* Arguments of programmable blocks are not saved, so their value is looked up *)
+val arg_lval_v_def = Define `
+  arg_lval_v ss lval e =
+   case e of
+   | e_saved e' v => SOME v
+   | _ => lookup_lval ss lval
+`;
 
 (* Given a direction, an expression (should be a lval), and a scope stack,
  * creates the proper tuple to be be assigned in the fresh scope created by a function call *)
 val one_arg_val_for_newscope_def = Define `
- one_arg_val_for_newscope d e ss =
+ one_arg_val_for_newscope d e ss i random_oracle =
   if is_d_out d
   then
    (case get_lval_of_e e of
     | SOME lval =>
-     (case lookup_lval ss lval of
+     (case arg_lval_v ss lval e of
       | SOME v =>
        if is_d_in d
-       then SOME (v, SOME lval)
-       else SOME (init_out_v v, SOME lval)
+       then SOME ((v, i), SOME lval)
+       else SOME (init_out_v random_oracle i v, SOME lval)
       | NONE => NONE)
     | NONE => NONE)
   else
    (case v_of_e e of
-    | SOME v => SOME (v, NONE)
+    | SOME v => SOME ((v, i), NONE)
     | NONE => NONE)
 `;
 
@@ -1811,11 +1878,11 @@ Definition AUPDATE_LIST_def:
 End
 
 val update_arg_for_newscope_def = Define `
-  update_arg_for_newscope ss f_opt (d, x, e) =
-    case f_opt of
-    | SOME f =>
-      (case one_arg_val_for_newscope d e ss of
-       | SOME (v, lval_opt) => SOME (AUPDATE f (varn_name x, (v, lval_opt)))
+  update_arg_for_newscope ss random_oracle f_i_opt (d, x, e) =
+    case f_i_opt of
+    | SOME (f,i) =>
+      (case one_arg_val_for_newscope d e ss i random_oracle of
+       | SOME ((v, i'), lval_opt) => SOME (AUPDATE f (varn_name x, (v, lval_opt)), i')
        | NONE => NONE)
     | NONE => NONE
 `;
@@ -1823,15 +1890,18 @@ val update_arg_for_newscope_def = Define `
 (* Fills a fresh scope with the values of the arguments of a called function.
  * Note: used in e_call_newframe *)
 val all_arg_update_for_newscope_def = Define `
-  all_arg_update_for_newscope xlist dlist elist ss = 
-    FOLDL (update_arg_for_newscope ss) (SOME []) (ZIP (dlist, ZIP(xlist, elist)))
+  all_arg_update_for_newscope xlist dlist elist ss i random_oracle = 
+    FOLDL (update_arg_for_newscope ss random_oracle) (SOME ([], i)) (ZIP (dlist, ZIP(xlist, elist)))
 `;
 
 
 (* full copyin definition *)
 val copyin_def = Define `
-  copyin xlist dlist elist gsl ss_curr = 
-    all_arg_update_for_newscope xlist dlist elist (ss_curr++gsl)
+  copyin xlist dlist elist gsl ss_curr i random_oracle =
+   case all_arg_update_for_newscope xlist dlist elist (ss_curr++gsl) i random_oracle of
+   | SOME (scope', i') =>
+    SOME (scope', if i = i' then NONE else SOME i')
+   | NONE => NONE
 `;
 
 (* in bl' slice from v2 to v1 and in that section add bl in those positions
@@ -1842,7 +1912,9 @@ val relpace_bits_def = Define `
   (SEG ((v'-v1)-1) 0 bl') ++ bl ++ (SEG v2 (v'-v2) bl')
 `;
 
-
+Definition get_ectx_def:
+ get_ectx ((apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle):'a ctx) (ascope:'a) = (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle)
+End
      
 (* assign to slice returns that value being replaces in a slicing assignment.
    i.e. assign the value bit vb to vb' where vb should replace only the positions from ev2 to ev1 in vb' *)
@@ -1915,23 +1987,6 @@ val oDROP_def = Define `
   (oDROP (SUC n) (h::t) = oDROP n t)
 `;
 
-(* Declares a new variable and initialises it to ARB, returns the new scope stack *)
-(* TODO: Behaviour when variable already exists? *)
-(* Note that this will declare variables in the block-global scope when scope stack is empty *)
-(* TODO: REMOVE IT *)
-(*
-val declare_def = Define `
-  (declare g_scope_list (ss:scope_list) x t =
-    case ss of
-    | [] => (LUPDATE (AUPDATE (EL 1 g_scope_list) (varn_name x, (arb_from_tau t, NONE))) 1 g_scope_list, [])
-    | _ =>
-     let i = LENGTH ss - 1 in
-     let scope = EL i ss in
-     (g_scope_list, LUPDATE (AUPDATE scope (varn_name x, (arb_from_tau t, NONE))) i ss)
-  )
-`;
-*)
-
 (* Initialises a new variable in the topmost scope. *)
 val initialise_def = Define `
   (initialise (ss:scope_list) varn v =
@@ -1980,15 +2035,18 @@ val initialise_var_stars_def = Define `
 (* Takes a list of declaration tuples (x, t) and a scope, and returns a scope
  * where the declarations have been made *)
 val declare_list_in_scope_def = Define `
-  declare_list_in_scope (t_scope:t_scope, scope:scope) =
-    FOLDR (\(x,(t,lvalop) ) f. AUPDATE f (x , (arb_from_tau t, NONE))) (scope:scope) t_scope
+ declare_list_in_scope (t_scope:t_scope, scope:scope, i_opt, i, random_oracle) =
+  let 
+   (scope', i''') = FOLDR (\(x, (t,lvalop)) (f, i'). let (v', i'') = init_from_tau random_oracle i' t in ((x , (v', NONE))::f, i'')) (scope:scope, case i_opt of NONE => i | SOME i_upd => i_upd) t_scope
+  in
+   (scope', if i = i''' then NONE else SOME i''')
 `;
 
 (* Same as the above, but with the empty scope
    NOTE: the lvalop here is always none when entering a new block *)
 val declare_list_in_fresh_scope_def = Define `
-  declare_list_in_fresh_scope (t_scope:t_scope) =
-    (MAP (\(x,(t,lvalop)). (x , (arb_from_tau t, NONE))) t_scope)
+ declare_list_in_fresh_scope (t_scope:t_scope, i, random_oracle) =
+  declare_list_in_scope (t_scope:t_scope, [], NONE, i, random_oracle)
 `;
 
 (* Looks up the function signature and body for an abstract function name. *)
@@ -2318,9 +2376,9 @@ grammar
 defns
 e_sem :: '' ::=
 defn
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list ) :: :: e_red :: e_
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res ) :: :: e_red :: e_
 {{ com expression semantics }}
-{{ tex [[ctx]] \, [[g_scope_list]] \, [[scope_list]] \vdash ( [[e]] ) \rightsquigarrow  ( [[e']] , [[frame_list]] ) }}
+{{ tex [[ectx]] \, [[g_scope_list]] \, [[scope_list]] \vdash ( [[e]] ) \rightsquigarrow  ( [[e']] , [[e_red_res]] ) }}
 by
 
 %%%%%%%%%%%%%%%%%
@@ -2328,7 +2386,7 @@ by
 
 v = lookup_vexp2 ( scope_list , g_scope_list , varn )
 ----------------------------------- :: lookup
-ctx g_scope_list scope_list ( var varn ) ~> ( v ,  empty )
+ectx g_scope_list scope_list ( var varn ) ~> ( v , empty )
 
 %%%%%%%%%%%%%%
 %Function/method call
@@ -2336,18 +2394,20 @@ ctx g_scope_list scope_list ( var varn ) ~> ( v ,  empty )
 %Function call construction of new frame
 ( stmt , [ ( x1 , d1 ) , .. , ( xn , dn ) ] ) = lookup_funn_sig_body ( funn , func_map , b_func_map , ext_map )
 check_args_red [ d1 , .. , dn ] [ e1 , .. , en ]
-scope' = copyin ( ( x1 , .. , xn ) , [ d1 , .. , dn ] , [ e1 , .. , en ] , g_scope_list , scope_list )
+( scope' , i_opt ) = copyin ( ( x1 , .. , xn ) , [ d1 , .. , dn ] , [ e1 , .. , en ] , g_scope_list , scope_list , i , random_oracle )
 ----------------------------------- :: call_newframe
-( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) g_scope_list scope_list ( call funn ( e1 , .. , en ) ) ~> ( var ( star , funn ) , [ ( funn , [ stmt ] , [ scope' ] ) ] )
+( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , i , random_oracle ) g_scope_list scope_list ( call funn ( e1 , .. , en ) ) ~> ( var ( star , funn ) , ( [ ( funn , [ stmt ] , [ scope' ] ) ] , i_opt ) )
 
 %Function call reduction of arguments
 [ ( x1 , d1 ) , .. , ( xn , dn ) ] = lookup_funn_sig ( funn , func_map , b_func_map , ext_map )
 unred_arg_index [ d1 , .. , dn ] [ e1 , .. , en ] = i
+d = [ d1 , .. , dn ] [ i ]
+~is_d_out d
 e = [ e1 , .. , en ] [ i ]
-( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , i' , random_oracle ) g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 [ e'1 , .. , e'n ] =' update ( e' , i , [ e1 , .. , en ] )
 ----------------------------------- :: call_args
-( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) g_scope_list scope_list ( call funn ( e1 , .. , en ) ) ~> ( call funn ( e'1 , .. , e'n ) , frame_list )
+( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , i' , random_oracle ) g_scope_list scope_list ( call funn ( e1 , .. , en ) ) ~> ( call funn ( e'1 , .. , e'n ) , e_red_res )
 
 
 %%%%%% structs operations
@@ -2355,112 +2415,111 @@ e = [ e1 , .. , en ] [ i ]
 %eStruct as expression reduction: reduce one step per expression in the list 
 unred_mem_index [ e1 , ... , en ] = i
 e = [ e1 , ... , en ] [ i ]
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 [ e'1 , ... , e'n ] =' update ( e' , i , [ e1 , ... , en ] )
 ----------------------------------- :: eStruct
-ctx g_scope_list scope_list ( eStruct { f1 = e1 ; ... ; fn = en } ) ~> ( eStruct { f1 = e'1 ; ... ; fn = e'n } , frame_list )
+ectx g_scope_list scope_list ( eStruct { f1 = e1 ; ... ; fn = en } ) ~> ( eStruct { f1 = e'1 ; ... ; fn = e'n } , e_red_res )
 
 %eStruct coversion to value struct
 is_consts ( e1 , ... , en )
 ( v1 , ... , vn ) = vl_of_el ( e1 , ... , en )
 ----------------------------------- :: eStruct_to_v
-ctx g_scope_list scope_list ( eStruct { f1 = e1 ; ... ; fn = en } ) ~> ( struct { f1 = v1 ; ... ; fn = vn } , empty )
+ectx g_scope_list scope_list ( eStruct { f1 = e1 ; ... ; fn = en } ) ~> ( struct { f1 = v1 ; ... ; fn = vn } , empty )
 
 %access a value struct field 
 v = struct { f1 = v1 ; ... ; fn = vn } ( f )
 ----------------------------------- :: s_acc
-ctx g_scope_list scope_list ( struct { f1 = v1 ; ... ; fn = vn } . f ) ~> ( v , empty )
+ectx g_scope_list scope_list ( struct { f1 = v1 ; ... ; fn = vn } . f ) ~> ( v , empty )
 
 
 %expression reduction for access fields
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: acc_arg1
-ctx g_scope_list scope_list ( e . f ) ~> ( e' . f , frame_list )
+ectx g_scope_list scope_list ( e . f ) ~> ( e' . f , e_red_res )
 
 %%%%%% headers operations
 %eHeader as expression reduction: reduce one step per expression in the list 
 unred_mem_index [ e1 , ... , en ] = i
 e = [ e1 , ... , en ] [ i ]
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 [ e'1 , ... , e'n ] =' update ( e' , i , [ e1 , ... , en ] )
 ----------------------------------- :: eHeader
-ctx g_scope_list scope_list ( eHeader boolv { f1 = e1 ; ... ; fn = en } ) ~> ( eHeader boolv { f1 = e'1 ; ... ; fn = e'n } ,  frame_list )
+ectx g_scope_list scope_list ( eHeader boolv { f1 = e1 ; ... ; fn = en } ) ~> ( eHeader boolv { f1 = e'1 ; ... ; fn = e'n } ,  e_red_res )
 
 %eHeader coversion to value struct
 is_consts ( e1 , ... , en )
 ( v1 , ... , vn ) = vl_of_el ( e1 , ... , en )
 ----------------------------------- :: eHeader_to_v
-ctx g_scope_list scope_list ( eHeader boolv { f1 = e1 ; ... ; fn = en } ) ~> ( header boolv { f1 = v1 ; ... ; fn = vn }  ,  empty )
+ectx g_scope_list scope_list ( eHeader boolv { f1 = e1 ; ... ; fn = en } ) ~> ( header boolv { f1 = v1 ; ... ; fn = vn }  ,  empty )
 
 
 %Header field access
 v = header boolv { f1 = v1 ; ... ; fn = vn } ( f )
 ----------------------------------- :: h_acc
-ctx g_scope_list scope_list ( header boolv { f1 = v1 ; ... ; fn = vn } . f ) ~> ( v ,  empty )
+ectx g_scope_list scope_list ( header boolv { f1 = v1 ; ... ; fn = vn } . f ) ~> ( v ,  empty )
 
 %Case select lookup
 x' = { s_list1 : x1 ; ... ; s_listn : xn } x v
 ----------------------------------- :: sel_acc
-ctx g_scope_list scope_list ( select v { s_list1 : x1 ; ... ; s_listn : xn } x ) ~> ( x' ,  empty )
+ectx g_scope_list scope_list ( select v { s_list1 : x1 ; ... ; s_listn : xn } x ) ~> ( x' ,  empty )
 
 %concatenation of two bitstrings 
 
-ctx g_scope_list scope_list ( e ) ~> ( e'' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e'' , e_red_res )
 ----------------------------------- :: concat_arg1
-ctx g_scope_list scope_list ( concat e e' ) ~> ( concat e'' e' , frame_list )
+ectx g_scope_list scope_list ( concat e e' ) ~> ( concat e'' e' , e_red_res )
 
 
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: concat_arg2
-ctx g_scope_list scope_list ( concat bitv e ) ~> ( concat bitv e' , frame_list )
+ectx g_scope_list scope_list ( concat bitv e ) ~> ( concat bitv e' , e_red_res )
 
 
 bitv'' = concat bitv bitv'
 ----------------------------------- :: concat_v
-ctx g_scope_list scope_list ( concat bitv bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( concat bitv bitv' ) ~> ( bitv'' , empty )
 
 
 %bit slicing operation
 
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: slice_arg1
-ctx g_scope_list scope_list ( e [ bitv : bitv' ] ) ~> ( e' [ bitv : bitv' ] , frame_list )
+ectx g_scope_list scope_list ( e [ bitv : bitv' ] ) ~> ( e' [ bitv : bitv' ] , e_red_res )
 
 %compile time known values from p4 spec. 
 bitv''' = bitv [ bitv' : bitv'' ]
 ----------------------------------- :: slice_v
-ctx g_scope_list scope_list ( bitv [ bitv' : bitv'' ] ) ~> ( bitv''' , empty )
+ectx g_scope_list scope_list ( bitv [ bitv' : bitv'' ] ) ~> ( bitv''' , empty )
 
 
 %Select
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: sel_arg
-ctx g_scope_list scope_list ( select e { s_list1 : x1 ; ... ; s_listn : xn } x ) ~> ( select e' { s_list1 : x1 ; ... ; s_listn : xn } x , frame_list )
+ectx g_scope_list scope_list ( select e { s_list1 : x1 ; ... ; s_listn : xn } x ) ~> ( select e' { s_list1 : x1 ; ... ; s_listn : xn } x , e_red_res )
 
 
 %Unary operations
 
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: unop_arg
-ctx g_scope_list scope_list ( unop e ) ~> ( unop e' , frame_list )
+ectx g_scope_list scope_list ( unop e ) ~> ( unop e' , e_red_res )
 
 %Casts
 
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: cast_arg
-ctx g_scope_list scope_list ( cast e ) ~> ( cast e' , frame_list )
+ectx g_scope_list scope_list ( cast e ) ~> ( cast e' , e_red_res )
 
 %Binary operations
 
-ctx g_scope_list scope_list ( e ) ~> ( e'' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e'' , e_red_res )
 ----------------------------------- :: binop_arg1
-ctx g_scope_list scope_list ( e binop e' ) ~> ( e'' binop e' , frame_list )
+ectx g_scope_list scope_list ( e binop e' ) ~> ( e'' binop e' , e_red_res )
 
-%TODO: Enforce short-circuit evaluation for AND, OR on Booleans?
 ~is_short_circuit ( binop )
-ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+ectx g_scope_list scope_list ( e ) ~> ( e' , e_red_res )
 ----------------------------------- :: binop_arg2
-ctx g_scope_list scope_list ( v binop e ) ~> ( v binop e' , frame_list )
+ectx g_scope_list scope_list ( v binop e ) ~> ( v binop e' , e_red_res )
 
 
 %%%%%%%%%%%%%%%%%%%
@@ -2472,21 +2531,21 @@ ctx g_scope_list scope_list ( v binop e ) ~> ( v binop e' , frame_list )
 
 ! b = b'
 ----------------------------------- :: neg_bool
-ctx g_scope_list scope_list ( ! b ) ~> ( b' , empty )
+ectx g_scope_list scope_list ( ! b ) ~> ( b' , empty )
 
 %%%%%%%%%%%%%%%%%%%
 %Bitwise complement
 
 ~ bitv = bitv'
 ----------------------------------- :: compl
-ctx g_scope_list scope_list ( ~ bitv ) ~> ( bitv' , empty )
+ectx g_scope_list scope_list ( ~ bitv ) ~> ( bitv' , empty )
 
 %%%%%%%%%%%%%%%%
 %Signed negation
 
 - bitv = bitv'
 ----------------------------------- :: neg_signed
-ctx g_scope_list scope_list ( - bitv ) ~> ( bitv' , empty )
+ectx g_scope_list scope_list ( - bitv ) ~> ( bitv' , empty )
 
 
 %%%%%%%%%%%
@@ -2494,7 +2553,7 @@ ctx g_scope_list scope_list ( - bitv ) ~> ( bitv' , empty )
 
 + bitv = bitv'
 ----------------------------------- :: un_plus
-ctx g_scope_list scope_list ( + bitv ) ~> ( bitv' , empty )
+ectx g_scope_list scope_list ( + bitv ) ~> ( bitv' , empty )
 
 %%%%%%%
 %Casts%
@@ -2502,21 +2561,21 @@ ctx g_scope_list scope_list ( + bitv ) ~> ( bitv' , empty )
 
 ( unsigned n ) bitv = bitv'
 ----------------------------------- :: cast_bitv
-ctx g_scope_list scope_list ( ( unsigned n ) bitv ) ~> ( bitv' , empty )
+ectx g_scope_list scope_list ( ( unsigned n ) bitv ) ~> ( bitv' , empty )
 
 % TODO: fix this cast to take only 1 unsigned not n
 
 ( unsigned n ) b = bitv
 ----------------------------------- :: cast_bool
-ctx g_scope_list scope_list ( ( unsigned n ) b ) ~> ( bitv , empty )
+ectx g_scope_list scope_list ( ( unsigned n ) b ) ~> ( bitv , empty )
 
 ( bool ) bitv = b
 ----------------------------------- :: cast_to_bool
-ctx g_scope_list scope_list ( ( bool ) bitv ) ~> ( b , empty )
+ectx g_scope_list scope_list ( ( bool ) bitv ) ~> ( b , empty )
 
 ( bool ) b = b'
 ----------------------------------- :: cast_id_bool
-ctx g_scope_list scope_list ( ( bool ) b ) ~> ( b' , empty )
+ectx g_scope_list scope_list ( ( bool ) b ) ~> ( b' , empty )
 
 
 %%%%%%%%%%%%%%%%%%%%
@@ -2528,7 +2587,7 @@ ctx g_scope_list scope_list ( ( bool ) b ) ~> ( b' , empty )
 
 bitv * bitv' = bitv''
 ----------------------------------- :: mul
-ctx g_scope_list scope_list ( bitv * bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv * bitv' ) ~> ( bitv'' , empty )
 
 
 %%%%%%%%%%%%%%%
@@ -2536,35 +2595,35 @@ ctx g_scope_list scope_list ( bitv * bitv' ) ~> ( bitv'' , empty )
 
 bitv / bitv' = bitv''
 ----------------------------------- :: div
-ctx g_scope_list scope_list ( bitv / bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv / bitv' ) ~> ( bitv'' , empty )
 %%%%%%%%%%%%%%%
 %Modulo
 
 bitv mod bitv' = bitv''
 ----------------------------------- :: mod
-ctx g_scope_list scope_list ( bitv mod bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv mod bitv' ) ~> ( bitv'' , empty )
 
 %%%%%%%%%%%%
 %Addition
 
 bitv + bitv' = bitv''
 ----------------------------------- :: add
-ctx g_scope_list scope_list ( bitv + bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv + bitv' ) ~> ( bitv'' , empty )
 
 bitv sat_add bitv' = bitv''
 ----------------------------------- :: sat_add
-ctx g_scope_list scope_list ( bitv sat_add bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv sat_add bitv' ) ~> ( bitv'' , empty )
 
 %%%%%%%%%%%%
 %Subtraction
 
 bitv - bitv' = bitv''
 ----------------------------------- :: sub
-ctx g_scope_list scope_list ( bitv - bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv - bitv' ) ~> ( bitv'' , empty )
 
 bitv sat_sub bitv' = bitv''
 ----------------------------------- :: sat_sub
-ctx g_scope_list scope_list ( bitv sat_sub bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv sat_sub bitv' ) ~> ( bitv'' , empty )
 
 
 %%%%%%%%%%%%
@@ -2572,52 +2631,56 @@ ctx g_scope_list scope_list ( bitv sat_sub bitv' ) ~> ( bitv'' , empty )
 
 bitv SHL bitv' = bitv''
 ----------------------------------- :: shl
-ctx g_scope_list scope_list ( bitv SHL bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv SHL bitv' ) ~> ( bitv'' , empty )
 
 %%%%%%%%%%%%
 %Right shift
 
 bitv SHR bitv' = bitv''
 ----------------------------------- :: shr
-ctx g_scope_list scope_list ( bitv SHR bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv SHR bitv' ) ~> ( bitv'' , empty )
 
 %%%%%%%%%%%%%%%%%%%
 %Less than or equal
 
 bitv LE bitv' = b
 ----------------------------------- :: le
-ctx g_scope_list scope_list ( bitv LE bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv LE bitv' ) ~> ( b , empty )
 
 %%%%%%%%%%%%%%%%%%%%%%
 %Greater than or equal
 
 bitv GE bitv' = b
 ----------------------------------- :: ge
-ctx g_scope_list scope_list ( bitv GE bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv GE bitv' ) ~> ( b , empty )
 
 %%%%%%%%%%
 %Less than
 
 bitv < bitv' = b
 ----------------------------------- :: lt
-ctx g_scope_list scope_list ( bitv < bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv < bitv' ) ~> ( b , empty )
 %%%%%%%%%%%%%
 %Greater than
 
 bitv > bitv' = b
 ----------------------------------- :: gt
-ctx g_scope_list scope_list ( bitv > bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv > bitv' ) ~> ( b , empty )
 
 %%%%%%%%%%%%%
 %Not equal
 
 bitv NE bitv' = b
 ----------------------------------- :: neq
-ctx g_scope_list scope_list ( bitv NE bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv NE bitv' ) ~> ( b , empty )
+
+varbit bitv w NE varbit bitv' w' = b
+----------------------------------- :: neq_varbit
+ectx g_scope_list scope_list ( varbit bitv w NE varbit bitv' w' ) ~> ( b , empty )
 
 b NE b' = b''
 ----------------------------------- :: neq_bool
-ctx g_scope_list scope_list ( b NE b' ) ~> ( b'' , empty )
+ectx g_scope_list scope_list ( b NE b' ) ~> ( b'' , empty )
 
 
 %%%%%%%%%%%%%
@@ -2625,11 +2688,15 @@ ctx g_scope_list scope_list ( b NE b' ) ~> ( b'' , empty )
 
 bitv EQ bitv' = b
 ----------------------------------- :: eq
-ctx g_scope_list scope_list ( bitv EQ bitv' ) ~> ( b , empty )
+ectx g_scope_list scope_list ( bitv EQ bitv' ) ~> ( b , empty )
+
+varbit bitv w EQ varbit bitv' w' = b
+----------------------------------- :: eq_varbit
+ectx g_scope_list scope_list ( varbit bitv w EQ varbit bitv' w' ) ~> ( b , empty )
 
 b EQ b' = b''
 ----------------------------------- :: eq_bool
-ctx g_scope_list scope_list ( b EQ b' ) ~> ( b'' , empty )
+ectx g_scope_list scope_list ( b EQ b' ) ~> ( b'' , empty )
 
 
 %%%%%%%%%%%%%
@@ -2637,7 +2704,7 @@ ctx g_scope_list scope_list ( b EQ b' ) ~> ( b'' , empty )
 
 bitv & bitv' = bitv''
 ----------------------------------- :: and
-ctx g_scope_list scope_list ( bitv & bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv & bitv' ) ~> ( bitv'' , empty )
 
 
 %%%%%%%%%%%%%
@@ -2645,7 +2712,7 @@ ctx g_scope_list scope_list ( bitv & bitv' ) ~> ( bitv'' , empty )
 
 bitv ^ bitv' = bitv''
 ----------------------------------- :: xor
-ctx g_scope_list scope_list ( bitv ^ bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv ^ bitv' ) ~> ( bitv'' , empty )
 
 
 
@@ -2654,7 +2721,7 @@ ctx g_scope_list scope_list ( bitv ^ bitv' ) ~> ( bitv'' , empty )
 
 bitv | bitv' = bitv''
 ----------------------------------- :: or
-ctx g_scope_list scope_list ( bitv | bitv' ) ~> ( bitv'' , empty )
+ectx g_scope_list scope_list ( bitv | bitv' ) ~> ( bitv'' , empty )
 
 
 %%%%%%%%%%%%%
@@ -2662,20 +2729,37 @@ ctx g_scope_list scope_list ( bitv | bitv' ) ~> ( bitv'' , empty )
 %Note: This uses short-circuit evaluation
 
 ----------------------------------- :: bin_and1
-ctx g_scope_list scope_list ( false AND e ) ~> ( false , empty )
+ectx g_scope_list scope_list ( false AND e ) ~> ( false , empty )
 
 ----------------------------------- :: bin_and2
-ctx g_scope_list scope_list ( true AND e ) ~> ( e , empty )
+ectx g_scope_list scope_list ( true AND e ) ~> ( e , empty )
 
 %%%%%%%%%%%%%
 %Binary or
 %Note: This uses short-circuit evaluation
 
 ----------------------------------- :: bin_or1
-ctx g_scope_list scope_list ( true OR e ) ~> ( true , empty )
+ectx g_scope_list scope_list ( true OR e ) ~> ( true , empty )
 
 ----------------------------------- :: bin_or2
-ctx g_scope_list scope_list ( false OR e ) ~> ( e , empty )
+ectx g_scope_list scope_list ( false OR e ) ~> ( e , empty )
+
+%%%%%%%%%%%%%
+%Function call saving of out- and inout-directed arguments
+
+[ ( x1 , d1 ) , .. , ( xn , dn ) ] = lookup_funn_sig ( funn , func_map , b_func_map , ext_map )
+unred_arg_index [ d1 , .. , dn ] [ e1 , .. , en ] = i
+d = [ d1 , .. , dn ] [ i ]
+is_d_out d
+e = [ e1 , .. , en ] [ i ]
+e' = save_arg ( g_scope_list , scope_list , e )
+[ e'1 , .. , e'n ] =' update ( e' , i , [ e1 , .. , en ] )
+----------------------------------- :: call_save
+( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , i' , random_oracle ) g_scope_list scope_list ( call funn ( e1 , .. , en ) ) ~> ( call funn ( e'1 , .. , e'n ) , empty )
+
+%A saved argument outside an out- or inout-directed position reads as its value
+----------------------------------- :: saved_v
+ectx g_scope_list scope_list ( saved ( e , v ) ) ~> ( v , empty )
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Statement semantics ( single frame )%
@@ -2684,7 +2768,6 @@ ctx g_scope_list scope_list ( false OR e ) ~> ( e , empty )
 %TODO: Should this now be called statement stack semantics and use the prefix "stmt_stack"?
 
 %TODO: Exit
-%TODO: Switch
 
 defns
   stmt_sem :: '' ::=
@@ -2732,16 +2815,16 @@ by
 %Block
 
 
-  ( scope ) = declare_list_in_fresh_scope ( t_scope )
+  ( scope , i_opt ) = declare_list_in_fresh_scope ( t_scope , get_oracle_index ascope , random_oracle )
   scope_list' =  [ scope ] ++ scope_list
   ----------------------------------- :: block_enter
-  ctx ( ascope , g_scope_list , [ ( funn , [ begin t_scope stmt end ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , [ ( funn , stmt :: [ empty_stmt ] , scope_list' ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ begin t_scope stmt end ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , [ ( funn , stmt :: [ empty_stmt ] , scope_list' ) ] , Running )
 
   not_empty stmt
   not_empty stmt_stack
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , [ stmt ] , scope_list ) ] , status ) -> ( ascope' , g_scope_list' , frame_list' ++ [ ( funn , stmt_stack' , scope_list' ) ] , status' )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ stmt ] , scope_list ) ] , status ) -> ( ascope' , g_scope_list' , frame_list' ++ [ ( funn , stmt_stack' , scope_list' ) ] , status' )
   ----------------------------------- :: block_exec
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , stmt :: stmt_stack , scope_list ) ] , status ) -> ( ascope' , g_scope_list' , frame_list' ++ [ ( funn , stmt_stack' ++ stmt_stack , scope_list' ) ] , status' )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , stmt :: stmt_stack , scope_list ) ] , status ) -> ( ascope' , g_scope_list' , frame_list' ++ [ ( funn , stmt_stack' ++ stmt_stack , scope_list' ) ] , status' )
 
   not_empty stmt_stack
   scope_list' = tl scope_list
@@ -2762,7 +2845,7 @@ by
   tbl_map ( tbl ) = ( [ mk1 , .. , mkn ] , ( f' , [ e'1 , .. , e'o ] ) )
   apply_table_f ( tbl , ( e1 , .. , en ) , ( [ mk1 , .. , mkn ] ) , ( f' , [ e'1 , .. , e'o ] ) , ascope ) = ( f , ( e''1 , .. , e''m ) )
   ----------------------------------- :: apply_table_v
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , [ apply tbl ( e1 , .. , en ) ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , [ ( funn , [ assign null ( call f ( e''1 , .. , e''m ) ) ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ apply tbl ( e1 , .. , en ) ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , [ ( funn , [ assign null ( call f ( e''1 , .. , e''m ) ) ] , scope_list ) ] , Running )
 
 
 %%%%%%%%%%%%%%
@@ -2776,7 +2859,7 @@ by
   ext_fun = lookup_ext_fun ( funn , ext_map )
   ( ascope' , scope_list' , status ) = ext_fun ( ascope , g_scope_list , scope_list )
   ----------------------------------- :: ext
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , [ ext ] , scope_list ) ] , Running ) -> ( ascope' , g_scope_list , [ ( funn , [ empty_stmt ] , scope_list' ) ] , status )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ ext ] , scope_list ) ] , Running ) -> ( ascope' , g_scope_list , [ ( funn , [ empty_stmt ] , scope_list' ) ] , status )
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -2785,36 +2868,42 @@ by
 
 %Reduction step of return expression
 
-  ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+%TODO: Write "get_ectx ctx ascope" in place of ectx directly instead? This would require adding this to the ectx definition
+  ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope
+  ectx g_scope_list scope_list ( e ) ~> ( e' , ( frame_list , i_opt ) )
   ----------------------------------- :: ret_e
-  ctx ( ascope , g_scope_list , [ ( funn , [ return e ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , frame_list ++ [ ( funn , [ return e' ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ return e ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , frame_list ++ [ ( funn , [ return e' ] , scope_list ) ] , Running )
 
 
 %Reduction step of assign expression
-  ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+  ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope
+  ectx g_scope_list scope_list ( e ) ~> ( e' , ( frame_list , i_opt ) )
   ----------------------------------- :: ass_e
-  ctx ( ascope , g_scope_list , [ ( funn , [ assign lval e ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , frame_list ++ [ ( funn , [ assign lval e' ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ assign lval e ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , frame_list ++ [ ( funn , [ assign lval e' ] , scope_list ) ] , Running )
 
 
 %Reduction step of condition
-  ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+  ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope
+  ectx g_scope_list scope_list ( e ) ~> ( e' , ( frame_list , i_opt ) )
   ----------------------------------- :: cond_e
-  ctx ( ascope , g_scope_list , [ ( funn , [ if e then stmt1 else stmt2 ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , frame_list ++ [ ( funn , [ if e' then stmt1 else stmt2 ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ if e then stmt1 else stmt2 ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , frame_list ++ [ ( funn , [ if e' then stmt1 else stmt2 ] , scope_list ) ] , Running )
 
 
 %Reduction step of transition
-  ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+  ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope
+  ectx g_scope_list scope_list ( e ) ~> ( e' , ( frame_list , i_opt ) )
   ------------------------------------------------- :: trans_e
-  ctx ( ascope , g_scope_list , [ ( funn , [ transition e ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , frame_list ++ [ ( funn , [ transition e' ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ transition e ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , frame_list ++ [ ( funn , [ transition e' ] , scope_list ) ] , Running )
 
 
 %Reduction step of match-action expression
   index_not_const [ e1 , .. , en ] = i
   e = [ e1 , .. , en ] [ i ]
-  ctx g_scope_list scope_list ( e ) ~> ( e' , frame_list )
+  ectx = get_ectx ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ascope
+  ectx g_scope_list scope_list ( e ) ~> ( e' , ( frame_list , i_opt ) )
   [ e'1 , .. , e'n ] =' update ( e' , i , [ e1 , .. , en ] )
   ----------------------------------- :: apply_table_e
-  ctx ( ascope , g_scope_list , [ ( funn , [ apply tbl ( e1 , .. , en ) ] , scope_list ) ] , Running ) -> ( ascope , g_scope_list , frame_list ++ [ ( funn , [ apply tbl ( e'1 , .. , e'n ) ] , scope_list ) ] , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , [ apply tbl ( e1 , .. , en ) ] , scope_list ) ] , Running ) -> ( set_oracle_index i_opt ascope , g_scope_list , frame_list ++ [ ( funn , [ apply tbl ( e'1 , .. , e'n ) ] , scope_list ) ] , Running )
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -2833,11 +2922,11 @@ by
   g_scope_list' = scopes_to_pass ( funn , func_map , b_func_map , g_scope_list )
   b_func_map' = map_to_pass funn b_func_map
   tbl_map' = tbl_to_pass funn b_func_map tbl_map
-  ( apply_table_f , ext_map , func_map , b_func_map' , pars_map , tbl_map' ) ( ascope , g_scope_list' , [ ( funn , stmt_stack , scope_list ) ] , status ) -> ( ascope' , g_scope_list'' , frame_list' , status' )
+  ( apply_table_f , ext_map , func_map , b_func_map' , pars_map , tbl_map' , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list' , [ ( funn , stmt_stack , scope_list ) ] , status ) -> ( ascope' , g_scope_list'' , frame_list' , status' )
   notret( status' , frame_list'' )
   g_scope_list''' = scopes_to_retrieve ( funn , func_map , b_func_map , g_scope_list , g_scope_list'' )
   ----------------------------------- :: comp1
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , stmt_stack , scope_list ) ] ++ frame_list'' , status ) -f-> ( ascope' , g_scope_list''' , frame_list' ++ frame_list'' , status' )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , stmt_stack , scope_list ) ] ++ frame_list'' , status ) -f-> ( ascope' , g_scope_list''' , frame_list' ++ frame_list'' , status' )
 
 %Note that global scope does not matter for the below statement reduction step (write global scope empty?), so no "scopes_to_pass" needed
 
@@ -2845,7 +2934,7 @@ by
   g_scope_list' = scopes_to_pass ( funn , func_map , b_func_map , g_scope_list )
   b_func_map' = map_to_pass funn b_func_map
   tbl_map' = tbl_to_pass funn b_func_map tbl_map
-  ( apply_table_f , ext_map , func_map , b_func_map' , pars_map , tbl_map' ) ( ascope , g_scope_list' , [ ( funn , stmt_stack , scope_list ) ] , Running ) -> ( ascope' , g_scope_list'' , [ ( funn , stmt_stack'' , scope_list'' ) ] , Ret v )
+  ( apply_table_f , ext_map , func_map , b_func_map' , pars_map , tbl_map' , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list' , [ ( funn , stmt_stack , scope_list ) ] , Running ) -> ( ascope' , g_scope_list'' , [ ( funn , stmt_stack'' , scope_list'' ) ] , Ret v )
   ( stmt''' , [ ( x1 , d1 ) , .. , ( xn , dn ) ] ) = lookup_funn_sig_body ( funn , func_map , b_func_map , ext_map )
   g_scope_list''' = assign ( ( g_scope_list'' ) , v , ( star , funn ) )
   g_scope_list'''' = scopes_to_retrieve ( funn , func_map , b_func_map , g_scope_list , g_scope_list''' ) 
@@ -2853,7 +2942,7 @@ by
   ( g_scope_list'''''' , scope_list''' ) = copyout ( ( x1 , .. , xn ) , [ d1 , .. , dn ] , g_scope_list''''' , scope_list' , scope_list'' )
   g_scope_list''''''' = scopes_to_retrieve ( funn' , func_map , b_func_map , g_scope_list'''' , g_scope_list'''''' )
   ----------------------------------- :: comp2
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , [ ( funn , stmt_stack , scope_list ) ] ++ ( [ ( funn' , stmt_stack' , scope_list' ) ] ++ frame_list ) , Running ) -f->  ( ascope' , g_scope_list''''''' , [ ( funn' , stmt_stack' , scope_list''' ) ] ++ frame_list , Running )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , [ ( funn , stmt_stack , scope_list ) ] ++ ( [ ( funn' , stmt_stack' , scope_list' ) ] ++ frame_list ) , Running ) -f->  ( ascope' , g_scope_list''''''' , [ ( funn' , stmt_stack' , scope_list''' ) ] ++ frame_list , Running )
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -2874,32 +2963,32 @@ by
   inp = ab_list [ i ]
   ( in_out_list'' , ascope' ) = input_f ( in_out_list , ascope )
   ----------------------------------- :: in
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i + 1 , in_out_list'' , in_out_list' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i + 1 , in_out_list'' , in_out_list' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
 
   pbl f ( e1 , .. , en ) = ab_list [ i ]
   pbl_type [ ( x1 , d1 ) , .. , ( xn , dn ) ] b_func_map t_scope pars_map tbl_map = pblock_map ( f )
   stmt = lookup_block_body ( f , b_func_map )
-  scope' = copyin_pbl ( ( x1 , .. , xn ) , [ d1 , .. , dn ] , [ e1 , .. , en ] , ascope )
-  scope'' = declare_list_in_scope ( t_scope , scope' )
+  ( scope' , i_opt ) = copyin_pbl ( ( x1 , .. , xn ) , [ d1 , .. , dn ] , [ e1 , .. , en ] , ascope , random_oracle )
+  ( scope'' , i_opt' ) = declare_list_in_scope ( t_scope , scope' , i_opt , get_oracle_index ascope , random_oracle )
   g_scope_list' = lastn 1 g_scope_list
   g_scope_list'' = [ scope'' ] ++ g_scope_list'
 %Note that the below means that the var_star of globally-defined functions is redefined every time pbl_init is applied 
   g_scope_list''' = initialise_var_stars func_map b_func_map ext_map g_scope_list''
   ----------------------------------- :: pbl_init
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list''' , [ ( f , [ stmt ] , [ empty ] ) ] , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i , in_out_list , in_out_list' , set_oracle_index i_opt' ascope ) , g_scope_list''' , [ ( f , [ stmt ] , [ empty ] ) ] , Running )
 
   ffbl x = ab_list [ i ]
   ff = ffblock_map ( x )
-  ascope' = ff ( ascope )
+  ( i' , in_out_list'' , in_out_list''' , ascope' ) = ff ( ( i , in_out_list , in_out_list' , ascope ) )
   ----------------------------------- :: ffbl
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i + 1 , in_out_list , in_out_list' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( i' , in_out_list'' , in_out_list''' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
 
 %Note that this always sets index to 0. This could be done conditionally, if it would not be ideal
 %to have the final state have index 0.
   out = ab_list [ i ]
   ( in_out_list'' , ascope' ) = output_f ( in_out_list' , ascope )
   ----------------------------------- :: out
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( 0 , in_out_list , in_out_list'' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list_empty , Running ) -'> ( ( 0 , in_out_list , in_out_list'' , ascope' ) , g_scope_list , arch_frame_list_empty , Running )
 
 
 %TODO: This could be solved directly at statement level... This is essentially the old pars_state rule
@@ -2908,13 +2997,13 @@ by
   not_final_state ( x' )
   stmt' = pars_map ( x' )
   ----------------------------------- :: parser_trans
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , Trans x' ) -'> ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list' , [ ( x' , [ stmt' ] , [ empty ] ) ] , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , Trans x' ) -'> ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , [ ( x , [ stmt' ] , [ empty ] ) ] , Running )
 
   pbl x ( e1 , .. , em ) = ab_list [ i ]
   pbl_type [ ( x1 , d1 ) , .. , ( xn , dn ) ] b_func_map t_scope pars_map tbl_map = pblock_map ( x )
-  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ( ascope , g_scope_list , frame_list , Running ) -f-> ( ascope' , g_scope_list' , frame_list' , status' )
+  ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ( ascope , g_scope_list , frame_list , Running ) -f-> ( ascope' , g_scope_list' , frame_list' , status' )
   ----------------------------------- :: pbl_exec
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , Running ) -'> ( ( i , in_out_list , in_out_list' , ascope' ) , g_scope_list' , frame_list' , status' )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , Running ) -'> ( ( i , in_out_list , in_out_list' , ascope' ) , g_scope_list' , frame_list' , status' )
 
 %... until execution using the regular statement semantics has finished
 
@@ -2930,7 +3019,7 @@ by
   ascope' = copyout_pbl ( g_scope_list , ascope , [ d1 , .. , dn ] , ( x1 , .. , xn ) , status' )
   %TODO: Relax requirement that statement be empty in initial state?
   ----------------------------------- :: pbl_ret
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , status ) -'> ( ( i + 1 , in_out_list , in_out_list' , ascope' ) , lastn 1 g_scope_list , arch_frame_list_empty , Running )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , frame_list , status ) -'> ( ( i + 1 , in_out_list , in_out_list' , ascope' ) , lastn 1 g_scope_list , arch_frame_list_empty , Running )
 
 %TODO: What should happen when all input has been processed?
 %      	    Separate judgment form?
@@ -2953,11 +3042,11 @@ defn
 by
 
 
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list , status ) -'> ( ( i'' , in_out_list'' , in_out_list''' , ascope' ) , g_scope_list'' , arch_frame_list'' , status'' )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i , in_out_list , in_out_list' , ascope ) , g_scope_list , arch_frame_list , status ) -'> ( ( i'' , in_out_list'' , in_out_list''' , ascope' ) , g_scope_list'' , arch_frame_list'' , status'' )
   ----------------------------------- :: conc1
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( (  in_out_list , in_out_list' , ascope ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) ) --'> ( (  in_out_list'' , in_out_list''' , ascope' ) , ( ( i'' , g_scope_list'' , arch_frame_list'' , status'' ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( (  in_out_list , in_out_list' , ascope ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) ) --'> ( (  in_out_list'' , in_out_list''' , ascope' ) , ( ( i'' , g_scope_list'' , arch_frame_list'' , status'' ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) )
 
 
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( ( i' , in_out_list , in_out_list' , ascope ) , g_scope_list' , arch_frame_list' , status' ) -'> ( ( i'' , in_out_list'' , in_out_list''' , ascope' ) , g_scope_list'' , arch_frame_list'' , status'' )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( ( i' , in_out_list , in_out_list' , ascope ) , g_scope_list' , arch_frame_list' , status' ) -'> ( ( i'' , in_out_list'' , in_out_list''' , ascope' ) , g_scope_list'' , arch_frame_list'' , status'' )
   ----------------------------------- :: conc2
-  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) ( (  in_out_list , in_out_list' , ascope ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) ) --'> ( (  in_out_list'' , in_out_list''' , ascope' ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i'' , g_scope_list'' , arch_frame_list'' , status'' ) ) )
+  ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) ( (  in_out_list , in_out_list' , ascope ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i' , g_scope_list' , arch_frame_list' , status' ) ) ) --'> ( (  in_out_list'' , in_out_list''' , ascope' ) , ( ( i , g_scope_list , arch_frame_list , status ) , ( i'' , g_scope_list'' , arch_frame_list'' , status'' ) ) )

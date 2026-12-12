@@ -18,6 +18,9 @@ val symb_exec_conc:
     (thm -> bool) -> thm -> int -> int ->
      path_tree * (int * thm * thm) list
 
+(* Conversion applied to a branch condition before blastLib decides it *)
+val branch_cond_preconv : conv ref
+
 val prove_postconds: bool -> thm list -> term list -> simpLib.simpset -> term -> (int * thm * thm) list -> (int * thm) list
 
 end

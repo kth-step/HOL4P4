@@ -1,6 +1,4 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-
-val _ = new_theory "symb_exec";
+Theory symb_exec
 
 Theorem symb_exec_add_postcond:
 !P f s s' Q.
@@ -28,6 +26,12 @@ End
 Definition symb_conj_def:
  symb_conj a b = (a /\ b)
 End
+
+Theorem disj_list_sing:
+ !a. disj_list [a] <=> a
+Proof
+fs[disj_list_def]
+QED
 
 Theorem disj_list_COMM:
  !A B.
@@ -139,5 +143,3 @@ Theorem IMP_ADD_CONJ:
 Proof
 fs[]
 QED
-
-val _ = export_theory ();

@@ -1,13 +1,6 @@
-open HolKernel boolLib Parse bossLib;
-
-val _ = new_theory "p4_exec_sem";
-
-open p4Syntax;
-open ottTheory;
-open p4Theory p4_auxTheory;
-
-(* New to executable semantics *)
-Type e_ctx = “:('a ext_map # func_map # b_func_map)”;
+Theory p4_exec_sem
+Ancestors
+  p4 p4_aux
 
 (*********************************)
 (* Expression-related shorthands *)
@@ -61,15 +54,6 @@ Definition unop_exec_def:
  (unop_exec unop_compl (v_bit (bl,n)) = SOME (v_bit $ bitv_unop unop_compl (bl, n)))
  /\
  (unop_exec unop_neg_signed (v_bit (bl,n)) = SOME (v_bit $ bitv_unop unop_neg_signed (bl, n)))
-  (* TODO: Sanity check removed. *)
-(*
-  if n > 0 /\ n <= 128 /\ LENGTH bl = n
-  then SOME (v_bit (bitv_2comp bl n, n))
-  else NONE)
-*)
-(* Maybe just this is better:
- SOME (v_bit (bitv_2comp bl $ LENGTH bl, n))
-*)
  /\
  (unop_exec unop_un_plus (v_bit bitv) = SOME (v_bit bitv))
  /\
@@ -172,10 +156,16 @@ Definition binop_exec_def:
  (binop_exec binop_neq (v_bit bitv1) (v_bit bitv2) =
   SOME (v_bool (bitv1 <> bitv2)))
  /\
+ (binop_exec binop_neq (v_varbit bitv1 w1) (v_varbit bitv2 w2) =
+  SOME (v_bool (bitv1 <> bitv2)))
+ /\
  (binop_exec binop_neq (v_bool b1) (v_bool b2) =
   SOME (v_bool (b1 <> b2)))
  /\
  (binop_exec binop_eq (v_bit bitv1) (v_bit bitv2) =
+  SOME (v_bool (bitv1 = bitv2)))
+ /\
+ (binop_exec binop_eq (v_varbit bitv1 w1) (v_varbit bitv2 w2) =
   SOME (v_bool (bitv1 = bitv2)))
  /\
  (binop_exec binop_eq (v_bool b1) (v_bool b2) =
@@ -255,7 +245,7 @@ Definition p4_match_mask_exec_def:
     (case bitv_binop binop_and (v', n') mask of
      | SOME res =>
       (case bitv_binop binop_and val mask of
-       | SOME res' => 
+       | SOME res' =>
         (case bitv_binpred binop_eq res res' of
          | SOME bool => bool
          | NONE => F)
@@ -323,38 +313,7 @@ Definition e_exec_slice_def:
   /\
  (e_exec_slice _ _ _ = NONE)
 End
-(* TODO: Not needed?
-Definition slice_lval_exec_def:
- slice_lval_exec v e1 e2 =
-  case v of
-  | (v_bit (v, bl)) =>
-   (case e1 of
-    | (e_v (v_bit (v1, bl1))) =>
-     (case e2 of
-      | (e_v (v_bit (v2, bl2))) =>
-       (case slice' (v, bl) (v1, bl1) (v2, bl2) of
-        | SOME bitv => SOME $ v_bit bitv
-        | NONE => NONE)
-      | _ => NONE)
-    | _ => NONE)
-  | _ => NONE
-End
 
-Definition lookup_lval_exec_def:
-  (lookup_lval_exec (ss:scope list) (lval_varname x) = lookup_v ss x) /\
-  (lookup_lval_exec ss (lval_field lval f) =
-     case lookup_lval_exec ss lval of
-     | SOME v => acc_f v f
-     | NONE => NONE) /\
- (lookup_lval_exec ss (lval_slice lval e1 e2) =
-    case lookup_lval_exec ss lval of
-     | SOME (v_bit (v, bl)) => (slice_lval_exec (v_bit (v, bl)) e1 e2)
-     | _ => NONE
-     ) /\
- (lookup_lval_exec ss (lval_null) = NONE ) /\
- (lookup_lval_exec ss (lval_paren lval) = lookup_lval_exec ss lval)
-End
-*)
 Definition vl_of_el_exec_def:
  (vl_of_el_exec [] = SOME []) /\
  (vl_of_el_exec (h::t) =
@@ -384,55 +343,7 @@ Definition get_ret_v_def:
  (get_ret_v (stmt_seq (stmt_ret (e_v v)) stmt) = SOME v) /\
  (get_ret_v _ = NONE)
 End
-(*
-Definition assign_to_slice_exec_def:
- assign_to_slice_exec vb vb' ev1 ev2 =
-  (case ev1 of
-   | (e_v (v_bit (bl1, n1))) =>
-    (case ev2 of
-     | (e_v (v_bit (bl2, n2))) =>
-      (case replace_bits vb vb' (v2n bl1) (v2n bl2) of
-       | SOME bitv =>
-        SOME $ v_bit (bitv, SND vb')
-       | NONE => NONE)
-     | _ => NONE)
-   | _ => NONE)
-End
 
-Definition assign_exec_def:
- (assign_exec ss v (lval_varname x) =
-  case find_topmost_map ss x of
-  | SOME (i, sc) =>
-   (case lookup_out ss x of
-    | SOME str_opt =>
-      SOME (LUPDATE (AUPDATE sc (x, (v, str_opt))) i ss)
-    | NONE => NONE)
-  | _ => NONE) /\
- (assign_exec ss v (lval_field lval f) =
-  case lookup_lval' ss lval of
-  | SOME (v_struct f_v_l) =>
-   (case INDEX_OF f (MAP FST f_v_l) of
-    | SOME i => assign_exec ss (v_struct (LUPDATE (f, v) i f_v_l)) lval
-    | NONE => NONE)
-  | SOME (v_header validity f_v_l) =>
-   (case INDEX_OF f (MAP FST f_v_l) of
-    | SOME i => assign_exec ss (v_header validity (LUPDATE (f, v) i f_v_l)) lval
-    | NONE => NONE)
-   | _ => NONE) /\    
- (assign_exec ss v (lval_slice lval ev1 ev2) =
-  case v of
-  | v_bit vb =>
-   (case lookup_lval' ss lval of
-    | SOME (v_bit vb') =>
-     (case assign_to_slice_exec vb vb' ev1 ev2 of
-      | SOME v_res => assign_exec ss v_res lval
-      | _ => NONE)
-    | _ => NONE)
-  | _ => NONE) /\
- (assign_exec ss v lval_null = SOME ss) /\
- (assign_exec ss v (lval_paren lval) = assign_exec ss v lval)
-End
-*)
 Definition stmt_exec_ass_def:
  (stmt_exec_ass lval (e_v v) ss =
   assign' ss v lval)
@@ -460,114 +371,69 @@ Definition stmt_exec_cond_def:
  (stmt_exec_cond _ = NONE)
 End
 
-Datatype:
- uninit =
-   uninit_arb
- | uninit_zero
+(* Exportable versions of the copy-in functions of the relational semantics,
+ * using lookup_lval' instead of lookup_lval *)
+Definition save_arg_exec_def:
+ save_arg_exec gsl ss e =
+  case get_lval_of_e e of
+  | SOME lval =>
+   (case lookup_lval' (ss++gsl) lval of
+    | SOME v => SOME (e_saved e v)
+    | NONE => NONE)
+  | NONE => NONE
 End
 
-Definition uninit_bit_def:
- uninit_bit uninit =
-  case uninit of
-    uninit_arb => ARB
-  | uninit_zero => F
-End
-
-Definition uninit_string_def:
- uninit_string uninit =
-  case uninit of
-    uninit_arb => ARB
-  | uninit_zero => ""
-End
-
-Definition uninit_num_def:
- uninit_num uninit =
-  case uninit of
-    uninit_arb => ARB
-  | uninit_zero => 0:num
-End
-
-(* TODO: Taken from cake_sem *)
-Definition init_out_v_cake_def:
- (init_out_v_cake (v_bool boolv) = v_bool F) /\
- (init_out_v_cake (v_bit (bl, n)) = v_bit (extend F n [], n)) /\
- (init_out_v_cake (v_str x) = v_str "") /\
- (init_out_v_cake (v_struct ((x,v)::t)) = v_struct (((x, init_out_v_cake v))::(MAP (\(x',v'). (x', init_out_v_cake v')) t))) /\
- (init_out_v_cake (v_struct []) = v_struct []) /\
- (init_out_v_cake (v_header boolv ((x,v)::t)) =
-   v_header F (( (x, init_out_v_cake v) )::(MAP (\(x',v'). (x', init_out_v_cake v')) t))) /\
- (init_out_v_cake (v_header boolv []) = v_header F []) /\
- (init_out_v_cake (v_ext_ref i) = v_ext_ref i) /\
- (init_out_v_cake v_bot = v_bot)
-Termination
- WF_REL_TAC ‘measure v_size’ \\
- gs[v_size_def] \\
- rpt strip_tac \\
- ‘v_size v' < v1_size t’ suffices_by (
-  gs[]
- ) \\
- metis_tac[v1_size_mem]
-End
-
-Definition init_out_v_gen_def:
-  (init_out_v_gen uninit (v_bool boolv) = v_bool (uninit_bit uninit)) /\
-  (init_out_v_gen uninit (v_bit (bl, n)) = v_bit (extend (uninit_bit uninit) n [], n)) /\
-  (init_out_v_gen uninit (v_str x) = v_str (uninit_string uninit)) /\
-  (init_out_v_gen uninit (v_struct ((x,v)::t)) = v_struct (((x, init_out_v_gen uninit v))::(MAP (\(x',v'). (x', init_out_v_gen uninit v')) t))) /\
-  (init_out_v_gen uninit (v_struct []) = v_struct []) /\
-  (init_out_v_gen uninit (v_header boolv ((x,v)::t)) =
-    v_header F (( (x, init_out_v_gen uninit v) )::(MAP (\(x',v'). (x', init_out_v_gen uninit v')) t))) /\
-  (init_out_v_gen uninit (v_header boolv []) = v_header F []) /\
-  (init_out_v_gen uninit (v_ext_ref i) = v_ext_ref i) /\
-  (init_out_v_gen uninit v_bot = v_bot)
-Termination
- WF_REL_TAC `measure (\ (a,b). v_size b)`
+Definition arg_lval_v_exec_def:
+ arg_lval_v_exec ss lval e =
+  case e of
+  | e_saved e' v => SOME v
+  | _ => lookup_lval' ss lval
 End
 
 Definition one_arg_val_for_newscope_exec_def:
- one_arg_val_for_newscope_exec uninit d e ss =
+ one_arg_val_for_newscope_exec d e ss i random_oracle =
   if is_d_out d
   then
    (case get_lval_of_e e of
     | SOME lval =>
-     (case lookup_lval' ss lval of
+     (case arg_lval_v_exec ss lval e of
       | SOME v =>
        if is_d_in d
-       then SOME (v, SOME lval)
-       else SOME (init_out_v_gen uninit v, SOME lval)
+       then SOME ((v, i), SOME lval)
+       else SOME (init_out_v random_oracle i v, SOME lval)
       | NONE => NONE)
     | NONE => NONE)
   else
    (case v_of_e e of
-    | SOME v => SOME (v, NONE)
+    | SOME v => SOME ((v, i), NONE)
     | NONE => NONE)
 End
 
 Definition update_arg_for_newscope_exec_def:
- update_arg_for_newscope_exec uninit ss f_opt (d, x, e) =
-  case f_opt of
-  | SOME f =>
-   (case one_arg_val_for_newscope_exec uninit d e ss of
-    | SOME (v, lval_opt) => SOME (p4$AUPDATE f (varn_name x, (v, lval_opt)))
+ update_arg_for_newscope_exec ss random_oracle f_i_opt (d, x, e) =
+  case f_i_opt of
+  | SOME (f,i) =>
+   (case one_arg_val_for_newscope_exec d e ss i random_oracle of
+    | SOME ((v, i'), lval_opt) => SOME (p4$AUPDATE f (varn_name x, (v, lval_opt)), i')
     | NONE => NONE)
   | NONE => NONE
 End
 
 Definition all_arg_update_for_newscope_exec_def:
- all_arg_update_for_newscope_exec uninit xlist dlist elist ss = 
-  FOLDL (update_arg_for_newscope_exec uninit ss) (SOME []) (ZIP (dlist, ZIP(xlist, elist)))
+ all_arg_update_for_newscope_exec xlist dlist elist ss i random_oracle =
+  FOLDL (update_arg_for_newscope_exec ss random_oracle) (SOME ([], i)) (ZIP (dlist, ZIP(xlist, elist)))
 End
 
 Definition copyin_exec_def:
- copyin_exec uninit xlist dlist elist gsl ss_curr = 
-  all_arg_update_for_newscope_exec uninit xlist dlist elist (ss_curr++gsl)
+ copyin_exec xlist dlist elist gsl ss_curr i random_oracle =
+  case all_arg_update_for_newscope_exec xlist dlist elist (ss_curr++gsl) i random_oracle of
+  | SOME (scope', i') =>
+   SOME (scope', if i = i' then NONE else SOME i')
+  | NONE => NONE
 End
 
 Definition e_state_size_def:
- (e_state_size (uninit, (e_ctx:'a e_ctx), (g_scope_list:g_scope_list), (scope_list:scope_list), (e:e)) = e_size e)
-(*
- (e_state_size ((e_ctx:'a e_ctx), (g_scope_list:g_scope_list), (scope_list:scope_list), (e:e)) = e_size e)
-*)
+ (e_state_size ((ectx:'a ectx), (g_scope_list:g_scope_list), (scope_list:scope_list), (e:e)) = e_size e)
 End
 
 (* TODO: Write explicit NONE-reducing clauses for operands of wrong types?
@@ -577,45 +443,45 @@ End
 Definition e_exec_def:
  (********************)
  (* Variable look-up *)
- (e_exec uninit (e_ctx:'a e_ctx) (g_scope_list:g_scope_list) (scope_list:scope_list) (e_var x) =
+ (e_exec (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (e_var x) =
   case lookup_vexp2 scope_list g_scope_list x of
-  | SOME v => SOME (e_v v, [])
+  | SOME v => SOME (e_v v, ([], NONE))
   | NONE => NONE)
   /\
  (******************************)
  (* Struct/header field access *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_acc e_v_struct x) =
+ (e_exec ectx g_scope_list scope_list (e_acc e_v_struct x) =
   if is_v e_v_struct
   then
    (case e_exec_acc (e_acc e_v_struct x) of
-    | SOME v => SOME (v, [])
+    | SOME v => SOME (v, ([], NONE))
     | NONE => NONE)
    else
-    (case e_exec uninit e_ctx g_scope_list scope_list e_v_struct of
-     | SOME (e_v_struct', frame_list) =>
-      SOME (e_acc e_v_struct' x, frame_list)
+    (case e_exec ectx g_scope_list scope_list e_v_struct of
+     | SOME (e_v_struct', (frame_list, i_opt)) =>
+      SOME (e_acc e_v_struct' x, (frame_list, i_opt))
      | NONE => NONE))
   /\
  (*********************************)
  (* Struct/header field reduction *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_struct x_e_l) =
+ (e_exec ectx g_scope_list scope_list (e_struct x_e_l) =
   case unred_mem_index (MAP SND x_e_l) of
   | SOME i =>
    (* TODO: Uses oEL, but precondition for EL should be provable *)
    (case oEL i (MAP SND x_e_l) of
     | SOME x_e =>
-     (case e_exec uninit e_ctx g_scope_list scope_list x_e of
-      | SOME (e', frame_list) => SOME (e_struct (ZIP (MAP FST x_e_l, (LUPDATE e' i (MAP SND x_e_l)))), frame_list)
+     (case e_exec ectx g_scope_list scope_list x_e of
+      | SOME (e', (frame_list, i_opt)) => SOME (e_struct (ZIP (MAP FST x_e_l, (LUPDATE e' i (MAP SND x_e_l)))), (frame_list, i_opt))
       | NONE => NONE)
     | NONE => NONE)
   | NONE =>
    (case vl_of_el_exec (MAP SND x_e_l) of
-    | SOME v_l => SOME (e_v (v_struct (ZIP (MAP FST x_e_l, v_l))), [])
+    | SOME v_l => SOME (e_v (v_struct (ZIP (MAP FST x_e_l, v_l))), ([], NONE))
     | NONE => NONE))
   /\
  (************************)
  (* Function/extern call *)
- (e_exec uninit (ext_map, func_map, b_func_map) g_scope_list scope_list (e_call funn e_l) =
+ (e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, oracle_index, random_oracle) g_scope_list scope_list (e_call funn e_l) =
   (case lookup_funn_sig_body funn func_map b_func_map ext_map of
     | SOME (stmt, x_d_l) =>
      if LENGTH x_d_l = LENGTH e_l
@@ -625,148 +491,160 @@ Definition e_exec_def:
         (* TODO: Uses oEL, but precondition for EL should be provable *)
         (case oEL i e_l of
          | SOME elem =>
-          (case e_exec uninit (ext_map, func_map, b_func_map) g_scope_list scope_list elem of
-           | SOME (e', frame_list) => SOME (e_call funn (LUPDATE e' i e_l), frame_list)
+          (case oEL i (MAP SND x_d_l) of
+           | SOME d =>
+            if is_d_out d
+            then
+             (case save_arg_exec g_scope_list scope_list elem of
+              | SOME e' => SOME (e_call funn (LUPDATE e' i e_l), ([], NONE))
+              | NONE => NONE)
+            else
+             (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, oracle_index, random_oracle) g_scope_list scope_list elem of
+              | SOME (e', (frame_list, i_opt)) => SOME (e_call funn (LUPDATE e' i e_l), (frame_list, i_opt))
+              | NONE => NONE)
            | NONE => NONE)
          | NONE => NONE)
        | NONE =>
-        (case copyin_exec uninit (MAP FST x_d_l) (MAP SND x_d_l) e_l g_scope_list scope_list of
-         | SOME scope => 
-          SOME (e_var (varn_star funn), [(funn, [stmt], [scope])])
+        (case copyin_exec (MAP FST x_d_l) (MAP SND x_d_l) e_l g_scope_list scope_list oracle_index random_oracle of
+         | SOME (scope, i_opt) => 
+          SOME (e_var (varn_star funn), ([(funn, [stmt], [scope])], i_opt))
          | NONE => NONE))
      else NONE
     | NONE => NONE))
   /\
  (********)
  (* Cast *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_cast cast e) =
+ (e_exec ectx g_scope_list scope_list (e_cast cast e) =
   if is_v e
   then
    (case e_exec_cast cast e of
-    | SOME v => SOME (e_v v, [])
+    | SOME v => SOME (e_v v, ([], NONE))
     | NONE => NONE)
   else
-   (case e_exec uninit e_ctx g_scope_list scope_list e of
-    | SOME (e', frame_list) => SOME (e_cast cast e', frame_list)
+   (case e_exec ectx g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) => SOME (e_cast cast e', (frame_list, i_opt))
     | NONE => NONE))
   /\
  (********************)
  (* Unary arithmetic *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_unop unop e) =
+ (e_exec ectx g_scope_list scope_list (e_unop unop e) =
   if is_v e
   then 
    (case e_exec_unop unop e of
-    | SOME v => SOME (e_v v, [])
+    | SOME v => SOME (e_v v, ([], NONE))
     | NONE => NONE)
   else
-   (case e_exec uninit e_ctx g_scope_list scope_list e of
-    | SOME (e', frame_list) => SOME (e_unop unop e', frame_list)
+   (case e_exec ectx g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) => SOME (e_unop unop e', (frame_list, i_opt))
     | NONE => NONE))
   /\
  (*********************)
  (* Binary arithmetic *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_binop e1 binop e2) =
+ (e_exec ectx g_scope_list scope_list (e_binop e1 binop e2) =
   (case e1 of
    | (e_v v) =>
     if is_short_circuitable binop
     then
      (case e_exec_short_circuit v binop e2 of
-      | SOME e' => SOME (e', [])
+      | SOME e' => SOME (e', ([], NONE))
       | NONE => NONE)
     else if is_v e2
     then
      (case e_exec_binop e1 binop e2 of
-      | SOME v' => SOME (e_v v', [])
+      | SOME v' => SOME (e_v v', ([], NONE))
       | NONE => NONE)
     else
-     (case e_exec uninit e_ctx g_scope_list scope_list e2 of
-      | SOME (e2', frame_list) => SOME (e_binop e1 binop e2', frame_list)
+     (case e_exec ectx g_scope_list scope_list e2 of
+      | SOME (e2', (frame_list, i_opt)) => SOME (e_binop e1 binop e2', (frame_list, i_opt))
       | NONE => NONE)
    | _ =>
-    (case e_exec uninit e_ctx g_scope_list scope_list e1 of
-     | SOME (e1', frame_list) => SOME (e_binop e1' binop e2, frame_list)
+    (case e_exec ectx g_scope_list scope_list e1 of
+     | SOME (e1', (frame_list, i_opt)) => SOME (e_binop e1' binop e2, (frame_list, i_opt))
      | NONE => NONE)))
   /\
  (**********)
  (* Select *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_select e s_l_x_l x) =
+ (e_exec ectx g_scope_list scope_list (e_select e s_l_x_l x) =
   if is_v e
   then
    (case e_exec_select e s_l_x_l x of
-    | SOME x' => SOME (e_v (v_str x'), [])
+    | SOME x' => SOME (e_v (v_str x'), ([], NONE))
     | NONE => NONE)
   else
-   (case e_exec uninit e_ctx g_scope_list scope_list e of
-    | SOME (e', frame_list) => SOME (e_select e' s_l_x_l x, frame_list)
+   (case e_exec ectx g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) => SOME (e_select e' s_l_x_l x, (frame_list, i_opt))
     | NONE => NONE))
   /\
  (*****************)
  (* Concatenation *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_concat e1 e2) =
+ (e_exec ectx g_scope_list scope_list (e_concat e1 e2) =
   if is_v_bit e1
-  then 
+  then
    (if is_v_bit e2
-    then 
+    then
      (case e_exec_concat e1 e2 of
-      | SOME v => SOME (e_v v, [])
+      | SOME v => SOME (e_v v, ([], NONE))
       | NONE => NONE)
     else
-     (case e_exec uninit e_ctx g_scope_list scope_list e2 of
-      | SOME (e2', frame_list) => SOME (e_concat e1 e2', frame_list)
+     (case e_exec ectx g_scope_list scope_list e2 of
+      | SOME (e2', (frame_list, i_opt)) => SOME (e_concat e1 e2', (frame_list, i_opt))
       | NONE => NONE))
   else
-   (case e_exec uninit e_ctx g_scope_list scope_list e1 of
-    | SOME (e1', frame_list) => SOME (e_concat e1' e2, frame_list)
+   (case e_exec ectx g_scope_list scope_list e1 of
+    | SOME (e1', (frame_list, i_opt)) => SOME (e_concat e1' e2, (frame_list, i_opt))
     | NONE => NONE))
   /\
  (***********)
  (* Slicing *)
- (e_exec uninit e_ctx g_scope_list scope_list (e_slice e1 e2 e3) =
+ (e_exec ectx g_scope_list scope_list (e_slice e1 e2 e3) =
   if (is_v_bit e2 /\ is_v_bit e3)
   then
    (if is_v_bit e1
-    then 
+    then
      (case e_exec_slice e1 e2 e3 of
-      | SOME v => SOME (e_v v, [])
+      | SOME v => SOME (e_v v, ([], NONE))
       | NONE => NONE)
     else
-     (case e_exec uninit e_ctx g_scope_list scope_list e1 of
-      | SOME (e1', frame_list) => SOME (e_slice e1' e2 e3, frame_list)
+     (case e_exec ectx g_scope_list scope_list e1 of
+      | SOME (e1', (frame_list, i_opt)) => SOME (e_slice e1' e2 e3, (frame_list, i_opt))
       | NONE => NONE))
    else NONE)
   /\
- (e_exec _ _ _ _ _ = NONE)
+ (******************)
+ (* Saved argument *)
+ (e_exec ectx g_scope_list scope_list (e_saved e v) = SOME (e_v v, ([], NONE)))
+  /\
+ (e_exec _ _ _ _ = NONE)
 Termination
-WF_REL_TAC `measure e_state_size` >>
-fs [e_state_size_def, e_size_def] >>
-REPEAT STRIP_TAC >| [
- IMP_RES_TAC unred_mem_index_in_range >>
- gs[listTheory.oEL_EQ_EL] >>
- IMP_RES_TAC rich_listTheory.EL_MEM >>
- `e_size (EL i (MAP SND x_e_l)) < e1_size x_e_l` suffices_by (
-  fs []
- ) >>
- `e2_size (EL i (MAP FST x_e_l), EL i (MAP SND x_e_l)) < e1_size x_e_l` suffices_by (
-  rpt strip_tac >>
-  irule arithmeticTheory.LESS_TRANS >>
-  qexists_tac `e2_size (EL i (MAP FST x_e_l),EL i (MAP SND x_e_l))` >>
-  fs [e_e2_size_less]
- ) >>
- subgoal `MEM (EL i x_e_l) x_e_l` >- (
-  irule rich_listTheory.EL_MEM >>
-  fs [listTheory.LENGTH_MAP]
- ) >>
- imp_res_tac e1_size_mem >>
- metis_tac [EL_pair_list, listTheory.LENGTH_MAP],
-
+WF_REL_TAC ‘measure e_state_size’ >>
+fs[e_state_size_def, e_size_def] >>
+rpt strip_tac >| [
  IMP_RES_TAC unred_arg_index_in_range >>
  gs[listTheory.oEL_EQ_EL] >>
  IMP_RES_TAC rich_listTheory.EL_MEM >>
  IMP_RES_TAC e3_size_mem >>
- gs[]
+ fs[],
+
+ IMP_RES_TAC unred_mem_index_in_range >>
+ gs[listTheory.oEL_EQ_EL] >>
+ IMP_RES_TAC rich_listTheory.EL_MEM >>
+ ‘e_size (EL i (MAP SND x_e_l)) < e1_size x_e_l’ suffices_by (
+  fs[]
+ ) >>
+ ‘e2_size (EL i (MAP FST x_e_l), EL i (MAP SND x_e_l)) < e1_size x_e_l’ suffices_by (
+  rpt strip_tac >>
+  irule arithmeticTheory.LESS_TRANS >>
+  qexists_tac ‘e2_size (EL i (MAP FST x_e_l),EL i (MAP SND x_e_l))’ >>
+  fs[e_e2_size_less]
+ ) >>
+ subgoal ‘MEM (EL i x_e_l) x_e_l’ >- (
+  irule rich_listTheory.EL_MEM >>
+  fs[listTheory.LENGTH_MAP]
+ ) >>
+ imp_res_tac e1_size_mem >>
+ metis_tac[EL_pair_list, listTheory.LENGTH_MAP]
 ]
 End
-
 (*
 val e_exec_ind = tryfind (uncurry DB.fetch) [("scratch", "e_exec_ind"),
                                              ("p4_exec_sem", "e_exec_ind")];
@@ -815,117 +693,31 @@ Definition separate_exec_def:
   else NONE
 End
 
-(* arb_from_tau, generalised for different (un)initialisation schemes *)
-Definition arb_from_tau_gen_def:
- (arb_from_tau_gen uninit tau_bool        = v_bool $ uninit_bit uninit) /\
- (arb_from_tau_gen uninit (tau_bit width) = v_bit (REPLICATE width (uninit_bit uninit), width)) /\
- (arb_from_tau_gen uninit tau_bot         = v_bot) /\
- (arb_from_tau_gen uninit tau_ext         = v_ext_ref $ uninit_num uninit) /\
- (arb_from_tau_gen uninit (tau_xtl struct_ty_struct xtl) =  
-  v_struct (MAP (λ(x,t). (x, arb_from_tau_gen uninit t)) xtl)) /\
- (arb_from_tau_gen uninit (tau_xtl struct_ty_header xtl) =
-  v_header (uninit_bit uninit) (MAP (λ(x,t). (x, arb_from_tau_gen uninit t)) xtl))
-End
-
-Definition declare_list_in_fresh_scope_exec_def:
- declare_list_in_fresh_scope_exec uninit (t_scope:t_scope) =
-  MAP (\(x, (t, lvalop)). (x, (arb_from_tau_gen uninit t, NONE))) t_scope
-End
-
-(* TODO: From cake_sem *)
-(* TODO: This looks dumber than arb_from_tau_gen, try to replace this entirely *)
-(* TODO: Rename, should be no clash with cake_sem formulation *)
-Definition init_v_from_tau_cake_def:
- (init_v_from_tau_cake tau_bool = v_bool F) /\
- (init_v_from_tau_cake (tau_bit w) = v_bit (GENLIST (\x. F) w, w)) /\
- (init_v_from_tau_cake tau_bot = v_bot) /\
- (init_v_from_tau_cake tau_ext = v_ext_ref 0) /\
- (init_v_from_tau_cake (tau_xtl struct_ty_struct []) = v_struct []) /\
- (init_v_from_tau_cake (tau_xtl struct_ty_struct ((x0,t0)::xtl)) =
-  v_struct ((x0, init_v_from_tau_cake t0)::(MAP (\(x,t). (x, init_v_from_tau_cake t)) xtl))) /\
- (init_v_from_tau_cake (tau_xtl struct_ty_header [] ) = v_header F [] ) /\
- (init_v_from_tau_cake (tau_xtl struct_ty_header ((x0,t0)::xtl)) =
-   v_header F ((x0, init_v_from_tau_cake t0)::(MAP (\(x,t). (x, init_v_from_tau_cake t)) xtl)))
-Termination
-WF_REL_TAC `measure tau_size`
-End
-(* TODO: Hard-coded to zeroes *)
-Definition declare_list_in_fresh_scope_exec'_def:
- declare_list_in_fresh_scope_exec' (t_scope:t_scope) =
-  MAP (\(x, (t, lvalop)). (x, (init_v_from_tau_cake t, NONE))) t_scope
-End
-
-Theorem arb_from_tau_gen_arb_equiv:
-!tau.
-arb_from_tau_gen uninit_arb tau = arb_from_tau tau
-Proof
-‘(!tau. (\tau. arb_from_tau_gen uninit_arb tau = arb_from_tau tau) tau) /\
- (!l:(string # tau) list. (\xtl. EVERY (\tau. arb_from_tau_gen uninit_arb tau = arb_from_tau tau) $ MAP SND xtl) l) /\
- !p:(string # tau). (\xt. arb_from_tau_gen uninit_arb $ SND xt = arb_from_tau $ SND xt) p’ suffices_by gs[] >>
-irule tau_induction >> (
- gs[arb_from_tau_gen_def, arb_from_tau_def, uninit_bit_def, uninit_string_def, uninit_num_def]
-) >>
-rpt strip_tac >- (
- Cases_on ‘s’ >> (
-  gs[arb_from_tau_gen_def, arb_from_tau_def]
- ) >> (
-  (* TODO: Because of the arb_from_tau definition... *)
-  Cases_on ‘l’ >> (
-   gs[arb_from_tau_def, uninit_bit_def]
-  ) >>
-  PairCases_on ‘h’ >>
-  gs[arb_from_tau_def, listTheory.EVERY_MAP, uninit_bit_def] >>
-  irule listTheory.MAP_CONG >>
-  simp[] >>
-  rpt strip_tac >>
-  Cases_on ‘x’ >>
-  simp[] >>
-  fs[listTheory.EVERY_MEM] >>
-  qpat_x_assum ‘!x. _’ (fn thm => irule $ SIMP_RULE std_ss [] $ Q.SPECL [‘(q,r)’] thm) >>
-  metis_tac[]
- )
-) >>
-gs[rich_listTheory.REPLICATE_GENLIST] >>
-irule listTheory.GENLIST_CONG >>
-simp[combinTheory.K_THM]
-QED
-
-Theorem declare_list_in_fresh_scope_exec_arb_equiv:
-!decl_list.
-declare_list_in_fresh_scope_exec uninit_arb decl_list =
- declare_list_in_fresh_scope decl_list
-Proof
-Induct >> (
- gs[declare_list_in_fresh_scope_exec_def, declare_list_in_fresh_scope_def]
-) >>
-rpt strip_tac >>
-PairCases_on ‘h’ >>
-gs[arb_from_tau_gen_arb_equiv]
-QED
-
-Definition get_e_ctx_def:
- get_e_ctx ((apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map):'a ctx) = (ext_map, func_map, b_func_map)
-End
-
 (* TODO: Check for funn agreement? *)
-Definition stmt_exec_seq_finish_def:
+Definition stmt_exec_seq_finish_def[simp]:
  (stmt_exec_seq_finish (ascope':'a, g_scope_list':g_scope_list, frame_list':frame list, status':status) (funn:funn) stmt2 =
   case frame_list' of
   | [(funn, [stmt1'], scope_list')] =>
-   (case status' of 
+   (case status' of
     | status_running =>
      SOME (ascope', g_scope_list', [(funn, [stmt_seq stmt1' stmt2], scope_list')], status_running)
     | _ =>
-     SOME (ascope', g_scope_list', [(funn, [stmt1'], scope_list')], status'))     
+     SOME (ascope', g_scope_list', [(funn, [stmt1'], scope_list')], status'))
   | [(funn, stmt1''::[stmt1'], scope_list')] =>
-   SOME (ascope', g_scope_list', [(funn, [stmt1'']++[stmt_seq stmt1' stmt2], scope_list')], status_running)
+   (case status' of
+    | status_running =>
+     SOME (ascope', g_scope_list', [(funn, [stmt1'']++[stmt_seq stmt1' stmt2], scope_list')], status_running)
+    | _ => NONE)
   | (frame::[(funn, [stmt1'], scope_list')]) =>
-   SOME (ascope', g_scope_list', (frame::[(funn, [stmt_seq stmt1' stmt2], scope_list')]), status_running)
+   (case status' of
+    | status_running =>
+     SOME (ascope', g_scope_list', (frame::[(funn, [stmt_seq stmt1' stmt2], scope_list')]), status_running)
+    | _ => NONE)
   | _ => NONE
  )
 End
 
-Definition stmt_exec_stack_finish_def:
+Definition stmt_exec_stack_finish_def[simp]:
  (stmt_exec_stack_finish (ascope':'a, g_scope_list':g_scope_list, frame_list':frame list, status':status) (funn:funn) stmt_stack (scope_list:scope list) =
   case frame_list' of
    (* Regular case *)
@@ -945,19 +737,19 @@ End
 Definition stmt_exec_def:
  (******************************************)
  (* Catch-all clauses for special statuses *)
- (stmt_exec uninit (ctx:'a ctx) ((ascope:'a, g_scope_list:g_scope_list, frame_list:frame_list, (status_returnv v):status)) = NONE)
+ (stmt_exec (ctx:'a ctx) ((ascope:'a, g_scope_list:g_scope_list, frame_list:frame_list, status_returnv v):'a state) = NONE)
   /\
- (stmt_exec uninit _ (_, _, _, status_trans x) = NONE)
+ (stmt_exec _ (_, _, _, status_trans x) = NONE)
   /\
  (* Empty frame list *)
- (stmt_exec uninit _ (_, _, [], _) = NONE)
+ (stmt_exec _ (_, _, [], _) = NONE)
   /\
  (* Empty scope stack *)
- (stmt_exec uninit _ (_, _, [(funn, stmt_stack, [])], _) = NONE)
+ (stmt_exec _ (_, _, [(funn, stmt_stack, [])], _) = NONE)
   /\
  (**************)
  (* Assignment *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_ass lval e], scope_list)], status_running) =
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_ass lval e], scope_list)], status_running) =
   if is_v e
   then
    (* TODO: Put separate_exec in stmt_exec_ass? *)
@@ -969,30 +761,28 @@ Definition stmt_exec_def:
       | _ => NONE)
     | NONE => NONE)
   else
-   (case e_exec uninit (get_e_ctx ctx) g_scope_list scope_list e of
-    | SOME (e', frame_list) =>
-     SOME (ascope, g_scope_list, frame_list++[(funn, [stmt_ass lval e'], scope_list)], status_running)
+   (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) =>
+     SOME (set_oracle_index i_opt ascope, g_scope_list, frame_list++[(funn, [stmt_ass lval e'], scope_list)], status_running)
     | _ => NONE))
   /\
  (**************)
  (* Transition *)
- (* +5s *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_trans e], scope_list)], status_running) =
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_trans e], scope_list)], status_running) =
   if is_v e
   then
    (case stmt_exec_trans e of
     | SOME status' => SOME (ascope, g_scope_list, [(funn, [stmt_empty], scope_list)], status')
     | NONE => NONE)
   else
-   (case e_exec uninit (get_e_ctx ctx) g_scope_list scope_list e of
-    | SOME (e', frame_list) =>
-     SOME (ascope, g_scope_list, frame_list++[(funn, [stmt_trans e'], scope_list)], status_running)
+   (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) =>
+     SOME (set_oracle_index i_opt ascope, g_scope_list, frame_list++[(funn, [stmt_trans e'], scope_list)], status_running)
     | NONE => NONE))
   /\
  (***************)
  (* Conditional *)
- (* +5s *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_cond e stmt1 stmt2], scope_list)], status_running) =
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_cond e stmt1 stmt2], scope_list)], status_running) =
   (* TODO: Make this more efficient by using a single get_v_bool e *)
   if is_v_bool e
   then
@@ -1001,23 +791,22 @@ Definition stmt_exec_def:
     | SOME F => SOME (ascope, g_scope_list, [(funn, [stmt2], scope_list)], status_running)
     | NONE => NONE)
   else
-   (case e_exec uninit (get_e_ctx ctx) g_scope_list scope_list e of
-    | SOME (e', frame_list) =>
-     SOME (ascope, g_scope_list, frame_list++[(funn, [stmt_cond e' stmt1 stmt2], scope_list)], status_running)
+   (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e of
+    | SOME (e', (frame_list, i_opt)) =>
+     SOME (set_oracle_index i_opt ascope, g_scope_list, frame_list++[(funn, [stmt_cond e' stmt1 stmt2], scope_list)], status_running)
     | NONE => NONE))
   /\
  (*********************)
  (* Table application *)
- (* +9s *)
- (stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, [(funn, [stmt_app t_name e_l], scope_list)], status_running) =
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_app t_name e_l], scope_list)], status_running) =
   (* TODO: Merge index_not_const and oEL? *)
   (case index_not_const e_l of
    | SOME i =>
     (case oEL i e_l of
      | SOME elem =>
-      (case e_exec uninit (ext_map, func_map, b_func_map) g_scope_list scope_list elem of
-       | SOME (e', frame_list) =>
-        SOME (ascope, g_scope_list, frame_list++[(funn, [stmt_app t_name (LUPDATE e' i e_l)], scope_list)], status_running)
+      (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list elem of
+       | SOME (e', (frame_list, i_opt)) =>
+        SOME (set_oracle_index i_opt ascope, g_scope_list, frame_list++[(funn, [stmt_app t_name (LUPDATE e' i e_l)], scope_list)], status_running)
        | NONE => NONE)
      | NONE => NONE)
    | NONE =>
@@ -1027,7 +816,7 @@ Definition stmt_exec_def:
        then
         (case apply_table_f (t_name, e_l, mk_l, (default_f, default_f_args), ascope) of
          | SOME (f, f_args) =>
-          (* TODO: This has been relaxed to allow non-constant function arguments *)
+          (* Note: the action arguments are not required to be constant *)
           SOME (ascope, g_scope_list, [(funn, [stmt_ass lval_null (e_call (funn_name f) f_args)], scope_list)], status_running)
          | NONE => NONE)
        else NONE)
@@ -1035,21 +824,18 @@ Definition stmt_exec_def:
   /\
  (**********)
  (* Return *)
- (* +5s *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_ret e], scope_list)], status_running) =
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_ret e], scope_list)], status_running) =
   (case get_v e of
    | SOME v => SOME (ascope, g_scope_list, [(funn, [stmt_empty], scope_list)], status_returnv v)
    | NONE => 
-    (case e_exec uninit (get_e_ctx ctx) g_scope_list scope_list e of
-     | SOME (e', frame_list) =>
-      SOME (ascope, g_scope_list, frame_list++[(funn, [stmt_ret e'], scope_list)], status_running)
+    (case e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e of
+     | SOME (e', (frame_list, i_opt)) =>
+      SOME (set_oracle_index i_opt ascope, g_scope_list, frame_list++[(funn, [stmt_ret e'], scope_list)], status_running)
      | NONE => NONE)))
   /\
  (**********)
  (* Extern *)
- (* +5s *)
- (stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, [(funn, [stmt_ext], scope_list)], status_running) =
-  (* TODO: Put ext fun execution inside lookup_ext_fun (and rename?) *)
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_ext], scope_list)], status_running) =
   (case lookup_ext_fun funn ext_map of
    | SOME ext_fun =>
     (case ext_fun (ascope, g_scope_list, scope_list) of
@@ -1060,86 +846,49 @@ Definition stmt_exec_def:
   /\
  (*********)
  (* Block *)
- (* -5s??? *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_block decl_list stmt], scope_list)], status_running) =
-   SOME (ascope, g_scope_list, [(funn, [stmt]++[stmt_empty], ((declare_list_in_fresh_scope_exec uninit decl_list)::scope_list))], status_running))
+ (stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, [stmt_block decl_list stmt], scope_list)], status_running) =
+  let
+   (scope, i_opt) = declare_list_in_fresh_scope (decl_list, get_oracle_index ascope, random_oracle)
+  in
+   SOME (set_oracle_index i_opt ascope, g_scope_list, [(funn, [stmt]++[stmt_empty], (scope::scope_list))], status_running))
   /\
  (************)
  (* Sequence *)
- (* +13s/+9s *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_seq stmt1 stmt2], scope_list)], status_running) =
+ (stmt_exec ctx (ascope, g_scope_list, [(funn, [stmt_seq stmt1 stmt2], scope_list)], status_running) =
   if is_empty stmt1
   then SOME (ascope, g_scope_list, [(funn, [stmt2], scope_list)], status_running)
   else
    (* Note: this only allows for 0 or 1 frame being added, or (exclusively) 1 stmt element *)
-   (case stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt1], scope_list)], status_running) of
+   (case stmt_exec ctx (ascope, g_scope_list, [(funn, [stmt1], scope_list)], status_running) of
     | SOME state' => stmt_exec_seq_finish state' funn stmt2
-(* TODO: Replaced by definition - is there any improvement in extraction time?
-    | SOME (ascope', g_scope_list', [(funn, [stmt1'], scope_list')], status') =>
-     (case status' of 
-      | status_running =>
-       SOME (ascope', g_scope_list', [(funn, [stmt_seq stmt1' stmt2], scope_list')], status_running)
-      | _ =>
-       SOME (ascope', g_scope_list', [(funn, [stmt1'], scope_list')], status'))
-    | SOME (ascope', g_scope_list', [(funn, stmt1''::[stmt1'], scope_list')], status_running) =>
-     SOME (ascope', g_scope_list', [(funn, [stmt1'']++[stmt_seq stmt1' stmt2], scope_list')], status_running)
-    | SOME (ascope', g_scope_list', (frame::[(funn, [stmt1'], scope_list')]), status_running) =>
-     SOME (ascope', g_scope_list', (frame::[(funn, [stmt_seq stmt1' stmt2], scope_list')]), status_running)
-*)
     | _ => NONE)
  )
   /\
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt_empty], scope_list)], status_running) = NONE)
- /\
  (*********************)
  (* Stmt stack clause *)
  (*********************)
- (* TODO: Should the case statement be handled by better matching in the clause? *)
- (stmt_exec uninit ctx (ascope, g_scope_list, [(funn, stmt::stmt_stack, scope_list)], status) =
-  if is_empty stmt
-  then
-   (case stmt_stack of
+ (stmt_exec ctx (ascope, g_scope_list, [(funn, stmt_empty::stmt_stack, scope_list)], status) =
+  case stmt_stack of
+  | [] => NONE
+  | _ =>
+   (case scope_list of
     | [] => NONE
-    | _ =>
-     (case scope_list of
-      | [] => NONE
-      | (h_scope::scope_list') => SOME (ascope, g_scope_list, [(funn, stmt_stack, scope_list')], status)))
-  else
-   (case stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt], scope_list)], status) of
+    | (h_scope::scope_list') => SOME (ascope, g_scope_list, [(funn, stmt_stack, TL (h_scope::scope_list'))], status)))
+  /\
+ (* TODO: This clause gets expanded into multiple clauses to account for all different
+  *       statements. *)
+ (stmt_exec ctx (ascope, g_scope_list, [(funn, stmt::stmt_stack, scope_list)], status) =
+   (case stmt_exec ctx (ascope, g_scope_list, [(funn, [stmt], scope_list)], status) of
    | SOME state' =>
     stmt_exec_stack_finish state' funn stmt_stack scope_list
-(* TODO: Replaced by definition - is there any improvement in extraction time?
-    (case frame_list' of
-     (* Regular case *)
-     | [(funn, [stmt'], scope_list')] =>
-      SOME (ascope', g_scope_list', [(funn, stmt'::stmt_stack, scope_list')], status')
-     (* Block entry *)
-     | [(funn, stmt''::[stmt'], scope_list')] =>
-      SOME (ascope', g_scope_list', [(funn, stmt''::(stmt'::stmt_stack), scope_list')], status')
-     (* Function call *)
-     | ((funn', [stmt'], scope_list')::[(funn, [stmt''], scope_list)]) =>
-      SOME (ascope', g_scope_list', ((funn', [stmt'], scope_list')::[(funn, stmt''::stmt_stack, scope_list)]), status')
-     (* TODO: What can happen here? *)
-     | _ => NONE)
-*)
-   | NONE => NONE)
- )
+   | NONE => NONE))
   /\
- (stmt_exec uninit _ _ = NONE)
+ (stmt_exec _ _ = NONE)
 End
-(*
-Termination
- WF_REL_TAC ‘measure (\ uninit (ctx, ascope, g_scope_list, frame, status).
-  (case frame of
-   | [(funn,stmt_stack,scopes)] => FOLDR (\stmt n. stmt_size stmt + n + 1) 0 stmt_stack
-   | _ => 0))’ >>
-  gs[is_empty_def]
-End
-*)
 
 Theorem exec_stmt_SOME_init_running:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn stmt frame_list' scope_list status status'.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt], scope_list)], status) =
+!ctx ascope ascope' g_scope_list g_scope_list' funn stmt frame_list' scope_list status status'.
+stmt_exec ctx (ascope, g_scope_list, [(funn, [stmt], scope_list)], status) =
         SOME (ascope', g_scope_list', frame_list', status') ==>
  status = status_running
 Proof
@@ -1154,32 +903,62 @@ Cases_on `stmt` >> (
 QED
 
 Theorem e_exec_new_frame:
-!uninit ctx g_scope_list scope_list e e' frame_list'.
-e_exec uninit ctx g_scope_list scope_list e = SOME (e',frame_list') ==>
+!ectx g_scope_list scope_list e e' frame_list' i_opt.
+e_exec ectx g_scope_list scope_list e = SOME (e', (frame_list', i_opt)) ==>
 (frame_list' = [] \/
  ?funn stmt scope. frame_list' = [(funn, [stmt], [scope])])
 Proof
-‘!uninit ctx g_scope_list scope_list e.
- (\uninit' ctx' g_scope_list' scope_list' e'.
-  !e'' frame_list''.
-  e_exec uninit' ctx' g_scope_list' scope_list' e' = SOME (e'', frame_list'') ==>
+‘!ectx g_scope_list scope_list e.
+ (\ectx' g_scope_list' scope_list' e'.
+  !e'' frame_list'' i_opt'.
+  e_exec ectx' g_scope_list' scope_list' e' = SOME (e'', (frame_list'', i_opt')) ==>
   (frame_list'' = [] \/
    ?funn'' stmt'' scope''. frame_list'' = [(funn'', [stmt''], [scope''])])
- ) uninit ctx g_scope_list scope_list e’ suffices_by (
- metis_tac []
+ ) ectx g_scope_list scope_list e’ suffices_by (
+ metis_tac[]
 ) >>
 irule e_exec_ind >>
-fs [e_exec_def] >>
+gs[e_exec_def] >>
 rpt strip_tac >| [
  gvs[AllCaseEqs()],
 
- (* Unop *)
+ (* Cast *)
  gvs[AllCaseEqs()],
 
  (* TODO: Weird blob goal... *)
- Cases_on `e1` >> (
-  fs [e_exec_def]
- ) >> (gvs[AllCaseEqs()]),
+ Cases_on ‘e1’ >> (
+  gs[e_exec_def]
+ ) >| [
+  gvs[AllCaseEqs()],
+
+  gvs[AllCaseEqs()],
+
+  gvs[AllCaseEqs()],
+
+  gvs[AllCaseEqs()],
+
+  (* Cast *)
+  gvs[AllCaseEqs()],
+
+  (* TODO: Interesting... *)
+  gvs[AllCaseEqs()] >>
+  gvs[AllCaseEqs()],
+
+  (* Concatenation *)
+  gvs[AllCaseEqs()],
+
+  (* Slicing *)
+  gvs[AllCaseEqs()],
+
+  (* Function call *)
+  gvs[AllCaseEqs()],
+
+  (* Select *)
+  gvs[AllCaseEqs()],
+
+  (* Struct *)
+  gvs[AllCaseEqs()]
+ ],
 
  (* Slicing *)
  gvs[AllCaseEqs()],
@@ -1188,7 +967,7 @@ rpt strip_tac >| [
  gvs[AllCaseEqs()],
 
  (* Access *)
-  gvs[AllCaseEqs()],
+ gvs[AllCaseEqs()],
 
  (* Select *)
  gvs[AllCaseEqs()],
@@ -1205,21 +984,22 @@ rpt strip_tac >| [
 QED
 
 Theorem exec_stmt_ass_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn lval e stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map) (ascope, g_scope_list, [(funn, (stmt_ass lval e)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn lval e stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_ass lval e)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (is_v e ==>
   ?scope_list'' scope_list'.
    (stmt_exec_ass lval e (scope_list++g_scope_list) = SOME scope_list'') /\
    (separate_exec scope_list'' = SOME (g_scope_list', scope_list')) /\
-   (frame_list' = [(funn, (stmt_empty)::stmt_stack, scope_list')])) /\
+   (frame_list' = [(funn, (stmt_empty)::stmt_stack, scope_list')]) /\
+    ascope' = ascope) /\
  (~is_v e ==>
-  ?e' frame_list''.
-   (e_exec uninit (ext_map,func_map,b_func_map) g_scope_list scope_list e = SOME (e', frame_list'')) /\
+  ?e' frame_list'' i_opt.
+   (e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e = SOME (e', frame_list'', i_opt)) /\
    (g_scope_list' = g_scope_list) /\
-   (frame_list' = (frame_list''++[(funn, (stmt_ass lval e')::stmt_stack, scope_list)]))) /\
+   (frame_list' = (frame_list''++[(funn, (stmt_ass lval e')::stmt_stack, scope_list)])) /\
+   ascope' = set_oracle_index i_opt ascope) /\
  scope_list <> [] /\
- ascope' = ascope /\
  status' = status_running
 Proof
 rpt strip_tac >>
@@ -1227,67 +1007,56 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> (
  gs[stmt_exec_def]
 ) >>
 Cases_on `is_v e` >> (
- gvs[AllCaseEqs()]
+ fs[]
 ) >| [
+ gvs[AllCaseEqs()] >>
+ metis_tac[],
+
+ gvs[AllCaseEqs()] >>
+ metis_tac[],
+
  Cases_on `stmt_exec_ass lval e ((h::t) ++ g_scope_list)` >> (
   fs []
  ) >>
  Cases_on `separate_exec x` >> (
-  gs[]
- ) >>
- PairCases_on ‘x'’ >>
- gvs[AllCaseEqs()] >>
- metis_tac [],
-
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
-  fs [get_e_ctx_def]
- ) >>
- PairCases_on `x` >>
- fs [get_e_ctx_def] >>
- metis_tac [],
-
- Cases_on `stmt_exec_ass lval e ((h::t) ++ g_scope_list)` >> (
-  fs [is_empty_def]
- ) >>
- Cases_on `separate_exec x` >> (
-  gs[]
+  fs[]
  ) >>
  PairCases_on ‘x'’ >>
  gvs[stmt_exec_stack_finish_def, AllCaseEqs()] >>
  metis_tac[],
 
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
-  fs [is_empty_def, get_e_ctx_def]
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
+  fs[]
  ) >>
  PairCases_on `x` >>
  fs [] >>
  IMP_RES_TAC e_exec_new_frame >> (
   fs [stmt_exec_stack_finish_def]
- ) >| [
-  metis_tac [],
-
+ ) >> (
   metis_tac []
- ]
+ )
 ]
 QED
 
 Theorem exec_stmt_trans_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn e stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map) (ascope, g_scope_list, [(funn, (stmt_trans e)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn e stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_trans e)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (is_v e ==>
   is_v_str e /\
   ?status''.
    stmt_exec_trans e = SOME status'' /\
-   frame_list' = [(funn,stmt_empty::stmt_stack,scope_list)] /\ status' = status'') /\
+   frame_list' = [(funn,stmt_empty::stmt_stack,scope_list)] /\ status' = status'' /\
+   ascope' = ascope) /\
  (~is_v e ==>
-  ?e' frame_list''.
-   e_exec uninit (ext_map,func_map,b_func_map) g_scope_list scope_list e = SOME (e', frame_list'') /\
+  ?e' frame_list'' i_opt.
+   e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e = SOME (e', (frame_list'', i_opt)) /\
    frame_list' = frame_list'' ++ [(funn,(stmt_trans e')::stmt_stack,scope_list)] /\
-   status' = status_running) /\
+   status' = status_running /\
+   ascope' = set_oracle_index i_opt ascope) /\
  g_scope_list' = g_scope_list /\
- scope_list <> [] /\
- ascope' = ascope
+ scope_list <> []
 Proof
 rpt strip_tac >>
 Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v e` >> (
@@ -1301,10 +1070,16 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v e` >> (
  ) >>
  metis_tac [],
 
- fs[get_e_ctx_def, AllCaseEqs()] >>
- metis_tac [],
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
+  fs[]
+ ) >>
+ PairCases_on `x` >> (
+  fs[]
+ ) >>
+ metis_tac[],
 
- gs[is_empty_def, AllCaseEqs()] >>
+ gs[AllCaseEqs()] >>
  Cases_on ‘e’ >> (
   gs[is_v_def]
  ) >>
@@ -1313,8 +1088,8 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v e` >> (
  ) >>
  metis_tac [],
 
- gs[is_empty_def, get_e_ctx_def] >>
- Cases_on ‘e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e’ >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+                get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
   fs []
  ) >>
  PairCases_on `x` >>
@@ -1330,21 +1105,22 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v e` >> (
 QED
 
 Theorem exec_stmt_cond_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn e stmt1 stmt2 stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map) (ascope, g_scope_list, [(funn, (stmt_cond e stmt1 stmt2)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn e stmt1 stmt2 stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_cond e stmt1 stmt2)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (is_v_bool e ==>
   ?b.
    stmt_exec_cond e = SOME b /\
    (b = T ==> frame_list' = [(funn, stmt1::stmt_stack, scope_list)]) /\
-   (b = F ==> frame_list' = [(funn, stmt2::stmt_stack, scope_list)])) /\
+   (b = F ==> frame_list' = [(funn, stmt2::stmt_stack, scope_list)]) /\
+   ascope' = ascope) /\
  (~is_v_bool e ==>
-  ?e' frame_list''.
-   e_exec uninit (ext_map,func_map,b_func_map) g_scope_list scope_list e = SOME (e', frame_list'') /\
-   frame_list' = frame_list'' ++ [(funn, (stmt_cond e' stmt1 stmt2)::stmt_stack, scope_list)]) /\
+  ?e' frame_list'' i_opt.
+   e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e = SOME (e', frame_list'', i_opt) /\
+   frame_list' = frame_list'' ++ [(funn, (stmt_cond e' stmt1 stmt2)::stmt_stack, scope_list)] /\
+   ascope' = set_oracle_index i_opt ascope) /\
  g_scope_list' = g_scope_list /\
  scope_list <> [] /\
- ascope' = ascope /\
  status' = status_running
 Proof
 rpt strip_tac >>
@@ -1362,33 +1138,32 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v_bool e` >> (
   metis_tac []
  ],
 
- gs[get_e_ctx_def] >>
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
   fs []
  ) >>
- Cases_on `x` >> (
+ PairCases_on `x` >> (
   fs []
  ) >>
  metis_tac [],
 
- gs[is_empty_def] >>
  Cases_on `stmt_exec_cond e` >> (
   fs []
  ) >>
  Cases_on `x` >> (
   fs []
- ) >> (
-  gvs[stmt_exec_stack_finish_def] >>
-  metis_tac []
- ),
+ ) >| [
+  metis_tac [],
 
- gs[is_empty_def, get_e_ctx_def] >>
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
+  metis_tac []
+ ],
+
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
   fs []
  ) >>
  PairCases_on `x` >>
  fs [] >>
- gs[stmt_exec_stack_finish_def] >>
  IMP_RES_TAC e_exec_new_frame >> (
   fs []
  ) >| [
@@ -1400,25 +1175,28 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_v_bool e` >> (
 QED
 
 Theorem exec_stmt_app_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn t_name e_l stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, [(funn, (stmt_app t_name e_l)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn t_name e_l stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_app t_name e_l)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (index_not_const e_l = NONE  ==> ?mk_l f f_args default_f default_f_args. ALOOKUP tbl_map t_name = SOME (mk_l, (default_f, default_f_args)) /\
                        apply_table_f (t_name, e_l, mk_l, (default_f, default_f_args), ascope) = SOME (f, f_args) /\
+                       
                        LENGTH mk_l = LENGTH e_l /\
-                       frame_list' = [(funn, (stmt_ass lval_null (e_call (funn_name f) f_args))::stmt_stack, scope_list)]) /\
+                       frame_list' = [(funn, (stmt_ass lval_null (e_call (funn_name f) f_args))::stmt_stack, scope_list)] /\
+                       ascope' = ascope) /\
  (!i. index_not_const e_l = SOME i ==>
-  ?elem. oEL i e_l = SOME elem /\
-  ?e' frame_list''. e_exec uninit (ext_map, func_map, b_func_map) g_scope_list scope_list elem = SOME (e', frame_list'') /\
-                    frame_list' = frame_list'' ++ [(funn, (stmt_app t_name (LUPDATE e' i e_l))::stmt_stack, scope_list)]) /\
+  ?e' frame_list'' i_opt. e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list (EL i e_l) = SOME (e', frame_list'', i_opt) /\
+                    frame_list' = frame_list'' ++ [(funn, (stmt_app t_name (LUPDATE e' i e_l))::stmt_stack, scope_list)] /\
+                    ascope' = set_oracle_index i_opt ascope) /\
  g_scope_list' = g_scope_list /\
  scope_list <> [] /\
- ascope' = ascope /\
  status' = status_running
 Proof
 rpt strip_tac >>
 Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `index_not_const e_l` >> (
  fs [stmt_exec_def]
+) >> (
+ TRY (imp_res_tac index_not_const_in_range >> gs[listTheory.oEL_THM])
 ) >| [
  Cases_on `ALOOKUP tbl_map t_name` >> (
   fs []
@@ -1431,19 +1209,15 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `index_not_const e_l`
  PairCases_on `x` >> (
   fs []
  ) >>
- gs[] >>
  metis_tac [],
 
- gvs[AllCaseEqs()] >>
- Cases_on ‘oEL x e_l’ >> (gs[]) >>
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) x'` >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map, get_oracle_index ascope, random_oracle) g_scope_list (h::t) (EL x e_l)` >> (
   fs []
  ) >>
- PairCases_on `x''` >>
+ PairCases_on `x'` >>
  fs [] >>
  metis_tac [],
 
- gs[is_empty_def] >>
  Cases_on `ALOOKUP tbl_map t_name` >> (
   fs []
  ) >>
@@ -1457,46 +1231,46 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `index_not_const e_l`
  Cases_on `LENGTH x0 = LENGTH e_l` >> (
   fs []
  ) >>
- gs[stmt_exec_stack_finish_def] >>
  metis_tac [],
 
- gvs[is_empty_def, AllCaseEqs()] >>
- Cases_on ‘oEL x e_l’ >> (gs[]) >>
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) x'` >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map, get_oracle_index ascope, random_oracle) g_scope_list (h::t) (EL x e_l)` >> (
   fs []
  ) >>
- PairCases_on `x''` >>
- gs[] >>
+ PairCases_on `x'` >>
+ fs [] >>
  IMP_RES_TAC e_exec_new_frame >> (
   fs []
- ) >> (
-  gvs[stmt_exec_stack_finish_def] >>
+ ) >| [
+  metis_tac [],
+
   metis_tac []
- )
+ ]
 ]
 QED
 
 Theorem exec_stmt_ret_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn e stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map) (ascope, g_scope_list, [(funn, (stmt_ret e)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn e stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_ret e)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (!v. get_v e = SOME v ==>
   frame_list' = [(funn,stmt_empty::stmt_stack,scope_list)] /\
-  status' = status_returnv v) /\
+  status' = status_returnv v /\
+  ascope' = ascope) /\
  (get_v e = NONE ==>
-  ?e' frame_list''.
-  e_exec uninit (ext_map,func_map,b_func_map) g_scope_list scope_list e = SOME (e', frame_list'') /\
+  ?e' frame_list'' i_opt.
+  e_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index ascope, random_oracle) g_scope_list scope_list e = SOME (e', frame_list'', i_opt) /\
   frame_list' = frame_list'' ++ [(funn,(stmt_ret e')::stmt_stack,scope_list)] /\
-  status' = status_running) /\
+  status' = status_running /\
+   ascope' = set_oracle_index i_opt ascope) /\
  g_scope_list' = g_scope_list /\
- scope_list <> [] /\
- ascope' = ascope
+ scope_list <> []
 Proof
 rpt strip_tac >>
 Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `get_v e` >> (
- fs [stmt_exec_def, get_e_ctx_def]
+ fs [stmt_exec_def]
 ) >| [
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
   fs []
  ) >>
  PairCases_on `x` >>
@@ -1505,25 +1279,27 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `get_v e` >> (
 
  metis_tac [],
 
- gs[is_empty_def] >>
- Cases_on `e_exec uninit (ext_map,func_map,b_func_map) g_scope_list (h::t) e` >> (
+ Cases_on `e_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+              get_oracle_index ascope,random_oracle) g_scope_list (h::t) e` >> (
   fs []
  ) >>
  PairCases_on `x` >>
  fs [] >>
  IMP_RES_TAC e_exec_new_frame >> (
-  gvs[stmt_exec_stack_finish_def] >>
-  metis_tac []
- ),
+  fs []
+ ) >| [
+  metis_tac [],
 
- gs[is_empty_def, stmt_exec_stack_finish_def] >>
+  metis_tac []
+ ],
+
  metis_tac []
 ]
 QED
 
 Theorem exec_stmt_ext_SOME_REWRS:
-!uninit apply_table_f ext_map func_map b_func_map pars_map tbl_map ascope ascope' g_scope_list g_scope_list' funn stmt_stack frame_list' scope_list status'.
-stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, [(funn, stmt_ext::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, stmt_ext::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  (?ext_fun.
    lookup_ext_fun funn ext_map = SOME ext_fun /\
@@ -1549,7 +1325,6 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> (
  fs [] >>
  metis_tac [],
 
- gs[is_empty_def] >>
  Cases_on `lookup_ext_fun funn ext_map` >> (
   fs []
  ) >>
@@ -1557,57 +1332,60 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> (
   fs []
  ) >>
  PairCases_on `x'` >>
- gs[stmt_exec_stack_finish_def] >>
+ fs [] >>
  metis_tac []
 ]
 QED
 
 Theorem exec_stmt_block_SOME_REWRS:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn decl_list stmt stmt_stack frame_list' scope_list status'.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn, (stmt_block decl_list stmt)::stmt_stack, scope_list)], status_running) =
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope ascope' g_scope_list g_scope_list' funn decl_list stmt stmt_stack frame_list' scope_list status'.
+stmt_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, (stmt_block decl_list stmt)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  scope_list <> [] /\
  g_scope_list' = g_scope_list /\
- frame_list' = [(funn, stmt::(stmt_empty::stmt_stack), ((declare_list_in_fresh_scope_exec uninit decl_list)::(scope_list)))] /\
- ascope' = ascope /\
+ ?scope i_opt.
+ declare_list_in_fresh_scope (decl_list, get_oracle_index ascope, random_oracle) = (scope, i_opt) /\
+ frame_list' = [(funn, stmt::(stmt_empty::stmt_stack), (scope::(scope_list)))] /\
+ ascope' = (set_oracle_index i_opt ascope) /\
  status' = status_running
 Proof
 rpt strip_tac >>
 Cases_on `scope_list` >> Cases_on `stmt_stack` >> (
  gvs[stmt_exec_def]
-) >- (
- metis_tac[]
 ) >>
-gs[is_empty_def, stmt_exec_stack_finish_def] >>
-metis_tac[]
+Cases_on ‘declare_list_in_fresh_scope
+        (decl_list,get_oracle_index ascope,random_oracle)’ >> (
+ gs[]
+) >>
+metis_tac []
 QED
 
 Theorem stmt_exec_block:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn frame' funn' stmt stmt_stack stmt_stack' h_scope scope_list scope_list' status'.
+!ctx ascope ascope' g_scope_list g_scope_list' funn frame' funn' stmt stmt_stack stmt_stack' h_scope scope_list scope_list' status'.
 stmt <> stmt_empty ==>
-stmt_exec uninit ctx
+stmt_exec ctx
           (ascope,g_scope_list,[(funn,stmt::stmt_stack,h_scope::scope_list)],status_running) =
         SOME
           (ascope',g_scope_list',frame'++[(funn',stmt_stack',scope_list')],status') ==>
 ?stmt_stack''. stmt_stack''++stmt_stack = stmt_stack' /\
-stmt_exec uninit ctx
+stmt_exec ctx
           (ascope,g_scope_list,[(funn,[stmt],h_scope::scope_list)],status_running) =
         SOME
           (ascope',g_scope_list',frame'++[(funn',stmt_stack'',scope_list')],status')
 Proof
 rpt strip_tac >>
-Cases_on `stmt` >> (
- fs [] >>
- PairCases_on ‘ctx’
+Cases_on `stmt` >> PairCases_on ‘ctx’ >> (
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs []
 ) >| [
  (* Assign *)
- gs[exec_stmt_ass_SOME_REWRS] >>
+ fs [exec_stmt_ass_SOME_REWRS] >>
  Cases_on `is_v e` >> (
   fs []
  ),
 
  (* Conditional *)
- fs [exec_stmt_cond_SOME_REWRS] >>
+ fs[exec_stmt_cond_SOME_REWRS] >>
  Cases_on `is_v_bool e` >> (
   fs []
  ) >>
@@ -1632,12 +1410,13 @@ Cases_on `stmt` >> (
  Cases_on `is_empty s` >> (
   fs [stmt_exec_stack_finish_def]
  ) >>
- Cases_on `stmt_exec uninit (ctx0,ctx1,ctx2,ctx3,ctx4,ctx5)
+ Cases_on `stmt_exec (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+                get_oracle_index,set_oracle_index,random_oracle)
                (ascope,g_scope_list,[(funn,[s],h_scope::scope_list)],status_running)` >> (
   fs []
  ) >>
  PairCases_on `x` >> (
-  gvs[stmt_exec_seq_finish_def, AllCaseEqs()]
+  gvs[AllCaseEqs(), Excl "stmt_exec_stack_finish_def"]
  ) >> (
   gs[stmt_exec_stack_finish_def]
  ) >>
@@ -1656,72 +1435,93 @@ Cases_on `stmt` >> (
  gs[AllCaseEqs()],
 
  (* Transition *)
- gs[exec_stmt_trans_SOME_REWRS] >>
+ fs [exec_stmt_trans_SOME_REWRS] >>
  Cases_on `is_v e` >> (
-  gs[]
+  fs []
  ),
 
  (* Apply *)
- gs[exec_stmt_app_SOME_REWRS] >>
+ fs [exec_stmt_app_SOME_REWRS] >>
  Cases_on `index_not_const l` >> (
-  gs[]
+  fs []
  ),
 
  (* Extern *)
- fs[exec_stmt_ext_SOME_REWRS]
+ fs [exec_stmt_ext_SOME_REWRS]
 ]
 QED
 
 Theorem stmt_exec_block_sing:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn funn' stmt stmt_stack stmt_stack' h_scope scope_list scope_list' status'.
+!ctx ascope ascope' g_scope_list g_scope_list' funn funn' stmt stmt_stack stmt_stack' h_scope scope_list scope_list' status'.
 stmt <> stmt_empty ==>
-stmt_exec uninit ctx
+stmt_exec ctx
           (ascope,g_scope_list,[(funn,stmt::stmt_stack,h_scope::scope_list)],status_running) =
         SOME
           (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status') ==>
 ?stmt_stack''. stmt_stack''++stmt_stack = stmt_stack' /\
-stmt_exec uninit ctx
+stmt_exec ctx
           (ascope,g_scope_list,[(funn,[stmt],h_scope::scope_list)],status_running) =
         SOME
           (ascope',g_scope_list',[(funn',stmt_stack'',scope_list')],status')
 Proof
 rpt strip_tac >>
-IMP_RES_TAC (Q.SPECL [‘uninit’, `ctx`, `ascope`, `ascope'`, `g_scope_list`, `g_scope_list'`, `funn`, `[]`] stmt_exec_block) >>
+IMP_RES_TAC (Q.SPECL [`ctx`, `ascope`, `ascope'`, `g_scope_list`, `g_scope_list'`, `funn`, `[]`] stmt_exec_block) >>
 fs [listTheory.APPEND_NIL]
 QED
 
-(* This tracks some invariants of stmt_exec under regular conditions,
+(* TODO: This should track some invariants of stmt_exec under regular conditions,
  * i.e. funn of current frame, ... *)
 Theorem stmt_exec_inv_sing:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' frame' funn funn' stmt_stack stmt_stack' scope_list scope_list' status status'.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status) =
+!ctx ascope ascope' g_scope_list g_scope_list' frame' funn funn' stmt_stack stmt_stack' scope_list scope_list' status status'.
+stmt_exec ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status) =
  SOME (ascope', g_scope_list', frame'++[(funn',stmt_stack',scope_list')], status') ==>
 funn = funn' /\
 (frame' = [] \/
- (status' = status_running /\
  ?funn'' stmt' scope'.
-  frame' = [(funn'', [stmt'], [scope'])])
+  frame' = [(funn'', [stmt'], [scope'])]
 )
 Proof
-`!uninit ctx ascope g_scope_list funn stmt_stack scope_list status.
- (\uninit' ctx' state'.
+`!ctx ascope g_scope_list funn stmt_stack scope_list status.
+ (\ctx' state'.
   !ascope' g_scope_list' funn' stmt_stack' scope_list' status' ascope'' g_scope_list'' frame'' funn'' stmt_stack'' scope_list'' status''.
   state' = (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status') ==>
-  stmt_exec uninit' ctx' (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status') =
+  stmt_exec ctx' (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status') =
    SOME (ascope'', g_scope_list'', frame''++[(funn'',stmt_stack'',scope_list'')], status'') ==>
   (funn' = funn'' /\
    (frame'' = [] \/
-    (status'' = status_running /\
-     ?funn''' stmt'' scope''.
-      frame'' = [(funn''', [stmt''], [scope''])]
-   )))
- ) uninit ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status)` suffices_by (
+    ?funn''' stmt'' scope''.
+     frame'' = [(funn''', [stmt''], [scope''])]
+   ))
+ ) ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status)` suffices_by (
  metis_tac []
 ) >>
 rpt strip_tac >>
+(*
+PairCases_on ‘ctx’ >>
+rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+*)
 irule stmt_exec_ind >>
 rpt strip_tac >| [
+ (* Return *)
+ fs [exec_stmt_ret_SOME_REWRS] >>
+ rpt strip_tac >> (
+  Cases_on `get_v e` >> (
+   fs []
+  )
+ ) >>
+ metis_tac [e_exec_new_frame],
+
+ (* Trans *)
+ fs [exec_stmt_trans_SOME_REWRS] >>
+ metis_tac [e_exec_new_frame],
+
+ (* Cond *)
+ fs [exec_stmt_cond_SOME_REWRS] >>
+ metis_tac [e_exec_new_frame],
+ 
  (* Apply *)
+ gs[] >>
+ rpt strip_tac >>
  fs [exec_stmt_app_SOME_REWRS] >>
  rpt strip_tac >> (
   Cases_on `index_not_const e_l` >> (
@@ -1729,6 +1529,12 @@ rpt strip_tac >| [
   )
  ) >>
  metis_tac [e_exec_new_frame],
+
+ (* Block entry *)
+ fs [exec_stmt_block_SOME_REWRS] >>
+ rpt strip_tac >> (
+  gs[]
+ ),
 
  (* Extern *)
  rename1 `[(funn,[stmt_ext],scope::scope_list)]` >>
@@ -1743,226 +1549,32 @@ rpt strip_tac >| [
   fs []
  ),
 
- (* Return *)
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_ret_SOME_REWRS] >>
- rpt strip_tac >> (
-  Cases_on `get_v e` >> (
-   fs []
-  )
- ) >>
- metis_tac [e_exec_new_frame],
-
- (* Trans *)
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_trans_SOME_REWRS] >>
- metis_tac [e_exec_new_frame],
-
- (* Cond *)
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_cond_SOME_REWRS] >>
- rpt strip_tac >> (
-  Cases_on ‘is_v_bool e’ >> (
-   gs[] >>
-   metis_tac[e_exec_new_frame]
-  )
- ),
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- PairCases_on ‘ctx’ >>
+ (* Assign *)
  fs [exec_stmt_ass_SOME_REWRS] >>
  metis_tac [e_exec_new_frame],
 
- (* Seq *)
- fs[stmt_exec_def, AllCaseEqs()] >>
- rename1 `[(funn,[stmt1],scope::scope_list)]` >>
- Cases_on `stmt_exec uninit ctx
-               (ascope,g_scope_list,[(funn,[stmt1],scope::scope_list)],status_running)` >> (
-  fs []
- ) >>
- PairCases_on `x` >>
- fs [] >>
- Cases_on `x2` >> (
-  fs [stmt_exec_seq_finish_def]
- ) >>
- Cases_on `t` >> (
-  fs []
- ) >| [
-  PairCases_on `h` >>
-  fs [] >>
-  Cases_on `h1` >> (
-   fs []
-  ) >>
-  Cases_on `t` >> (
-   fs []
-  ) >| [
-   Cases_on `x3` >> (
-    fs[] >>
-    Cases_on ‘is_empty stmt1’ >> (
-     gs[]
-    )
-   ),
 
-   Cases_on `t'` >> (
-    fs []
-   ) >>
-   Cases_on `x3` >> (
-    fs[] >>
-    Cases_on ‘is_empty stmt1’ >> (
-     gs[]
-    )
-   )
-  ],
+ (* Return (stack case) *)
+ PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_ret_SOME_REWRS] >>
+ metis_tac [],
 
-  Cases_on `t'` >> (
-   fs []
-  ) >>
-  PairCases_on `h'` >>
-  gs[AllCaseEqs()] >>
-  Cases_on ‘is_empty stmt1’ >> (
-   gvs[]
-  ) >>
-  rpt strip_tac >> (
-   gvs[]
-  )
- ],
-
- (* TODO: Lots of duplication here... *)
- (* TODO: Why does AllCaseEqs loop? *)
- fs [stmt_exec_def, AllCaseEqs()] >>
- Cases_on ‘is_empty stmt’ >> (
-  gvs[]
- ) >>
- rpt strip_tac >- (
-  PairCases_on ‘state'’ >>
-  FULL_SIMP_TAC std_ss [stmt_exec_stack_finish_def] >>
-  Cases_on ‘state'2’ >> (
-   gs[]
-  ) >>
-  PairCases_on ‘h’ >>
-  gs[] >>
-  Cases_on ‘h1’ >> (
-   gs[]
-  ) >>
-  Cases_on ‘t’ >> (
-   gs[]
-  ) >- (
-   gs[AllCaseEqs()]
-  ) >>
-  Cases_on ‘t'’ >> (
-   gs[]
-  ) >- (
-   PairCases_on ‘h'’ >>
-   gs[] >>
-   Cases_on ‘h'1’ >> (
-    gs[]
-   ) >>
-   Cases_on ‘t’ >> (
-    gs[]
-   ) >>
-   Cases_on ‘t''’ >> (
-    FULL_SIMP_TAC std_ss []
-   ) >- (
-    rw[] >>
-    FULL_SIMP_TAC list_ss [] >>
-    rw[] >>
-    ‘h'0 = funn''’ by (
-     Cases_on ‘frame''’ >> (
-      gs[]
-     )
-    ) >>
-    rw[]
-   ) >>
-   Cases_on ‘t’ >> (
-    gs[]
-   )
-  ) >>
-  Cases_on ‘t’ >> (
-   gs[]
-  )
- ) >>
- (* Property of stmt_exec_stack_finish? *)
- PairCases_on ‘state'’ >>
- FULL_SIMP_TAC std_ss [stmt_exec_stack_finish_def] >>
- Cases_on ‘state'2’ >> (
-  gs[]
- ) >>
- PairCases_on ‘h’ >>
- gs[] >>
- Cases_on ‘h1’ >> (
-  gs[]
- ) >>
- Cases_on ‘t’ >> (
-  gs[]
- ) >- (
-  gs[AllCaseEqs()]
- ) >>
- Cases_on ‘t'’ >> (
-  gs[]
- ) >- (
-  PairCases_on ‘h'’ >>
-  gs[] >>
-  Cases_on ‘h'1’ >> (
-   gs[]
-  ) >>
-  Cases_on ‘t’ >> (
-   gs[]
-  ) >>
-  Cases_on ‘t''’ >> (
-   FULL_SIMP_TAC std_ss []
-  ) >- (
-   rw[] >>
-   FULL_SIMP_TAC list_ss [] >>
-   rw[] >>
-   ‘h'0 = funn''’ by (
-    Cases_on ‘frame''’ >> (
-     gs[]
-    )
-   ) >>
-   rw[] >>
-   Cases_on ‘frame''’ >> (
-    gs[]
-   ) >>
-   metis_tac[]
-  ) >>
-  Cases_on ‘t’ >> (
-   gs[]
-  )
- ) >>
- Cases_on ‘t’ >> (
-  gs[]
- ),
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def]
-]
-(*
  (* Trans (stack case) *)
  PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
  fs [exec_stmt_trans_SOME_REWRS] >>
  metis_tac [],
 
- (* Cond *)
- fs [exec_stmt_cond_SOME_REWRS] >>
- metis_tac [e_exec_new_frame],
-
  (* Cond (stack case) *)
+ PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
  fs [exec_stmt_cond_SOME_REWRS] >>
  metis_tac [],
 
  (* Apply (stack case) *)
+ PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
  rename1 `stmt_app t_name e_l` >>
  fs [] >>
  rpt strip_tac >> (
@@ -1970,12 +1582,25 @@ rpt strip_tac >| [
    fs []
   ) >>
   IMP_RES_TAC stmt_exec_block >>
-  fs [exec_stmt_app_SOME_REWRS]
+  fs [exec_stmt_app_SOME_REWRS] >>
+  metis_tac []
  ),
 
- (* Block entry *)
- fs [exec_stmt_block_SOME_REWRS],
+(*
+ (* Return (stack case) *)
+ fs [exec_stmt_ret_SOME_REWRS] >>
+ metis_tac [],
+*)
 
+ (* Block *)
+ PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ rename1 ‘stmt_block decl_list _’ >>
+ Cases_on ‘declare_list_in_fresh_scope
+                  (decl_list,get_oracle_index ascope,random_oracle)’ >>
+ fs [stmt_exec_def],
+
+ (* [] *)
  fs [stmt_exec_def],
 
  (* Block exit *)
@@ -1984,13 +1609,12 @@ rpt strip_tac >| [
   fs []
  ),
 
+ (* ? *)
  fs [stmt_exec_def],
 
- (* Assign *)
- fs [exec_stmt_ass_SOME_REWRS] >>
- metis_tac [e_exec_new_frame],
-
  (* Assign (stack case) *)
+ PairCases_on ‘ctx’ >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
  fs [exec_stmt_ass_SOME_REWRS] >>
  metis_tac [],
 
@@ -2003,11 +1627,17 @@ rpt strip_tac >| [
  IMP_RES_TAC stmt_exec_block >>
  fs [exec_stmt_ext_SOME_REWRS],
 
+(*
+ (* Assign (stack case) *)
+ fs [exec_stmt_ass_SOME_REWRS] >>
+ metis_tac [],
+*)
+
  (* Seq *)
  fs [stmt_exec_def] >>
  Cases_on `is_empty stmt1` >> (
   fs []
-  ) >>
+ ) >>
  rename1 `[(funn,[stmt1],scope::scope_list)]` >>
  Cases_on `stmt_exec ctx
                (ascope,g_scope_list,[(funn,[stmt1],scope::scope_list)],status_running)` >> (
@@ -2077,217 +1707,23 @@ rpt strip_tac >| [
 
  fs []
 ]
-*)
 QED
 
 Theorem stmt_exec_inv_sing_noframe:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn funn' stmt_stack stmt_stack' scope_list scope_list' status status'.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status) =
+!ctx ascope ascope' g_scope_list g_scope_list' funn funn' stmt_stack stmt_stack' scope_list scope_list' status status'.
+stmt_exec ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status) =
  SOME (ascope', g_scope_list', [(funn',stmt_stack',scope_list')], status') ==>
 funn = funn'
 Proof
 rpt strip_tac >>
-ASSUME_TAC (Q.SPECL [‘uninit’, `ctx`, `ascope`, `ascope'`, `g_scope_list`, `g_scope_list'`, `[]`] stmt_exec_inv_sing) >>
+ASSUME_TAC (Q.SPECL [`ctx`, `ascope`, `ascope'`, `g_scope_list`, `g_scope_list'`, `[]`] stmt_exec_inv_sing) >>
 fs [listTheory.APPEND_NIL] >>
 metis_tac []
 QED
 
-(* This states a property of the steps where the final status is Return *)
-Theorem stmt_exec_status_returnv_inv:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn stmt_stack scope_list frame_list' v.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn, stmt_stack, scope_list)], status_running) =
-        SOME (ascope', g_scope_list', frame_list', status_returnv v) ==>
- ?stmt_stack' scope_list'.
- LENGTH stmt_stack = LENGTH stmt_stack' /\
- frame_list' = [(funn, stmt_stack', scope_list')]
-Proof
-`!uninit ctx ascope g_scope_list funn stmt_stack scope_list.
- (\uninit' ctx' state'.
-  !ascope' g_scope_list' funn' stmt_stack' scope_list' ascope'' g_scope_list'' frame_list'' v''.
-  state' = (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) ==>
-  stmt_exec uninit' ctx' (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) =
-   SOME (ascope'', g_scope_list'', frame_list'', status_returnv v'') ==>
-  (?stmt_stack'' scope_list''.
-   LENGTH stmt_stack' = LENGTH stmt_stack'' /\
-   frame_list'' = [(funn', stmt_stack'', scope_list'')])
- ) uninit ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status_running)` suffices_by (
- metis_tac []
-) >>
-rpt strip_tac >>
-irule stmt_exec_ind >>
-rpt strip_tac >| [
- fs [exec_stmt_app_SOME_REWRS],
-
- fs [exec_stmt_ext_SOME_REWRS] >>
- rpt strip_tac >>
- qexistsl_tac [`[stmt_empty]`, `scope_list''`] >>
- fs [],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_ret_SOME_REWRS] >>
- Cases_on `get_v e` >> (
-  fs []
- ),
-
- PairCases_on ‘ctx’ >>
- fs[exec_stmt_trans_SOME_REWRS],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_cond_SOME_REWRS],
-
- fs [exec_stmt_block_SOME_REWRS],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_ass_SOME_REWRS], 
-
- gs[] >>
- rename1 `[(funn,[stmt_seq stmt1 stmt2],scope::scope_list)]` >>
- rpt strip_tac >>
- gs[stmt_exec_def, AllCaseEqs()] >>
- PairCases_on ‘state'’ >>
- gs[stmt_exec_seq_finish_def, AllCaseEqs()],
-
- (* OLD
- FULL_SIMP_TAC bool_ss [] >>
- rename1 `[(funn,[stmt_seq stmt1 stmt2],scope::scope_list)]` >>
- rpt strip_tac >> (
-  PairCases_on ‘ctx’ >>
-  fs [exec_stmt_seq_SOME_REWRS] >>
-  rw [] >>
-  Cases_on `is_empty stmt1` >> (
-   fs []
-  ) >| [
-   fs [stmt_exec_def],
-
-   fs [exec_stmt_seq_SOME_REWRS]
-  ]
- ),
- *)
-
- gs[stmt_exec_def, AllCaseEqs()] >>
- Cases_on `is_empty stmt` >> (
-  gs[]
- ) >>
- rpt strip_tac >>
- PairCases_on ‘state'’ >>
- gvs[stmt_exec_stack_finish_def, AllCaseEqs()],
-
- gs[stmt_exec_def],
-
- gs[stmt_exec_def],
-  
- gs[stmt_exec_def],
-
- gs[stmt_exec_def]
-]
-QED
-
-(* This states a property of the steps where the final status is Transition *)
-Theorem stmt_exec_status_trans_inv:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn stmt_stack scope_list frame_list' x.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn, stmt_stack, scope_list)], status_running) =
-        SOME (ascope', g_scope_list', frame_list', status_trans x) ==>
- ?stmt_stack' scope_list'.
- LENGTH stmt_stack = LENGTH stmt_stack' /\
- frame_list' = [(funn, stmt_stack', scope_list')]
-Proof
-`!uninit ctx ascope g_scope_list funn stmt_stack scope_list.
- (\uninit' ctx' state'.
-  !ascope' g_scope_list' funn' stmt_stack' scope_list' ascope'' g_scope_list'' frame_list'' x''.
-  state' = (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) ==>
-  stmt_exec uninit' ctx' (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) =
-   SOME (ascope'', g_scope_list'', frame_list'', status_trans x'') ==>
-  (?stmt_stack'' scope_list''.
-   LENGTH stmt_stack' = LENGTH stmt_stack'' /\
-   frame_list'' = [(funn', stmt_stack'', scope_list'')])
- ) uninit ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status_running)` suffices_by (
- metis_tac []
-) >>
-rpt strip_tac >>
-irule stmt_exec_ind >>
-rpt strip_tac >| [
- fs [exec_stmt_app_SOME_REWRS],
-
- fs [exec_stmt_ext_SOME_REWRS] >>
- rpt strip_tac >>
- qexistsl_tac [`[stmt_empty]`, `scope_list''`] >>
- fs [],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_ret_SOME_REWRS] >>
- Cases_on `get_v e` >> (
-  fs []
- ),
-
- PairCases_on ‘ctx’ >>
- fs[exec_stmt_trans_SOME_REWRS],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_cond_SOME_REWRS],
-
- fs [exec_stmt_block_SOME_REWRS],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- fs [stmt_exec_def],
-
- PairCases_on ‘ctx’ >>
- fs [exec_stmt_ass_SOME_REWRS], 
-
- gs[] >>
- rename1 `[(funn,[stmt_seq stmt1 stmt2],scope::scope_list)]` >>
- rpt strip_tac >>
- gs[stmt_exec_def, AllCaseEqs()] >>
- PairCases_on ‘state'’ >>
- gs[stmt_exec_seq_finish_def, AllCaseEqs()],
-
- (* OLD
- FULL_SIMP_TAC bool_ss [] >>
- rename1 `[(funn,[stmt_seq stmt1 stmt2],scope::scope_list)]` >>
- rpt strip_tac >> (
-  PairCases_on ‘ctx’ >>
-  fs [exec_stmt_seq_SOME_REWRS] >>
-  rw [] >>
-  Cases_on `is_empty stmt1` >> (
-   fs []
-  ) >| [
-   fs [stmt_exec_def],
-
-   fs [exec_stmt_seq_SOME_REWRS]
-  ]
- ),
- *)
-
- gs[stmt_exec_def, AllCaseEqs()] >>
- Cases_on `is_empty stmt` >> (
-  gs[]
- ) >>
- rpt strip_tac >>
- PairCases_on ‘state'’ >>
- gvs[stmt_exec_stack_finish_def, AllCaseEqs()],
-
- gs[stmt_exec_def],
-
- gs[stmt_exec_def],
-  
- gs[stmt_exec_def],
-
- gs[stmt_exec_def]
-]
-QED
-
-
 Theorem exec_stmt_seq_SOME_REWRS:
-!uninit ctx ascope ascope' g_scope_list g_scope_list' funn stmt1 stmt2 stmt_stack frame_list' scope_list status'.
-stmt_exec uninit ctx (ascope, g_scope_list, [(funn, (stmt_seq stmt1 stmt2)::stmt_stack, scope_list)], status_running) =
+!ctx ascope ascope' g_scope_list g_scope_list' funn stmt1 stmt2 stmt_stack frame_list' scope_list status'.
+stmt_exec ctx (ascope, g_scope_list, [(funn, (stmt_seq stmt1 stmt2)::stmt_stack, scope_list)], status_running) =
         SOME (ascope', g_scope_list', frame_list', status') <=>
  scope_list <> [] /\
  (is_empty stmt1 ==>
@@ -2297,7 +1733,7 @@ stmt_exec uninit ctx (ascope, g_scope_list, [(funn, (stmt_seq stmt1 stmt2)::stmt
   status' = status_running) /\
  (~is_empty stmt1 ==>
   ?g_scope_list'' frame_list'' ascope'' status''.
-   stmt_exec uninit ctx (ascope, g_scope_list, [(funn, [stmt1], scope_list)], status_running) =
+   stmt_exec ctx (ascope, g_scope_list, [(funn, [stmt1], scope_list)], status_running) =
     SOME (ascope'', g_scope_list'', frame_list'', status'') /\
    g_scope_list' = g_scope_list'' /\
    ascope' = ascope'' /\
@@ -2318,289 +1754,6 @@ stmt_exec uninit ctx (ascope, g_scope_list, [(funn, (stmt_seq stmt1 stmt2)::stmt
 Proof
 rpt strip_tac >>
 Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
- gs[stmt_exec_def]
-) >- (
- metis_tac[]
-) >- (
- Cases_on `stmt_exec uninit ctx
-             (ascope,g_scope_list,[(funn,[stmt1],h::t)],status_running)` >> (
-  gs[]
- ) >>
- PairCases_on `x` >>
- gs[stmt_exec_seq_finish_def] >>
- gs[AllCaseEqs()] >>
- Cases_on ‘x2’ >> (
-  gs[]
- ) >>
- Cases_on `t'` >> (
-  gs[]
- ) >- (
-  PairCases_on `h'` >>
-  gs[] >>
-  Cases_on `h'1` >> (
-   gs[]
-  ) >>
-  Cases_on `status'` >> (
-   gs[]
-  ) >- (
-   Cases_on `x3` >> (
-    gs[]
-   ) >- (
-    metis_tac[stmt_exec_inv_sing_noframe]
-   ) >- (
-    rpt strip_tac >>
-    gvs[] >>
-    imp_res_tac stmt_exec_status_returnv_inv >>
-    gvs[]
-   ) >>
-   rpt strip_tac >>
-   gvs[] >>
-   imp_res_tac stmt_exec_status_trans_inv >>
-   gvs[]
-  ) >>
-  Cases_on `x3` >> (
-   gs[]
-  ) >>
-  metis_tac[stmt_exec_inv_sing_noframe]
- ) >>
- (* Some kind of equivalence... *)
- EQ_TAC >- (
-  rpt strip_tac >>
-  ( gs[] ) >> (
-   assume_tac $ Q.SPECL [‘uninit’, ‘ctx’, ‘ascope’, ‘ascope'’, ‘g_scope_list’, ‘g_scope_list'’, ‘[h']’] stmt_exec_inv_sing >>
-   gs[] >>
-   metis_tac[]
-  )
- ) >>
- rpt strip_tac >> ( gs[] )
-(*
-  >> (
-  EQ_TAC >- (
-   rpt strip_tac >>
-   ( gs[] ) >- (
-    gvs[] >>
-    (* New frame, then status must have been Running *)
-    stmt_exec_inv_sing
-    cheat
-   ) >>
-   gvs[] >>
-   ‘?funn'' stmt' scope'.
-    h' = (funn'',[stmt'],[scope']) /\ funn' = funn’ suffices_by (
-    rpt strip_tac >>
-    metis_tac[]
-   ) >>
-   (* If a new frame was added, then this has a single-entry
-    * statement stack and scope stack, and the bottom frame has
-    * the same function name *)
-   assume_tac $ Q.SPECL [‘ctx’, ‘ascope’, ‘ascope'’, ‘g_scope_list’, ‘g_scope_list'’, ‘[h']’] stmt_exec_inv_sing >>
-   gs[] >>
-   metis_tac[]
-  ) >>
- 
-*)
-(*  
-  PairCases_on `h'` >>
-  fs [] >>
-  Cases_on `h'1` >> (
-   fs []
-  ) >>
-  Cases_on `t'` >> (
-   fs []
-  ) >| [
-   Cases_on `x3` >> (
-    Cases_on `status'` >> (
-     fs []
-    )
-   ) >> (
-    metis_tac [stmt_exec_inv_sing_noframe]
-   ),
-
-   Cases_on `t''` >> (
-    fs []
-   ) >>
-   Cases_on `x3` >> (
-    Cases_on `status'` >> (
-     fs []
-    )
-   ) >>
-   (* ??? *)
-   cheat
-(*
-   metis_tac [stmt_exec_inv_sing_noframe]
-*)
-  ],
-
-  Cases_on `t''` >> (
-   fs []
-  ) >>
-  Cases_on `x3` >> (
-   fs []
-  ) >- (
-   PairCases_on `h''` >>
-   fs [] >>
-   Cases_on `h''1` >> (
-    fs []
-   ) >>
-   Cases_on `t'` >> (
-    fs []
-   ) >>
-   assume_tac (Q.SPECL [`ctx`, `ascope`, `x0`, `g_scope_list`, `x1`, `[h']`] stmt_exec_inv_sing) >>
-   fs [] >>
-   RES_TAC >>
-   `funn = h''0` suffices_by (
-    metis_tac []
-   ) >>
-   fs [] >>
-   metis_tac []
-  ) >> (
-   Cases_on `status'` >> (
-    gvs[]
-   ) >>
-   (* ??? *)
-   cheat
-  ),
-
-  cheat
- ]
-*)
-) >- (
- gs[is_empty_def, stmt_exec_stack_finish_def] >>
- metis_tac []
-) >>
-gs[is_empty_def, stmt_exec_stack_finish_def] >>
-Cases_on `stmt_exec uninit ctx
-            (ascope,g_scope_list,[(funn,[stmt1],h::t)],status_running)` >> (
- fs []
-) >>
-PairCases_on `x` >>
-gs[stmt_exec_seq_finish_def] >>
-Cases_on `x2` >> (
- fs []
-) >>
-Cases_on `t''` >> (
- fs [stmt_exec_stack_finish_def]
-) >| [
- PairCases_on `h''` >>
- fs [] >>
- Cases_on `h''1` >> (
-  fs []
- ) >>
- Cases_on `t''` >> (
-  fs []
- ) >| [
-  Cases_on `x3` >> (
-   fs [stmt_exec_stack_finish_def] >>
-   Cases_on `status'` >> (
-    fs[]
-   ) >>
-   metis_tac [stmt_exec_inv_sing_noframe]
-  ),
-
-  Cases_on `t'''` >> (
-   fs [stmt_exec_stack_finish_def]
-  ) >>
-  Cases_on `x3` >> (
-   fs [stmt_exec_stack_finish_def] >>
-   Cases_on `status'` >> (
-    fs[]
-   )
-  ) >- (
-   metis_tac [stmt_exec_inv_sing_noframe]
-  ) >- (
-   rpt strip_tac >>
-   gvs[] >>
-   imp_res_tac stmt_exec_status_returnv_inv >>
-   gvs[]
-(*
-   (* New function frame with status return *)
-   cheat
-*)
-  ) >>
-  rpt strip_tac >>
-  gvs[] >>
-  imp_res_tac stmt_exec_status_trans_inv >>
-  gvs[]
-(*
-  (* New function frame with status trans *)
-  cheat
-*)
- ],
-
- Cases_on `t'''` >> (
-  fs []
- ) >>
- PairCases_on `h'''` >>
- gs[] >>
- Cases_on `h'''1` >> (
-  fs []
- ) >>
- Cases_on `t''` >> (
-  fs [stmt_exec_stack_finish_def]
- ) >>
- Cases_on `x3` >> (
-  fs []
- ) >| [
-  (* Running *)
-  PairCases_on `h''` >>
-  fs [] >>
-  Cases_on `h''1` >> (
-   fs []
-  ) >>
-  assume_tac (Q.SPECL [‘uninit’, `ctx`, `ascope`, `x0`, `g_scope_list`, `x1`, `[(h''0,h''::t'',h''2)]`] stmt_exec_inv_sing) >>
-  fs [] >>
-  RES_TAC >>
-  Cases_on `t''` >> (
-   fs []
-  ) >>
-  metis_tac [],
-
-  (* Return *)
-  PairCases_on `h''` >>
-  fs [] >>
-  Cases_on `h''1` >> (
-   fs []
-  ) >>
-  Cases_on `t''` >> (
-   fs []
-  ) >- (
-   Cases_on ‘status'’ >> (
-    gs[]
-   ) >>
-   rpt strip_tac >>
-   gvs[] >>
-
-   assume_tac $ Q.SPECL [‘uninit’, ‘ctx’, ‘ascope’, ‘ascope'’, ‘g_scope_list’, ‘g_scope_list'’, ‘[(h''0,[h''],h''2)]’] stmt_exec_inv_sing >>
-   gs[] >>
-   res_tac >>
-   gs[]
-  ) >>
-  simp[AllCaseEqs()],
-
-  (* Transition *)
-  PairCases_on `h''` >>
-  fs [] >>
-  Cases_on `h''1` >> (
-   fs []
-  ) >>
-  Cases_on `t''` >> (
-   fs []
-  ) >- (
-   Cases_on ‘status'’ >> (
-    gs[]
-   ) >>
-
-
-   assume_tac $ Q.SPECL [‘uninit’, ‘ctx’, ‘ascope’, ‘x0’, ‘g_scope_list’, ‘x1’, ‘[(h''0,[h''],h''2)]’] stmt_exec_inv_sing >>
-   gs[] >>
-   res_tac >>
-   gs[]
-  ) >>
-  simp[AllCaseEqs()]
- ]
-]
-(*
-rpt strip_tac >>
-Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
  fs [stmt_exec_def]
 ) >| [
  metis_tac [],
@@ -2610,7 +1763,7 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
   fs []
  ) >>
  PairCases_on `x` >>
- gs[stmt_exec_seq_finish_def] >>
+ fs [] >>
  Cases_on `x2` >> (
   fs []
  ) >>
@@ -2641,48 +1794,34 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
      fs []
     )
    ) >>
-   (* ??? *)
-   cheat
-(*
    metis_tac [stmt_exec_inv_sing_noframe]
-*)
   ],
 
   Cases_on `t''` >> (
    fs []
   ) >>
+  PairCases_on `h''` >>
+  fs [] >>
+  Cases_on `h''1` >> (
+   fs []
+  ) >>
+  Cases_on `t'` >> (
+   fs []
+  ) >>
   Cases_on `x3` >> (
    fs []
-  ) >- (
-   PairCases_on `h''` >>
-   fs [] >>
-   Cases_on `h''1` >> (
-    fs []
-   ) >>
-   Cases_on `t'` >> (
-    fs []
-   ) >>
-   assume_tac (Q.SPECL [`ctx`, `ascope`, `x0`, `g_scope_list`, `x1`, `[h']`] stmt_exec_inv_sing) >>
-   fs [] >>
-   RES_TAC >>
-   `funn = h''0` suffices_by (
-    metis_tac []
-   ) >>
-   fs [] >>
-   metis_tac []
   ) >> (
-   Cases_on `status'` >> (
-    gvs[]
-   ) >>
-   (* ??? *)
-   cheat
-  )
+   TRY (rpt strip_tac >> gvs[] >> NO_TAC)
+  ) >>
+  `stmt_exec ctx (ascope,g_scope_list,[(funn,[stmt1],h::t)],status_running) = SOME (x0,x1,[h']++[(h''0,[h''],h''2)],status_running)` by fs[] >>
+  drule stmt_exec_inv_sing >>
+  strip_tac >>
+  gvs[] >>
+  metis_tac[]
  ],
 
- gs[is_empty_def, stmt_exec_stack_finish_def] >>
  metis_tac [],
 
- gs[is_empty_def, stmt_exec_stack_finish_def] >>
  Cases_on `stmt_exec ctx
              (ascope,g_scope_list,[(funn,[stmt1],h::t)],status_running)` >> (
   fs []
@@ -2693,7 +1832,7 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
   fs []
  ) >>
  Cases_on `t''` >> (
-  fs [stmt_exec_stack_finish_def]
+  fs []
  ) >| [
   PairCases_on `h''` >>
   fs [] >>
@@ -2745,7 +1884,7 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
    Cases_on `h''1` >> (
     fs []
    ) >>
-   assume_tac (Q.SPECL [`uninit`, `ctx`, `ascope`, `x0`, `g_scope_list`, `x1`, `[(h''0,h''::t'',h''2)]`] stmt_exec_inv_sing) >>
+   assume_tac (Q.SPECL [`ctx`, `ascope`, `x0`, `g_scope_list`, `x1`, `[(h''0,h''::t'',h''2)]`] stmt_exec_inv_sing) >>
    fs [] >>
    RES_TAC >>
    Cases_on `t''` >> (
@@ -2781,9 +1920,9 @@ Cases_on `scope_list` >> Cases_on `stmt_stack` >> Cases_on `is_empty stmt1` >> (
   ]
  ]
 ]
-*)
 QED
 
+(* TODO: Make use of something like the below
 val exec_stmt_REWRS =
   [exec_stmt_ext_SOME_REWRS,
    exec_stmt_app_SOME_REWRS,
@@ -2793,17 +1932,20 @@ val exec_stmt_REWRS =
    exec_stmt_block_SOME_REWRS,
    exec_stmt_ass_SOME_REWRS,
    exec_stmt_seq_SOME_REWRS];
+*)
 
 
 (* Reduction of a single statement is invariant over the addition of a lower statement stack. *)
 (* Converse to stmt_exec_block *)
 Theorem stmt_exec_lemma:
-!uninit ctx ascope g_scope1 g_scope2 g_scope1' g_scope2' funn stmt stmt' stmts scope_list scope_list'.
-stmt_exec uninit (ctx:'a ctx)
+!apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle ascope g_scope1 g_scope2 g_scope1' g_scope2' funn stmt stmt' stmts scope_list scope_list'.
+stmt_exec ((apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+          get_oracle_index,set_oracle_index,random_oracle):'a ctx)
           (ascope,[g_scope1; g_scope2],[(funn,[stmt],scope_list)],
            status_running) =
  SOME (ascope,[g_scope1'; g_scope2'],[(funn,[stmt'],scope_list')],status_running) ==>
-stmt_exec uninit (ctx:'a ctx)
+stmt_exec ((apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+          get_oracle_index,set_oracle_index,random_oracle):'a ctx)
                (ascope,[g_scope1; g_scope2],[(funn,stmt::stmts,scope_list)],
                 status_running) =
  SOME (ascope,[g_scope1'; g_scope2'],[(funn,stmt'::stmts,scope_list')],status_running)
@@ -2813,23 +1955,166 @@ Induct_on ‘stmt’ >- (
  Cases_on ‘scope_list’ >> (
   fs[stmt_exec_def]
  )
-) >> (
+) >- (
+ fs[exec_stmt_ass_SOME_REWRS]
+) >- (
+ fs[exec_stmt_cond_SOME_REWRS]
+) >- (
+ fs[exec_stmt_block_SOME_REWRS]
+) >- (
+ fs[exec_stmt_ret_SOME_REWRS]
+) >- (
+ fs[exec_stmt_seq_SOME_REWRS]
+) >- (
+ fs[exec_stmt_trans_SOME_REWRS]
+) >- (
  rpt strip_tac >>
- PairCases_on ‘ctx’
+ fs[exec_stmt_app_SOME_REWRS]
+) >- (
+ rpt strip_tac >>
+ fs[exec_stmt_ext_SOME_REWRS]
+)
+QED
+
+(* This states an invariant of the steps where the final status is Return *)
+Theorem stmt_exec_status_returnv_inv:
+!ctx ascope ascope' g_scope_list g_scope_list' funn stmt_stack scope_list frame_list' v.
+stmt_exec ctx (ascope, g_scope_list, [(funn, stmt_stack, scope_list)], status_running) =
+        SOME (ascope', g_scope_list', frame_list', status_returnv v) ==>
+ ?stmt_stack' scope_list'. frame_list' = [(funn, stmt_stack', scope_list')]
+Proof
+`!ctx ascope g_scope_list funn stmt_stack scope_list.
+ (\ctx' state'.
+  !ascope' g_scope_list' funn' stmt_stack' scope_list' ascope'' g_scope_list'' frame_list'' v''.
+  state' = (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) ==>
+  stmt_exec ctx' (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],status_running) =
+   SOME (ascope'', g_scope_list'', frame_list'', status_returnv v'') ==>
+  (?stmt_stack'' scope_list''. frame_list'' = [(funn', stmt_stack'', scope_list'')])
+ ) ctx (ascope, g_scope_list, [(funn,stmt_stack,scope_list)], status_running)` suffices_by (
+ metis_tac []
 ) >>
-gs exec_stmt_REWRS
+rpt strip_tac >>
+irule stmt_exec_ind >>
+rpt strip_tac >| [
+ fs [exec_stmt_ret_SOME_REWRS] >>
+ rpt strip_tac >>
+ Cases_on `get_v e` >> (
+  fs []
+ ),
+
+ fs [exec_stmt_trans_SOME_REWRS],
+
+ fs [exec_stmt_cond_SOME_REWRS],
+ 
+ fs [exec_stmt_app_SOME_REWRS],
+
+ fs [exec_stmt_block_SOME_REWRS],
+
+ fs [exec_stmt_ext_SOME_REWRS] >>
+ rpt strip_tac >>
+ qexistsl_tac [`[stmt_empty]`, `scope_list''`] >>
+ fs [],
+
+ fs [exec_stmt_ass_SOME_REWRS],
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_ret_SOME_REWRS] >>
+ rpt strip_tac >>
+ rename1 `get_v e` >>
+ Cases_on `get_v e` >> (
+  fs []
+ ),
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_trans_SOME_REWRS],
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_cond_SOME_REWRS],
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_app_SOME_REWRS],
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_block_SOME_REWRS],
+
+ fs [stmt_exec_def],
+
+ fs [stmt_exec_def] >>
+ Cases_on `stmt_stack` >> (
+  fs []
+ ),
+
+ fs [stmt_exec_def] >>
+ Cases_on `stmt_stack` >> (
+  fs []
+ ),
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_ass_SOME_REWRS],
+
+ pairLib.PairCases_on `ctx` >>
+ rename1 ‘(apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle)’ >>
+ fs [exec_stmt_ext_SOME_REWRS] >>
+ rpt strip_tac >>
+ metis_tac[],
+
+ (* TODO: Written to avoid time-consuming simplification *)
+ FULL_SIMP_TAC bool_ss [] >>
+ rename1 `[(funn,[stmt_seq stmt1 stmt2],scope::scope_list)]` >>
+ rpt strip_tac >> (
+  fs [exec_stmt_seq_SOME_REWRS] >>
+  rw [] >>
+  Cases_on `is_empty stmt1` >> (
+   fs []
+  ) >| [
+   fs [stmt_exec_def],
+
+   fs [exec_stmt_seq_SOME_REWRS]
+  ]
+ ),
+
+ (* TODO: Written to avoid time-consuming simplification *)
+ FULL_SIMP_TAC bool_ss [] >>
+ rename1 `[(funn,stmt_seq stmt1 stmt2::stmt'::stmt_stack,scope::scope_list)]` >>
+ rpt strip_tac >> (
+  subgoal `ascope = ascope' /\ g_scope_list = g_scope_list' /\ funn = funn' /\ scope::scope_list = scope_list'` >- (
+   fs []
+  ) >>
+  PAT_X_ASSUM ``(ascope,g_scope_list,[(funn,stmt_seq stmt1 stmt2::stmt'::stmt_stack,scope::scope_list)],
+                 status_running) =
+                 (ascope',g_scope_list',[(funn',stmt_stack',scope_list')],
+                  status_running)`` (fn thm => fs [GSYM thm]) >>
+  fs [exec_stmt_seq_SOME_REWRS] >>
+  rw [] >>
+  gs []
+ ),
+ 
+ fs [stmt_exec_def],
+
+ fs [stmt_exec_def],
+
+ fs [],
+
+ fs []
+]
 QED
 
 (* Then, define an executable semantics which performs execution until out of fuel. *)
 (* Note that all concrete operations remain the same *)
 (* Note that expression multi-step execution makes little sense with the current semantics... *)
 Definition stmt_multi_exec_def:
- (stmt_multi_exec uninit _ state 0 =
+ (stmt_multi_exec _ state 0 =
   SOME state)
  /\
- (stmt_multi_exec uninit ctx state (SUC fuel) =
-  case stmt_exec uninit ctx state of
-  | SOME state' => stmt_multi_exec uninit ctx state' fuel
+ (stmt_multi_exec ctx state (SUC fuel) =
+  case stmt_exec ctx state of
+  | SOME state' => stmt_multi_exec ctx state' fuel
   | NONE => NONE)
 End
 
@@ -2910,23 +2195,23 @@ End
 Definition frames_exec_def:
  (******************************************)
  (* Catch-all clauses for special statuses *)
- (frames_exec uninit (ctx:'a ctx) ((ascope:'a, g_scope_list:g_scope_list, frame_list:frame_list, status_returnv v):'a p4$state) = NONE)
+ (frames_exec (ctx:'a ctx) ((ascope:'a, g_scope_list:g_scope_list, frame_list:frame_list, status_returnv v):'a state) = NONE)
   /\
- (frames_exec _ _ (_, _, _, status_trans x) = NONE)
+ (frames_exec _ (_, _, _, status_trans x) = NONE)
   /\
  (* Empty frame list *)
- (frames_exec _ _ (_, _, [], _) = NONE)
+ (frames_exec _ (_, _, [], _) = NONE)
   /\
  (*********)
  (* Comp2 + Comp1 case of multiple frames *)
- (frames_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, ((funn, stmt_stack, scope_list)::((funn', stmt_stack', scope_list')::frame_list'')), status_running) =
+ (frames_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, ((funn, stmt_stack, scope_list)::((funn', stmt_stack', scope_list')::frame_list'')), status_running) =
   (case scopes_to_pass_exec funn func_map b_func_map g_scope_list of
    | SOME g_scope_list' =>
     (case map_to_pass funn b_func_map of
      | SOME b_func_map' =>
       (case tbl_to_pass funn b_func_map tbl_map of
        | SOME tbl_map' =>
-        (case stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map', pars_map, tbl_map') (ascope, g_scope_list', [(funn, stmt_stack, scope_list)], status_running) of
+        (case stmt_exec (apply_table_f, ext_map, func_map, b_func_map', pars_map, tbl_map', get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list', [(funn, stmt_stack, scope_list)], status_running) of
          | SOME (ascope', g_scope_list'', frame_list', status') =>
           (case status' of
            | status_returnv v =>
@@ -2966,14 +2251,14 @@ Definition frames_exec_def:
   /\
  (*********)
  (* Comp1, remaining cases *)
- (frames_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (ascope, g_scope_list, [(funn, stmt_stack, scope_list)], status_running) =
+ (frames_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list, [(funn, stmt_stack, scope_list)], status_running) =
   (case scopes_to_pass_exec funn func_map b_func_map g_scope_list of
    | SOME g_scope_list' =>
     (case map_to_pass funn b_func_map of
      | SOME b_func_map' =>
       (case tbl_to_pass funn b_func_map tbl_map of
        | SOME tbl_map' =>
-        (case stmt_exec uninit (apply_table_f, ext_map, func_map, b_func_map', pars_map, tbl_map') (ascope, g_scope_list', [(funn, stmt_stack, scope_list)], status_running) of
+        (case stmt_exec (apply_table_f, ext_map, func_map, b_func_map', pars_map, tbl_map', get_oracle_index, set_oracle_index, random_oracle) (ascope, g_scope_list', [(funn, stmt_stack, scope_list)], status_running) of
          | SOME (ascope', g_scope_list'', frame_list', status') =>
           (case scopes_to_retrieve_exec funn func_map b_func_map g_scope_list g_scope_list'' of
            | SOME g_scope_list''' =>
@@ -2984,7 +2269,7 @@ Definition frames_exec_def:
      | _ => NONE)
    | _ => NONE))
  /\
- (frames_exec _ _ _ = NONE)
+ (frames_exec _ _ = NONE)
 End
 
 (***********************************)
@@ -3015,61 +2300,57 @@ Theorem state_fin_exec_equiv:
 !status frame_list:frame_list.
  state_fin_exec status frame_list <=> state_fin status frame_list
 Proof
-fs [state_fin_def, state_fin_exec_def] >>
+rpt strip_tac >>
+gs[state_fin_def, state_fin_exec_def] >>
 Cases_on `frame_list` >> (
- fs []
+ gs[]
 ) >- (
  Cases_on `status` >> (
-  fs []
+  gs[]
  )
 ) >>
 Cases_on `t` >> (
- fs []
+ fs[]
 ) >- (
  PairCases_on `h` >>
- fs [] >>
+ fs[] >>
  Cases_on `h1` >> (
-  fs []
+  fs[]
  ) >- (
   Cases_on `status` >> (
-   fs []
+   fs[]
   )
  ) >>
  Cases_on `h` >> (
-  fs []
+  fs[]
  ) >- (
   Cases_on `t` >> (
-   fs []
+   fs[]
   ) >> (
    Cases_on `status` >> (
-    fs []
+    fs[]
    )
   ) >- (
-   metis_tac []
+   metis_tac[]
   )
  ) >> (
   Cases_on `status` >> (
-   fs []
+   fs[]
   )
  )
 ) >>
 Cases_on `status` >> (
- fs []
+ fs[]
 )
 QED
-
-Definition declare_list_in_scope_exec_def:
- declare_list_in_scope_exec uninit (t_scope:t_scope, scope:scope) =
-  FOLDR (\(x, (t, lvalop)) f. p4$AUPDATE f (x, (arb_from_tau_gen uninit t, NONE))) scope t_scope
-End
 
 (* TODO: Outsource the stuff that causes too many case splits to other functions
  *       i.e. exec_arch_e, exec_arch_update_return_frame, exec_arch_assign, ... *)
 Definition arch_exec_def:
- (arch_exec uninit ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map):'a actx)
+ (arch_exec ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):'a actx)
             (((i, in_out_list, in_out_list', scope):'a aenv), g_scope_list:g_scope_list, arch_frame_list_regular frame_list, status:status) =
   (case oEL i ab_list of
-   | SOME (arch_block_pbl x e_l) =>
+   | SOME (arch_block_pbl x el) =>
     (case ALOOKUP pblock_map x of
      | SOME (pbl_type, x_d_list, b_func_map, decl_list, pars_map, tbl_map) =>
       if state_fin_exec status frame_list
@@ -3077,7 +2358,7 @@ Definition arch_exec_def:
        (case lookup_block_body x b_func_map of
         | SOME stmt =>
          (* TODO: The below LENGTH check is only used for proofs (e.g. soundness proof) *)
-         (if LENGTH e_l = LENGTH x_d_list
+         (if LENGTH el = LENGTH x_d_list
           then
            (* pbl_ret *)
            (* TODO: OK to only copy out from block-global scope here? *)
@@ -3099,12 +2380,12 @@ Definition arch_exec_def:
           | pbl_type_parser =>
            (case ALOOKUP pars_map x' of
             | SOME stmt' =>
-             SOME ((i, in_out_list, in_out_list', scope), g_scope_list, (arch_frame_list_regular [(funn_name x', [stmt'], [ [] ])]), status_running)
+             SOME ((i, in_out_list, in_out_list', scope), g_scope_list, (arch_frame_list_regular [(funn_name x, [stmt'], [ [] ])]), status_running)
             | _ => NONE)
           | _ => NONE)
         | status_running =>
          (* pbl_exec *)
-         (case frames_exec uninit (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map) (scope, g_scope_list, frame_list, status) of
+         (case frames_exec (apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle) (scope, g_scope_list, frame_list, status) of
           | SOME (scope', g_scope_list', frame_list', status') =>
            SOME ((i, in_out_list, in_out_list', scope'), g_scope_list', (arch_frame_list_regular frame_list'), status')
           | _ => NONE)
@@ -3113,7 +2394,7 @@ Definition arch_exec_def:
    | _ => NONE)
  )
  /\
- (arch_exec uninit (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map)
+ (arch_exec (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle)
             ((i, in_out_list, in_out_list', scope), g_scope_list,
              arch_frame_list_empty, status_running) =
   (case oEL i ab_list of
@@ -3124,23 +2405,24 @@ Definition arch_exec_def:
       SOME ((i+1, in_out_list'', in_out_list', scope'), g_scope_list, arch_frame_list_empty,
              status_running)
      | NONE => NONE)
-   | SOME (arch_block_pbl x e_l) =>
+   | SOME (arch_block_pbl x el) =>
     (case ALOOKUP pblock_map x of
      (* pbl_init *)
      | SOME (pbl_type, x_d_list, b_func_map, decl_list, pars_map, tbl_map) =>
       (case lookup_block_body x b_func_map of
        | SOME stmt =>
         (* TODO: The below LENGTH check is only used for proofs (e.g. soundness proof) *)
-        (if LENGTH e_l = LENGTH x_d_list
+        (if LENGTH el = LENGTH x_d_list
          then
-          (case copyin_pbl ((MAP FST x_d_list), (MAP SND x_d_list), e_l, scope) of
-           | SOME scope' =>
+          (case copyin_pbl ((MAP FST x_d_list), (MAP SND x_d_list), el, scope, random_oracle) of
+           | SOME (scope', i_opt) =>
             (case oLASTN 1 g_scope_list of
              | SOME [g_scope] =>
-              let g_scope_list' = ([declare_list_in_scope_exec uninit (decl_list, scope')]++[g_scope]) in
+              let (scope''', i_opt') = declare_list_in_scope (decl_list, scope', i_opt, get_oracle_index scope, random_oracle) in
+              let g_scope_list' = ([scope''']++[g_scope]) in
                (case initialise_var_stars func_map b_func_map ext_map g_scope_list' of
                 | SOME g_scope_list'' =>
-                 SOME ((i, in_out_list, in_out_list', scope), g_scope_list'',
+                 SOME ((i, in_out_list, in_out_list', set_oracle_index i_opt' scope), g_scope_list'',
                        arch_frame_list_regular [(funn_name x, [stmt], [ [] ])], status_running)
                 | NONE => NONE)
              | _ => NONE)
@@ -3152,9 +2434,9 @@ Definition arch_exec_def:
    | SOME (arch_block_ffbl x) =>
     (case ALOOKUP ffblock_map x of
      | SOME (ffblock_ff ff) =>
-      (case ff scope of
-       | SOME scope' =>
-        SOME ((i+1, in_out_list, in_out_list', scope'), g_scope_list, arch_frame_list_empty, status_running)
+      (case ff (i, in_out_list, in_out_list', scope) of
+       | SOME (i', in_out_list'', in_out_list''', scope') =>
+        SOME ((i', in_out_list'', in_out_list''', scope'), g_scope_list, arch_frame_list_empty, status_running)
        | NONE => NONE)
      | NONE => NONE)
    (* out *)
@@ -3167,42 +2449,42 @@ Definition arch_exec_def:
    | _ => NONE)
  )
 /\
-(arch_exec _ _ _ = NONE)
+(arch_exec _ _ = NONE)
 End
 
 (* Fuel-powered multi-step architectural-level executable semantics *)
 Definition arch_multi_exec_def:
- (arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) 0 =
+ (arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) 0 =
   SOME (aenv, g_scope_list, arch_frame_list, status))
   /\
- (arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (SUC fuel) =
-  case arch_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) of
+ (arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (SUC fuel) =
+  case arch_exec actx (aenv, g_scope_list, arch_frame_list, status) of
   | SOME (aenv', g_scope_list', arch_frame_list', status') =>
-   arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') fuel
+   arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') fuel
   | NONE => NONE)
 End
 
 (* This slight alteration always returns the last astate *)
 (* TODO: Add number of steps taken? *)
 Definition arch_multi_exec_total_def:
- (arch_multi_exec_total uninit actx (astate:'a astate) 0 =
+ (arch_multi_exec_total actx (astate:'a astate) 0 =
    astate)
   /\
- (arch_multi_exec_total uninit actx astate (SUC fuel) =
-  case arch_exec uninit actx astate of
+ (arch_multi_exec_total actx astate (SUC fuel) =
+  case arch_exec actx astate of
   | SOME astate' =>
-   arch_multi_exec_total uninit actx astate' fuel
+   arch_multi_exec_total actx astate' fuel
   | NONE => astate)
 End
 
 Theorem arch_multi_exec_1:
-!uninit actx s s'.
- arch_multi_exec uninit actx s 1 = SOME s' <=> arch_exec uninit actx s = SOME s'
+!actx s s'.
+ arch_multi_exec actx s 1 = SOME s' <=> arch_exec actx s = SOME s'
 Proof
 rpt strip_tac >>
 PairCases_on ‘s’ >>
 REWRITE_TAC [arithmeticTheory.ONE, arch_multi_exec_def] >>
-Cases_on ‘arch_exec uninit actx ((s0,s1,s2,s3),s4,s5,s6)’ >> (
+Cases_on ‘arch_exec actx ((s0,s1,s2,s3),s4,s5,s6)’ >> (
  fs[]
 ) >>
 PairCases_on ‘x’ >>
@@ -3210,83 +2492,83 @@ fs[]
 QED
 
 Theorem arch_multi_exec_add:
-!uninit actx aenv g_scope_list arch_frame_list status m n.
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (m+n) =
- case arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) n of
+!actx aenv g_scope_list arch_frame_list status m n.
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (m+n) =
+ case arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) n of
  | SOME (aenv', g_scope_list', arch_frame_list', status') =>
-  arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m
+  arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m
  | NONE => NONE
 Proof
 Induct_on `n` >- (
- fs [arch_multi_exec_def]
+ fs[arch_multi_exec_def]
 ) >>
 rpt strip_tac >>
 fs [arch_multi_exec_def, arithmeticTheory.ADD_CLAUSES] >>
-Cases_on `arch_exec uninit actx (aenv,g_scope_list,arch_frame_list,status)` >> (
- fs []
+Cases_on `arch_exec actx (aenv,g_scope_list,arch_frame_list,status)` >> (
+ fs[]
 ) >>
 PairCases_on `x` >>
-fs []
+fs[]
 QED
 
 (* TODO: What to call this? Compose? Combine? *)
 Theorem arch_multi_exec_comp_1_tl:
-!uninit actx aenv g_scope_list arch_frame_list status m aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) 1 =
+!actx aenv g_scope_list arch_frame_list status m aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) 1 =
   SOME (aenv', g_scope_list', arch_frame_list', status') ==>
-arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'') ==>
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (1+m) =
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (1+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'')
 Proof
 rpt strip_tac >>
 FULL_SIMP_TAC pure_ss [Once arithmeticTheory.ADD_COMM] >>
-fs [arch_multi_exec_add]
+fs[arch_multi_exec_add]
 QED
 
 Theorem arch_multi_exec_split_1_tl:
-!uninit actx aenv g_scope_list arch_frame_list status m aenv'' g_scope_list'' arch_frame_list'' status''.
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (m+1) =
+!actx aenv g_scope_list arch_frame_list status m aenv'' g_scope_list'' arch_frame_list'' status''.
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (m+1) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'') ==>
 (?aenv' g_scope_list' arch_frame_list' status'.
- arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) m =
+ arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) m =
    SOME (aenv', g_scope_list', arch_frame_list', status') ==>
- arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') 1 =
+ arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') 1 =
    SOME (aenv'', g_scope_list'', arch_frame_list'', status''))
 Proof
 rpt strip_tac >>
 FULL_SIMP_TAC pure_ss [Once arithmeticTheory.ADD_COMM] >>
-fs [arch_multi_exec_add] >>
-Cases_on `arch_multi_exec uninit actx (aenv,g_scope_list,arch_frame_list,status) m` >> (
- fs []
+fs[arch_multi_exec_add] >>
+Cases_on `arch_multi_exec actx (aenv,g_scope_list,arch_frame_list,status) m` >> (
+ fs[]
 ) >>
 PairCases_on `x` >>
 qexistsl_tac [`(x0,x1,x2,x3)`, `x4`, `x5`, `x6`] >>
-fs []
+fs[]
 QED
 
 Theorem arch_multi_exec_comp_n_tl:
-!n m uninit actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) n =
+!n m actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) n =
   SOME (aenv', g_scope_list', arch_frame_list', status') ==>
-arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'') ==>
-arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
+arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'')
 Proof
 rpt strip_tac >>
 gs[] >>
-fs [arch_multi_exec_add]
+fs[arch_multi_exec_add]
 QED
 
 (* TODO: use only this shape... *)
 Theorem arch_multi_exec_comp_n_tl_alt:
-!n m uninit actx s s' s''.
-arch_multi_exec uninit actx s n =
+!n m actx s s' s''.
+arch_multi_exec actx s n =
   SOME s' ==>
-arch_multi_exec uninit actx s' m =
+arch_multi_exec actx s' m =
   SOME s'' ==>
-arch_multi_exec uninit actx s (n+m) =
+arch_multi_exec actx s (n+m) =
   SOME s''
 Proof
 rpt strip_tac >>
@@ -3294,71 +2576,72 @@ gs[] >>
 PairCases_on ‘s’ >>
 PairCases_on ‘s'’ >>
 PairCases_on ‘s''’ >>
-fs [arch_multi_exec_add]
+fs[arch_multi_exec_add]
 QED
 
 Theorem arch_multi_exec_comp_1_tl_assl:
-!m uninit actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) 1 =
+!m actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) 1 =
   SOME (aenv', g_scope_list', arch_frame_list', status')) ==>
-(assl ==> arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+(assl ==> arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'')) ==>
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (1+m) =
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (1+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))
 Proof
 metis_tac[arch_multi_exec_comp_1_tl]
 QED
 
 Theorem arch_multi_exec_comp_n_tl_assl:
-!n m uninit actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) n =
+!n m actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) n =
   SOME (aenv', g_scope_list', arch_frame_list', status')) ==>
-(assl ==> arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+(assl ==> arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status'')) ==>
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))
 Proof
 rpt strip_tac >>
-gs [] >>
-fs [arch_multi_exec_add]
+gs[] >>
+fs[arch_multi_exec_add]
 QED
 
 Theorem arch_multi_exec_comp_n_tl_assl_conj:
-!n m uninit actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-((assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) n =
+!n m actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+((assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) n =
   SOME (aenv', g_scope_list', arch_frame_list', status')) /\
- (assl ==> arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+ (assl ==> arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))) ==>
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))
 Proof
 metis_tac[arch_multi_exec_comp_n_tl_assl]
 QED
 
 Theorem arch_multi_exec_comp_n_tl_assl_conj_nomidassl:
-!n m uninit actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
-((assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) n =
+!n m actx assl aenv g_scope_list arch_frame_list status aenv' g_scope_list' arch_frame_list' status' aenv'' g_scope_list'' arch_frame_list'' status''.
+((assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) n =
   SOME (aenv', g_scope_list', arch_frame_list', status')) /\
- (arch_multi_exec uninit actx (aenv', g_scope_list', arch_frame_list', status') m =
+ (arch_multi_exec actx (aenv', g_scope_list', arch_frame_list', status') m =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))) ==>
-(assl ==> arch_multi_exec uninit actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
+(assl ==> arch_multi_exec actx (aenv, g_scope_list, arch_frame_list, status) (n+m) =
   SOME (aenv'', g_scope_list'', arch_frame_list'', status''))
 Proof
 metis_tac[arch_multi_exec_comp_n_tl_assl_conj]
 QED
 
 Theorem arch_multi_exec_arch_frame_list_regular:
-!uninit ab_list pblock_map ffblock_map input_f output_f copyin_pbl
- copyout_pbl apply_table_f ext_map func_map aenv g_scope_list g_scope_list' arch_frame_list frame_list' n i io_list io_list' ascope.
-arch_multi_exec uninit (ab_list,pblock_map,ffblock_map,input_f,output_f,copyin_pbl,
-        copyout_pbl,apply_table_f,ext_map,func_map)
+!ab_list pblock_map ffblock_map input_f output_f copyin_pbl
+ copyout_pbl apply_table_f ext_map func_map get_oracle_index set_oracle_index random_oracle aenv g_scope_list g_scope_list' arch_frame_list frame_list' n i io_list io_list' ascope.
+arch_multi_exec (ab_list,pblock_map,ffblock_map,input_f,output_f,copyin_pbl,
+        copyout_pbl,apply_table_f,ext_map,func_map,get_oracle_index,set_oracle_index,random_oracle)
           (aenv,g_scope_list,arch_frame_list,
            status_running) (SUC n) =
         SOME
           ((i,io_list,io_list',ascope),g_scope_list',
            arch_frame_list_regular frame_list',status_running) ==>
 ?x el pbl_type x_d_list b_func_map decl_list pars_map tbl_map.
- oEL i ab_list = SOME $ arch_block_pbl x el /\
+ i < LENGTH ab_list /\
+ EL i ab_list = arch_block_pbl x el /\
  ALOOKUP pblock_map x =
           SOME (pbl_type,x_d_list,b_func_map,decl_list,pars_map,tbl_map)
 Proof
@@ -3366,9 +2649,10 @@ rpt strip_tac >>
 fs[SUC_ADD_ONE] >>
 FULL_SIMP_TAC pure_ss [Once arithmeticTheory.ADD_SYM] >>
 fs[arch_multi_exec_add] >>
-Cases_on ‘arch_multi_exec uninit
+Cases_on ‘arch_multi_exec
              (ab_list,pblock_map,ffblock_map,input_f,output_f,copyin_pbl,
-              copyout_pbl,apply_table_f,ext_map,func_map)
+              copyout_pbl,apply_table_f,ext_map,func_map,get_oracle_index,
+              set_oracle_index,random_oracle)
              (aenv,g_scope_list,arch_frame_list,
               status_running) n’ >> (
  fs[]
@@ -3376,7 +2660,7 @@ Cases_on ‘arch_multi_exec uninit
 PairCases_on ‘x’ >>
 fs[] >>
 FULL_SIMP_TAC pure_ss [Once arithmeticTheory.ONE] >>
-fs[arch_multi_exec_def, AllCaseEqs()] >>
+fs[arch_multi_exec_def] >>
 Cases_on ‘x5’ >- (
  Cases_on ‘x6’ >> (
   fs[arch_exec_def]
@@ -3384,32 +2668,410 @@ Cases_on ‘x5’ >- (
  Cases_on ‘oEL x0 ab_list’ >> (
   fs[]
  ) >>
- Cases_on ‘x’ >- (
-  Cases_on ‘input_f (x1,x3)’ >> (
-   fs[]
-  ) >>
+ Cases_on ‘x’ >> (
+  fs[]
+ ) >| [
+  gvs[AllCaseEqs()],
+
   gvs[AllCaseEqs()] >>
-  qexistsl_tac [‘s’, ‘l’, ‘v6’, ‘v12’, ‘v16’, ‘v20’] >>
-  gs[] >>
-  Cases_on ‘v21’ >>
-  qexistsl_tac [‘q’, ‘r’] >>
-  gvs[listTheory.oEL_EQ_EL]
- ) >- (
-  gvs[AllCaseEqs()] >>
-  gs[] >>
-  Cases_on ‘ALOOKUP pblock_map s’ >> (
-   fs[]
-  ) >>
-  PairCases_on ‘x’ >>
-  gvs[AllCaseEqs()] >>
-  qexistsl_tac [‘s’, ‘l’, ‘v6’, ‘v12’, ‘v16’, ‘v20’, ‘x4'’, ‘x5’] >>
-  gvs[listTheory.oEL_EQ_EL]
- ) >- (
-  gs[AllCaseEqs()]
- ) >>
- gs[AllCaseEqs()]
+  pairarg_tac >>
+  gvs[AllCaseEqs(), listTheory.oEL_EQ_EL] >>
+  metis_tac[pairTheory.PAIR],
+
+  gvs[AllCaseEqs()],
+
+  gvs[AllCaseEqs()]
+ ]
 ) >>
-gvs[arch_exec_def, AllCaseEqs()]
+gvs[arch_exec_def, AllCaseEqs(), listTheory.oEL_EQ_EL] >>
+metis_tac[]
 QED
 
-val _ = export_theory ();
+        
+(**********)
+(*  Misc  *)
+(**********)
+(* TODO  
+(* Then, define the closure of the small step reduction. *)
+val (stmt_clos_sem_rules, stmt_clos_sem_ind, stmt_clos_sem_cases) = Hol_reln`
+(* Base clause: *)
+(!ctx state state'.
+ stmt_red ctx state state' ==> 
+ stmt_clos_red ctx state state')
+(* Inductive clause: *)
+/\
+(!ctx state state' state''.
+ (stmt_red ctx state state' /\ 
+  stmt_clos_red ctx state' state'') ==> 
+ stmt_clos_red ctx state state'')
+`;
+
+
+(* Then, prove that the multi-step executable semantics is sound with respect to the
+ * closure of the small-step reduction *)
+Theorem stmt_multi_exec_sound_red:
+ !ctx state state' fuel.
+  stmt_multi_exec ctx state fuel = SOME state' ==>
+  stmt_clos_red ctx state state'
+Proof
+ TODO
+QED
+*)
+
+(*
+(* TODO: some kind of (multi-step) CakeML-adjusted executable semantics definition *)
+Definition e_exec_cake_def:
+ (e_exec_cake (e_unop unop_neg (e_v (v_bool b))) stacks status =
+   SOME (e_v (v_bool ~b)))
+  /\
+ (e_exec_cake (e_unop unop_compl (e_v (v_bit bitv))) stacks status =
+  SOME (e_v (v_bit (bitv_bl_unop bnot bitv))))
+  \/gi
+ (e_exec_cake (e_unop unop_neg_signed (e_v (v_bit bitv))) stacks status =
+  SOME (e_v (v_bit (bitv_unop unop_neg_signed bitv))))
+  /\
+ (e_exec_cake (e_unop unop_un_plus (e_v (v_bit bitv))) stacks status =
+  SOME (e_v (v_bit bitv)))
+  /\
+ (e_exec_cake _ stacks status = NONE)
+End
+
+(* TODO: At this point, expect to translate lists to lists and fmaps to mlmaps and make casts for all non-64-bit words *)
+Theorem sem_expr_exe_cake_equiv:
+ !e stacks.
+  e_exec_cake e stacks status_running = e_exec_multi e stacks status_running
+Proof
+ TODO
+QED
+*)
+
+(*****************************************************************)
+(* Relation between the exportable (CakeML-translatable) helper  *)
+(* functions used by the executable semantics and the functions  *)
+(* of the relational semantics they replace                      *)
+
+Theorem get_v_eq:
+!h v.
+get_v h = SOME v <=>
+v_of_e h = SOME v
+Proof
+Induct >> (
+ gs[get_v_def, v_of_e_def]
+)
+QED
+
+Theorem vl_of_el_exec_EVERY_is_v:
+!e_l.
+vl_of_el_exec e_l = if EVERY is_v e_l then SOME (vl_of_el e_l) else NONE
+Proof
+Induct >> (
+ gs[vl_of_el_exec_def, vl_of_el_def]
+) >>
+Cases_on ‘h’ >> (
+ gs[vl_of_el_exec_def, get_v_def, is_v_def, v_of_e_def, vl_of_el_def]
+) >>
+rw[]
+QED
+
+Theorem vl_of_el_exec_imp:
+!e_l v_l.
+vl_of_el_exec e_l = SOME v_l ==>
+vl_of_el e_l = v_l
+Proof
+rpt strip_tac >>
+gs[vl_of_el_exec_EVERY_is_v, AllCaseEqs()]
+QED
+
+Theorem oHD_SOME:
+!l h.
+oHD l = SOME h ==>
+HD l = h
+Proof
+Induct >> (
+ fs[listTheory.oHD_thm]
+)
+QED
+
+Theorem band'_eq_band:
+!a b.
+LENGTH a = LENGTH b ==>
+band' a b = band a b
+Proof
+gs[band'_def, bitstringTheory.band_def, bitstringTheory.bitwise_def, pairTheory.ELIM_UNCURRY]
+QED
+
+Theorem bor'_eq_bor:
+!a b.
+LENGTH a = LENGTH b ==>
+bor' a b = bor a b
+Proof
+gs[bor'_def, bitstringTheory.bor_def, bitstringTheory.bitwise_def, pairTheory.ELIM_UNCURRY]
+QED
+
+Theorem match_exec_eq_match:
+!h0 h1.
+match_exec h0 h1 = match h0 h1
+Proof
+gs[match_exec_def, match_def, p4_match_range_exec_def, p4_match_range_def,
+   p4_match_mask_exec_def, p4_match_mask_def]
+QED
+
+Theorem match_all_exec_eq_match_all:
+!v_s_l.
+match_all_exec v_s_l = match_all v_s_l
+Proof
+Induct >> (
+ gs[match_all_exec_def, match_all_def]
+) >>
+rpt strip_tac >>
+PairCases_on ‘h’ >>
+gs[match_all_exec_def, match_all_def, match_exec_eq_match]
+QED
+
+Theorem slice'_imp:
+!v bl v1 bl1 v2 bl2 bitv.
+slice' (v,bl) (v1,bl1) (v2,bl2) = SOME bitv ==>
+slice (v,bl) (v1,bl1) (v2,bl2) = bitv
+Proof
+gs[slice'_def, slice_def]
+QED
+
+Theorem slice_lval'_imp:
+!v e0 e v'.
+slice_lval' v e0 e = SOME v' ==>
+slice_lval v e0 e = SOME v'
+Proof
+gs[slice_lval'_def] >>
+rpt strip_tac >>
+gvs[slice_lval_def, slice'_imp, AllCaseEqs()]
+QED
+
+Theorem lookup_lval'_imp:
+!lval ss v.
+lookup_lval' ss lval = SOME v ==>
+lookup_lval ss lval = SOME v
+Proof
+Induct >> (
+ gs[lookup_lval'_def, lookup_lval_def] >>
+ rpt strip_tac >>
+ gvs[AllCaseEqs()] >>
+ metis_tac[slice_lval'_imp]
+)
+QED
+
+Theorem replace_bits_imp:
+!vb vb' n1 n2 bl.
+replace_bits vb vb' n1 n2 = SOME bl ==>
+relpace_bits vb vb' n1 n2 = bl
+Proof
+Cases_on ‘vb’ >> Cases_on ‘vb'’ >> (
+ gs[replace_bits_def, relpace_bits_def]
+)
+QED
+
+Theorem assign_to_slice'_imp:
+!vb vb' e0 e v.
+assign_to_slice' vb vb' e0 e = SOME v ==>
+assign_to_slice vb vb' e0 e = SOME v
+Proof
+gs[assign_to_slice'_def, assign_to_slice_def] >>
+rpt strip_tac >>
+gvs[replace_bits_imp, AllCaseEqs()]
+QED
+
+Theorem assign'_imp:
+!lval ss v ss'.
+assign' ss v lval = SOME ss' ==>
+assign ss v lval = SOME ss'
+Proof
+Induct >> (
+ gs[assign'_def, assign_def, AllCaseEqs()]
+) >>
+rpt strip_tac >>
+metis_tac[lookup_lval'_imp, assign_to_slice'_imp]
+QED
+
+Theorem separate_exec_imp:
+!scope_list g_scope_list scope_list'.
+separate_exec scope_list = SOME (g_scope_list,scope_list') ==>
+separate scope_list = (SOME g_scope_list,SOME scope_list')
+Proof
+gs[separate_exec_def, separate_def] >>
+rpt strip_tac >>
+gs[oDROP_DROP, oTAKE_TAKE]
+QED
+
+Theorem save_arg_exec_imp:
+!gsl ss e e'.
+save_arg_exec gsl ss e = SOME e' ==>
+save_arg gsl ss e = SOME e'
+Proof
+gs[save_arg_exec_def, save_arg_def] >>
+rpt strip_tac >>
+gvs[AllCaseEqs()] >>
+imp_res_tac lookup_lval'_imp >>
+gs[]
+QED
+
+Theorem arg_lval_v_exec_imp:
+!ss lval e v.
+arg_lval_v_exec ss lval e = SOME v ==>
+arg_lval_v ss lval e = SOME v
+Proof
+Cases_on ‘e’ >> (
+ gs[arg_lval_v_exec_def, arg_lval_v_def, lookup_lval'_imp]
+)
+QED
+
+Theorem one_arg_val_for_newscope_exec_imp:
+!d e ss i random_oracle res.
+one_arg_val_for_newscope_exec d e ss i random_oracle = SOME res ==>
+one_arg_val_for_newscope d e ss i random_oracle = SOME res
+Proof
+rw[one_arg_val_for_newscope_exec_def, one_arg_val_for_newscope_def] >>
+gvs[AllCaseEqs()] >>
+imp_res_tac arg_lval_v_exec_imp >>
+gs[]
+QED
+
+Theorem update_arg_for_newscope_exec_imp:
+!ss random_oracle f_i_opt d_x_e res.
+update_arg_for_newscope_exec ss random_oracle f_i_opt d_x_e = SOME res ==>
+update_arg_for_newscope ss random_oracle f_i_opt d_x_e = SOME res
+Proof
+rpt strip_tac >>
+PairCases_on ‘d_x_e’ >>
+gvs[update_arg_for_newscope_exec_def, update_arg_for_newscope_def, AllCaseEqs()] >>
+imp_res_tac one_arg_val_for_newscope_exec_imp >>
+gs[]
+QED
+
+(* TODO: Use oFOLDL instead if possible *)
+Theorem FOLDL_NONE:
+!l f.
+(!l'. f NONE l' = NONE) ==>
+FOLDL f NONE l = NONE
+Proof
+Induct >> (
+ gs[]
+)
+QED
+
+(* TODO: Use oFOLDL instead if possible *)
+Theorem FOLDL_IMP:
+!f f' a b res.
+(!g. f' NONE g = NONE) ==>
+(!c d e. (f' c d = SOME e) ==> (f c d = SOME e)) ==>
+FOLDL f' a b = SOME res ==>
+FOLDL f a b = SOME res
+Proof
+Induct_on ‘b’ >> (
+ gs[]
+) >>
+rpt strip_tac >>
+qpat_x_assum ‘!f f'. _’ (fn thm => irule thm) >>
+qexists_tac ‘f'’ >>
+gs[] >>
+Cases_on ‘f' a h’ >- (
+ gs[] >>
+ Cases_on ‘b’ >> (
+  gs[FOLDL_NONE]
+ )
+) >>
+res_tac >>
+ASM_REWRITE_TAC[]
+QED
+
+Theorem update_arg_for_newscope_exec_NONE:
+!ss random_oracle d_x_e.
+update_arg_for_newscope_exec ss random_oracle NONE d_x_e = NONE
+Proof
+rpt strip_tac >>
+PairCases_on ‘d_x_e’ >>
+gs[update_arg_for_newscope_exec_def]
+QED
+
+Theorem copyin_exec_imp:
+!xlist dlist elist gsl ss_curr i random_oracle res.
+copyin_exec xlist dlist elist gsl ss_curr i random_oracle = SOME res ==>
+copyin xlist dlist elist gsl ss_curr i random_oracle = SOME res
+Proof
+rpt strip_tac >>
+gvs[copyin_exec_def, copyin_def, all_arg_update_for_newscope_exec_def, all_arg_update_for_newscope_def, AllCaseEqs()] >>
+qsuff_tac ‘FOLDL (update_arg_for_newscope (ss_curr ++ gsl) random_oracle) (SOME ([],i)) (ZIP (dlist,ZIP (xlist,elist))) = SOME (scope',i')’ >- (
+ gs[]
+) >>
+irule FOLDL_IMP >>
+qexists_tac ‘update_arg_for_newscope_exec (ss_curr ++ gsl) random_oracle’ >>
+gs[update_arg_for_newscope_exec_NONE, update_arg_for_newscope_exec_imp]
+QED
+
+Theorem scopes_to_pass_exec_imp:
+!funn func_map b_func_map g_scope_list g_scope_list'.
+scopes_to_pass_exec funn func_map b_func_map g_scope_list = SOME g_scope_list' ==>
+scopes_to_pass funn func_map b_func_map g_scope_list = SOME g_scope_list'
+Proof
+rpt strip_tac >>
+gs[scopes_to_pass_def, scopes_to_pass_exec_def, AllCaseEqs()]
+QED
+
+Theorem scopes_to_retrieve_exec_imp:
+!funn func_map b_func_map g_scope_list1 g_scope_list2 g_scope_list'.
+scopes_to_retrieve_exec funn func_map b_func_map g_scope_list1 g_scope_list2 = SOME g_scope_list' ==>
+scopes_to_retrieve funn func_map b_func_map g_scope_list1 g_scope_list2 = SOME g_scope_list'
+Proof
+rpt strip_tac >>
+gs[scopes_to_retrieve_def, scopes_to_retrieve_exec_def, AllCaseEqs()]
+QED
+
+Theorem update_return_frame_exec_imp:
+!xlist dlist ss ss_curr ss'.
+update_return_frame_exec xlist dlist ss ss_curr = SOME ss' ==>
+update_return_frame xlist dlist ss ss_curr = SOME ss'
+Proof
+rpt strip_tac >>
+gs[update_return_frame_exec_def, update_return_frame_def] >>
+irule FOLDL_IMP >>
+first_assum $ irule_at Any >>
+rpt strip_tac >| [
+ PairCases_on ‘g’ >>
+ rw[],
+
+ PairCases_on ‘d’ >>
+ Cases_on ‘c’ >>
+ gvs[AllCaseEqs()] >>
+ metis_tac[assign'_imp]
+]
+QED
+
+Theorem copyout_exec_imp:
+!xlist dlist gsl ss ss_curr ss_ret.
+copyout_exec xlist dlist gsl ss ss_curr = SOME ss_ret ==>
+copyout xlist dlist gsl ss ss_curr = SOME ss_ret
+Proof
+rpt strip_tac >>
+gvs[copyout_exec_def, copyout_def, AllCaseEqs()] >>
+imp_res_tac update_return_frame_exec_imp >>
+Cases_on ‘LENGTH updated_return_ss’ >> (
+ gs[oDROP_DROP, oTAKE_TAKE]
+)
+QED
+
+Theorem separate_imp_separate_exec:
+!scope_list g_scope_list scope_list'.
+separate scope_list = (SOME g_scope_list,SOME scope_list') ==>
+LENGTH scope_list >= 2 ==>
+separate_exec scope_list = SOME (g_scope_list,scope_list')
+Proof
+rpt strip_tac >>
+gvs[separate_exec_def, separate_def, oDROP_DROP, oTAKE_TAKE]
+QED
+
+Theorem save_arg_exec_SOME:
+!gsl ss e e'.
+save_arg_exec gsl ss e = SOME e' ==>
+?v. e' = e_saved e v
+Proof
+rpt strip_tac >>
+gvs[save_arg_exec_def, AllCaseEqs()]
+QED

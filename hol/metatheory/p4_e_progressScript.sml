@@ -1,26 +1,9 @@
 
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-open arithmeticTheory stringTheory containerTheory pred_setTheory
-     listTheory finite_mapTheory;
-
-open p4Lib;
-open blastLib bitstringLib;
-open p4Theory;
-open p4_auxTheory;
-open bitstringTheory;
-open wordsTheory;
-open optionTheory;
-open sumTheory;
-open stringTheory;
-open ottTheory;
-open pairTheory;
-open rich_listTheory;
-open arithmeticTheory;
-open alistTheory;
-open numeralTheory;
-open intLib;
-open p4_e_subject_reductionTheory;
-
+Theory p4_e_progress
+Ancestors
+  arithmetic list p4 p4_aux option ott pair rich_list alist p4_e_subject_reduction
+Libs
+  simpLib
 
 fun OPEN_EXP_RED_TAC exp_term =
 (Q.PAT_X_ASSUM `e_red c scope scopest ^exp_term exp2 fr` (fn thm => ASSUME_TAC (SIMP_RULE (srw_ss()) [Once e_sem_cases] thm)))
@@ -35,14 +18,13 @@ fun OPEN_V_TYP_TAC v_term =
 fun OPEN_EXP_TYP_TAC exp_term =
 (Q.PAT_X_ASSUM ` e_typ (t1,t2) t ^exp_term ta bll` (fn thm => ASSUME_TAC (SIMP_RULE (srw_ss()) [Once e_typ_cases] thm)))
 
-val _ = new_theory "p4_e_progress";
 
 
 (******    Type progress for expressions  ******)
-val prog_exp_def = Define `
- prog_exp (e) (ty:'a itself) =
+Definition prog_exp_def:
+prog_exp (e) (ty:'a itself) =
  !gscope (scopest:scope list) t_scope_list t_scope_list_g
- T_e tau b (c:'a ctx) order delta_g delta_b (delta_t:delta_t) delta_x f Prs_n.
+ T_e tau b (c:'a ectx) order delta_g delta_b (delta_t:delta_t) delta_x f Prs_n.
      	 
           type_scopes_list gscope t_scope_list_g ∧
           type_scopes_list scopest t_scope_list ∧
@@ -50,32 +32,32 @@ val prog_exp_def = Define `
 	  ~(is_const e) ∧
           e_typ (t_scope_list_g,t_scope_list) T_e e tau b ∧
           (T_e = (order,  f, (delta_g, delta_b, delta_x, delta_t))) /\	  
-	  WT_c c order t_scope_list_g delta_g delta_b delta_x delta_t Prs_n ==>
+	  WT_ec c order t_scope_list_g delta_g delta_b delta_x delta_t Prs_n ==>
           ?e' framel. e_red c gscope scopest e e' framel
-`;
+End
 
 
 
 
 (****** Type progress for expression list ******)
-val prog_exp_list_def = Define `
- prog_exp_list (l : e list) (ty:'a itself) = 
+Definition prog_exp_list_def:
+prog_exp_list (l : e list) (ty:'a itself) = 
        !(e : e). MEM e l ==> prog_exp (e) (ty:'a itself)
-`;
+End
 
 
 (****** Type progress for strexp list ******)
-val prog_strexp_list_def = Define `
-   prog_strexp_list (l : (string#e) list) (ty:'a itself)
+Definition prog_strexp_list_def:
+prog_strexp_list (l : (string#e) list) (ty:'a itself)
       = !  (e:e) . MEM e (SND (UNZIP l)) ==> prog_exp(e) (ty:'a itself)
-`;
+End
 
 
 (****** Type progress for str e tup list ******)
-val prog_strexp_tup_def = Define ` 
-   prog_strexp_tup (tup : (string#e)) (ty:'a itself)
+Definition prog_strexp_tup_def:
+prog_strexp_tup (tup : (string#e)) (ty:'a itself)
       =  prog_exp ((SND tup)) (ty:'a itself)
-`;
+End
 
 
 
@@ -120,12 +102,12 @@ QED
 
 
 
-val topmost_map_concat_none = prove ( ``
+Theorem topmost_map_concat_none[local]:
 ! sl gsl v .
 topmost_map (sl ⧺ gsl) v = NONE <=>
 (topmost_map (sl) v = NONE /\
- topmost_map (gsl) v = NONE ) ``,
-
+ topmost_map (gsl) v = NONE )
+Proof
 rpt strip_tac >>
 fs[topmost_map_def] >>
 fs[] >>
@@ -146,15 +128,15 @@ fs[] >| [
  IMP_RES_TAC find_topmost_map_concat_none >>
  gvs[]
 ]
-);
+QED
 
 
 
-val topmost_map_not_none = prove ( ``
+Theorem topmost_map_not_none[local]:
 ! l v x .
 topmost_map l v = SOME x ==>
-~(ALOOKUP x v = NONE) ``,
-
+~(ALOOKUP x v = NONE)
+Proof
 fs[topmost_map_def] >>
 fs[find_topmost_map_def] >>
 REPEAT STRIP_TAC >>
@@ -163,7 +145,7 @@ fs[] >>
 PairCases_on `x'` >> 
 gvs[] >>
 gvs[INDEX_FIND_EQ_SOME_0]
-);
+QED
 
 
 
@@ -237,12 +219,12 @@ QED
 
 
 
-val R_ALOOKUP_NONE_scopelist = prove (``
+Theorem R_ALOOKUP_NONE_scopelist[local]:
 ! R v x t scl tcl.
  similarl R tcl scl ==>
 ((NONE = find_topmost_map scl x)  <=>
-(NONE = find_topmost_map tcl x ) )``,
-
+(NONE = find_topmost_map tcl x ) )
+Proof
 reverse (
 Induct_on `scl` >>
 Induct_on `tcl` 
@@ -282,7 +264,7 @@ Induct_on `tcl`
 
 RW_TAC list_ss [similarl_def, similar_def] >>
 EVAL_TAC
-);
+QED
 
 
 
@@ -537,13 +519,12 @@ QED
 
 
 
-val FIND_in_typl_imp_rec = prove ( ``
+Theorem FIND_in_typl_imp_rec[local]:
 !l x0 tau s.
  FIND (λ(xm,tm). xm = s) (MAP (λ(x_,v_,tau_). (x_,tau_)) l) = SOME (x0,tau) ==>
     (∃v'. FIND (λ(k,v). k = s) (MAP (λ(x_,v_,tau_). (x_,v_)) l) = SOME (s,v') /\
      s=x0 )
-``,
-
+Proof
 Induct_on `l` >>
 
 fs[FIND_def] >>
@@ -571,7 +552,7 @@ PairCases_on `z` >> gvs[] >>
 
 IMP_RES_TAC P_implies_next >>
 srw_tac [SatisfySimps.SATISFY_ss][]
-);
+QED
 
 
 
@@ -629,7 +610,7 @@ IMP_RES_TAC bit_range >>
 fs[] >>
 
 fs[bitv_binop_def] >>
-ONCE_REWRITE_TAC[bitv_binop_inner_def] >>
+ONCE_REWRITE_TAC [bitv_binop_inner_def] >>
 fs[] >>
 srw_tac [numSimps.SUC_FILTER_ss][] 
 );
@@ -642,13 +623,13 @@ val bv_bv_opl = map bv_bv_prog [ ``binop_mul``,  ``binop_add``,   ``binop_div``,
 
 
 
-val bv_bv_prog = prove (``
+Theorem bv_bv_prog[local]:
 ! bitv bitv' oper.
 bs_width bitv > 0 /\ bs_width bitv <= 64 /\
 bs_width bitv = bs_width bitv' /\
 is_bv_op(oper) ==>
-∃bitv''. bitv_binop (oper) bitv bitv' = SOME bitv'' ``,
-
+∃bitv''. bitv_binop (oper) bitv bitv' = SOME bitv''
+Proof
 fs[is_bv_op_def] >>
 
 Cases_on `bitv` >>
@@ -664,20 +645,18 @@ gvs[NOT_CLAUSES] >>
 
 fs[bitv_binop_def, get_bitv_binop_def] >>
 srw_tac[numSimps.SUC_FILTER_ss][]
-);
+QED
 
 
 
-val bv_bv_bool_prog = prove (``
+Theorem bv_bv_bool_prog[local]:
 ! bitv bitv' op.
 bs_width bitv > 0 /\
 bs_width bitv <= 64 /\
 bs_width bitv = bs_width bitv' /\
 is_bv_bool_op(op) ==>
   ∃b. bitv_binpred op bitv bitv' = SOME b
-``,
-
-
+Proof
 fs[is_bv_bool_op_def] >>
 
 Cases_on `bitv` >>
@@ -685,16 +664,17 @@ Cases_on `bitv'` >>
 
 rpt strip_tac >>
 gvs[bitv_binpred_def, bs_width_def, get_bitv_binpred_def]
-);
+QED
 
 
 
 
 
-val not_const_unred_mem = prove ( `` ! el .
+Theorem not_const_unred_mem[local]:
+! el .
 ¬is_consts el ==>
-(? i . i <LENGTH el /\ unred_mem_index el = SOME i) ``,
-
+(? i . i <LENGTH el /\ unred_mem_index el = SOME i)
+Proof
 REPEAT STRIP_TAC>>
 FULL_SIMP_TAC std_ss [unred_mem_index_def] >>
 Cases_on `unred_mem el` >>
@@ -704,15 +684,15 @@ FULL_SIMP_TAC (std_ss) [combinTheory.o_DEF] >>
 IMP_RES_TAC not_index_none_exist >>
 
 PairCases_on `x` >>
-gvs[INDEX_FIND_EQ_SOME_0] 
-);
+gvs[INDEX_FIND_EQ_SOME_0]
+QED
 
 
 
-val unred_mem_is_const = prove (``
+Theorem unred_mem_is_const[local]:
 !l i. i < LENGTH l /\ unred_mem_index l = SOME i  ==>
-~is_const (EL i (l)) `` ,
-
+~is_const (EL i (l))
+Proof
 REPEAT STRIP_TAC >>
 fs[unred_mem_index_def] >>
 
@@ -722,63 +702,53 @@ PairCases_on `x` >> gvs[] >>
 gvs[unred_mem_def] >>
 IMP_RES_TAC INDEX_FIND_EQ_SOME_0 >>
 gvs[]
-);
+QED
 
 
 
-val notlval_case = prove ( ``
-!e . 
-¬is_e_lval (e) ==>
-(¬is_const (e) \/ (?v. e = e_v v)) ``,
-
-Induct_on `e` >>
-gvs[is_e_lval_def, is_const_def, get_lval_of_e_def] >>
-gvs[]
-)
-
-
-val unred_arg_eq = prove ( ``! dl el .  
+Theorem unred_arg_eq[local]:
+! dl el .  
 unred_arg_index dl el ≠ NONE <=>
-? i . unred_arg_index dl el  = SOME i ``,	  
-
+? i . unred_arg_index dl el  = SOME i
+Proof
 fs[unred_arg_index_def] >>
 rpt strip_tac >>
 Cases_on `find_unred_arg dl el` >>
 gvs[] >>
 PairCases_on `x` >> gvs[]
-);
+QED
 
 
 
 
-val correct_field_access = prove ( ``
+Theorem correct_field_access[local]:
 ! x_v_tau_list s tau' v boolv.
 correct_field_type (MAP (λ(x_,v_,tau_). (x_,tau_)) x_v_tau_list) s tau' /\
 (v = v_header boolv \/ v = v_struct )==>
 ∃v'. acc_f (v (MAP (λ(x_,v_,tau_). (x_,v_)) x_v_tau_list)) s =
-            SOME v' ``,
-
+            SOME v'
+Proof
 REPEAT STRIP_TAC >>
 gvs[] >>
 fs[acc_f_def] >>
 CASE_TAC >>
 IMP_RES_TAC correct_field_type_FIND >>
 gvs[]
-);
+QED
 
 
 
 
-val e_T_get_lval = prove ( ``
+Theorem e_T_get_lval[local]:
 ! e gtsl tsl gscope scopest T_e tau .
 e_typ (gtsl,tsl) T_e e (tau) T ==>
-? v . get_lval_of_e e = SOME (v) ``,
-
+? v . get_lval_of_e e = SOME (v)
+Proof
 REPEAT STRIP_TAC >>
 IMP_RES_TAC e_lval_tlval >>
 fs[is_e_lval_def] >>
 Cases_on `get_lval_of_e e` >> gvs[]
-);
+QED
 
 
 
@@ -787,12 +757,13 @@ Cases_on `get_lval_of_e e` >> gvs[]
 
 
 
-val is_get_lval = prove ( ``
-!e . is_e_lval e <=> ? lval . get_lval_of_e e = SOME lval ``,
-  fs[is_e_lval_def] >>
+Theorem is_get_lval[local]:
+!e . is_e_lval e <=> ? lval . get_lval_of_e e = SOME lval
+Proof
+fs[is_e_lval_def] >>
   STRIP_TAC >>
   Cases_on `get_lval_of_e e` >> gvs[]
- );
+QED
 
 
 
@@ -829,7 +800,7 @@ QED
 
 
 
-val FIND_same_list = prove (``
+Theorem FIND_same_list[local]:
 ! l s s' s'' v t .
 FIND (λ(k,v). k = s) (MAP (λ(x,v,t). (x,v)) l) =
         SOME (s',v) /\
@@ -838,8 +809,8 @@ FIND (λ(xm,tm). xm = s) (MAP (λ(x,v,t). (x,t)) l) =
 (s = s'' /\ s = s /\ 
 ? i i' . i < LENGTH l  /\ i = i' /\
    v = EL i (MAP (λ(x,v,t). v) l) /\
-   t = EL i (MAP (λ(x,v,t). t) l)) ``,
-
+   t = EL i (MAP (λ(x,v,t). t) l))
+Proof
 REPEAT GEN_TAC >>
 STRIP_TAC >>
 fs[FIND_def] >>
@@ -850,7 +821,7 @@ IMP_RES_TAC INDEX_FIND_same_list_2 >>
 gvs[] >>
 Q.EXISTS_TAC `z'0` >>
 gvs[]
-);
+QED
 
 
 
@@ -858,7 +829,7 @@ gvs[]
 
 
 
-val var_lval_is_typed = prove ( ``
+Theorem var_lval_is_typed[local]:
 ! e v tau gtsl gscope tsl scopest T_e .
 star_not_in_sl scopest /\
 type_scopes_list gscope gtsl /\
@@ -866,8 +837,8 @@ type_scopes_list scopest tsl /\
 e_typ (gtsl,tsl) T_e (e_var v) tau T ==>
         ∃lval v'.
           get_lval_of_e (e_var v) = SOME lval ∧
-          lookup_lval (scopest ⧺ gscope) lval = SOME v' ∧ v_typ v' tau F ``,
-
+          lookup_lval (scopest ⧺ gscope) lval = SOME v' ∧ v_typ v' tau F
+Proof
 rw[] >>
 `∃v'. get_lval_of_e (e_var v) = SOME v'`  by (IMP_RES_TAC e_T_get_lval >> gvs[]) >>
 gvs[] >>
@@ -939,7 +910,7 @@ gvs[]  >| [
  gvs[type_scopes_list_def] >>
  PairCases_on ‘x’ >> gvs[]
 ]
-);
+QED
 
 
 
@@ -1068,6 +1039,16 @@ REPEAT STRIP_TAC >~ [`∃lval v. get_lval_of_e (e_acc e s) = SOME lval ∧
 		  
 IMP_RES_TAC var_lval_is_typed >> gvs[]
 
+) >~ [` ∃lval v'. get_lval_of_e (e_saved e v) = SOME lval ∧
+                  lookup_lval (scopest ⧺ gscope) lval = SOME v' ∧
+		  v_typ v' tau F `] >- (
+
+ OPEN_EXP_TYP_TAC ``(e_saved e v)`` >> fs[] >>
+ gvs[get_lval_of_e_def, is_e_lval_def] >>
+ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
+ [`tau`, `gtsl`, `gscope`, `tsl`, `scopest`, `T_e`])) >>
+ gvs[is_e_lval_def]
+
 ) >>
 
 fs[get_lval_of_e_def] >>
@@ -1079,7 +1060,23 @@ QED
 
 
 
-val wf_arg_single_implied  =  prove ( ``
+(* A saved argument supplies its saved value *)
+Theorem saved_arg_wf[local]:
+!e gtsl tsl T_e tau b ss.
+is_e_saved e /\
+e_typ (gtsl,tsl) T_e e tau b ==>
+?lval v. get_lval_of_e e = SOME lval /\ arg_lval_v ss lval e = SOME v
+Proof
+rpt strip_tac >>
+Cases_on ‘e’ >>
+gvs[is_e_saved_def, arg_lval_v_def] >>
+OPEN_EXP_TYP_TAC ``(e_saved e' v)`` >>
+gvs[get_lval_of_e_def] >>
+IMP_RES_TAC e_T_get_lval >>
+gvs[]
+QED
+
+Theorem wf_arg_single_implied[local]:
 ! e d b x tau gtsl gscope tsl scopest T_e .
 star_not_in_sl scopest /\
 type_scopes_list gscope gtsl /\
@@ -1087,27 +1084,25 @@ type_scopes_list scopest tsl /\
 out_is_lval [d] [b] /\
 is_arg_red d e /\
 e_typ (gtsl,tsl) T_e  (e) (tau) (b) ==>
-wf_arg d x e (scopest ⧺ gscope) ``,
-
+wf_arg d x e (scopest ⧺ gscope)
+Proof
 rw[] >>
 rpt strip_tac >>
 Cases_on `is_d_out d` >>
 fs[is_arg_red_def] >>
 fs[wf_arg_def] >| [
- fs[out_is_lval_def] >>
-
- gvs[] >>
- IMP_RES_TAC e_lval_WT >> gvs[]
+ IMP_RES_TAC saved_arg_wf >> gvs[]
  ,
 
  gvs[is_const_val_exsist] >>
  fs[v_of_e_def]
-]);
+]
+QED
 
 
 
 
-val wf_arg_single_implied_2  =  prove ( ``
+Theorem wf_arg_single_implied_2[local]:
 ! e d b x tau gtsl gscope tsl scopest T_e .
 star_not_in_sl scopest /\
 type_scopes_list gscope gtsl /\
@@ -1115,24 +1110,25 @@ type_scopes_list scopest tsl /\
 is_d_out d ⇒ b /\
 is_arg_red d e /\
 e_typ (gtsl,tsl) T_e  (e) (tau) (b) ==>
-wf_arg d x e (scopest ⧺ gscope) ``,
-
+wf_arg d x e (scopest ⧺ gscope)
+Proof
 rw[] >>
 rpt strip_tac >>
 Cases_on `is_d_out d` >>
 fs[is_arg_red_def] >>
 fs[wf_arg_def] >>
+IMP_RES_TAC saved_arg_wf >>
 IMP_RES_TAC e_lval_WT >> gvs[]
-);
+QED
 
 
 
 
-val wf_arg_normalization_new = prove (``
+Theorem wf_arg_normalization_new[local]:
 ! d dl x xl e el ss.
 wf_arg_list (d::dl) (x::xl) (e::el) ss <=>
-wf_arg d x e ss /\ wf_arg_list (dl) (xl) (el) ss ``,
-
+wf_arg d x e ss /\ wf_arg_list (dl) (xl) (el) ss
+Proof
 REPEAT STRIP_TAC >>
 fs[wf_arg_list_def] >>
 EQ_TAC >>
@@ -1165,28 +1161,28 @@ REPEAT STRIP_TAC >|[
    rfs[GSYM EL] >>
    gvs[ADD1]
 ]]
-);
+QED
 
 
 
 
 
 
-val check_args_red_normalize2_new = prove (``
+Theorem check_args_red_normalize2_new[local]:
 ! dl el  d e . 
 check_args_red (d::dl) (e::el) <=>
 (check_args_red dl el /\
-check_args_red [d] [e] ) ``,
-
+check_args_red [d] [e] )
+Proof
 fs[check_args_red_def] >>
 srw_tac [boolSimps.DNF_ss][] >>
 EQ_TAC >> gvs[]
-);
+QED
 
 
 
 
-val wf_arg_full_implied  =  prove ( ``
+Theorem wf_arg_full_implied[local]:
 ! e_tau_d_b_t_list gtsl gscope tsl scopest T_e .
 star_not_in_sl scopest /\
 type_scopes_list gscope gtsl /\
@@ -1204,8 +1200,8 @@ check_args_red (MAP (λ(e_,tau_,d_,b_,x_). d_) e_tau_d_b_t_list)
 wf_arg_list (MAP (λ(e_,tau_,d_,b_,x_). d_) e_tau_d_b_t_list)
  	      (MAP (λ(e_,tau_,d_,b_,x_). x_) e_tau_d_b_t_list)
               (MAP (λ(e_,tau_,d_,b_,x_). e_) e_tau_d_b_t_list)
-	      (scopest++gscope) ``,
-
+	      (scopest++gscope)
+Proof
 Induct >>
 REPEAT STRIP_TAC >>
 gvs[] >-
@@ -1255,7 +1251,7 @@ subgoal `(∀i. i < LENGTH e_tau_d_b_t_list ⇒
  [`gtsl`, `gscope`, `tsl`, `scopest`, `T_e`])) >>
  gvs[]
 ]
-);
+QED
 
 
 
@@ -1267,7 +1263,7 @@ subgoal `(∀i. i < LENGTH e_tau_d_b_t_list ⇒
 
 
 
-val wf_arg_full_implied_2  =  prove ( ``
+Theorem wf_arg_full_implied_2[local]:
 ! xl bl el dl tl gtsl gscope tsl scopest T_e .
 LENGTH bl = LENGTH el /\
 LENGTH el = LENGTH xl /\
@@ -1284,8 +1280,8 @@ check_args_red dl el  /\
               (EL i el)
               (t_tau (EL i tl))
               (EL i bl)) ==>
-wf_arg_list dl xl el (scopest++gscope) ``,
-
+wf_arg_list dl xl el (scopest++gscope)
+Proof
 REPEAT STRIP_TAC >>
 ASSUME_TAC wf_arg_full_implied >>
 
@@ -1312,38 +1308,41 @@ ASSUME_TAC wf_arg_full_implied >>
 
 
 gvs[]
-
-);
-
+QED
 
 
 
-val wf_imp_ci_abstract_single = prove ( ``
-! e d x ss  . 
-wf_arg d x e (ss) ==>
-? scope . copyin_abstract [x] [d] [e] (ss) scope``,
-
-REPEAT STRIP_TAC  >>
-Q.EXISTS_TAC `[(varn_name x , THE (one_arg_val_for_newscope (d) (e) ss))]` >>
-
+Theorem wf_imp_ci_abstract_single[local]:
+!e d x ss random_oracle.
+wf_arg d x e ss ==>
+?scope. copyin_abstract [x] [d] [e] ss scope random_oracle
+Proof
+rpt strip_tac >>
+Q.EXISTS_TAC `[(varn_name x , (\ (a,b). (FST a, b)) $ THE (one_arg_val_for_newscope d e ss oracle_index random_oracle))]` >>
 fs[copyin_abstract_def] >>
-IMP_RES_TAC wf_imp_val_lval >>
-gvs[]
-);
+rpt strip_tac >> (
+ imp_res_tac wf_imp_val_lval
+) >- (
+ Q.PAT_X_ASSUM ‘!random_oracle i. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘oracle_index’] thm) >>
+ gvs[]
+) >>
+qexists_tac ‘oracle_index’ >>
+Q.PAT_X_ASSUM ‘!random_oracle i. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘oracle_index’] thm) >>
+gs[]
+QED
 
 
 
 
 
-
-val wf_imp_new_vlval_list = prove ( ``
-! i dl xl el ss.
+Theorem wf_imp_new_vlval_list[local]:
+! i dl xl el ss oracle_index random_oracle.
 (LENGTH xl = LENGTH dl) /\
 (LENGTH dl = LENGTH el) /\
 (i < LENGTH dl ) /\
 wf_arg_list (dl) (xl) (el) ss ==>
-? vlval . one_arg_val_for_newscope (EL i (dl)) (EL i (el)) ss = SOME vlval``,
-
+? vlval . one_arg_val_for_newscope (EL i (dl)) (EL i (el)) ss oracle_index random_oracle = SOME vlval
+Proof
 Induct_on `xl` >>
 Induct_on `dl` >>
 Induct_on `el` >>
@@ -1356,7 +1355,7 @@ gvs[] >| [
 
  IMP_RES_TAC wf_arg_normalization >> 
  IMP_RES_TAC wf_imp_val_lval >>
- srw_tac [SatisfySimps.SATISFY_ss][] 
+ metis_tac[]
  ,
 
  IMP_RES_TAC wf_arg_normalization >> 
@@ -1380,25 +1379,26 @@ gvs[] >| [
    rfs[GSYM EL] >>
    gvs[ADD1]
   ]
-] );
+]
+QED
 
 
 
-val wf_arg_list_NONE2 = prove (``
-! dl xl el ss .
+Theorem wf_arg_list_NONE2[local]:
+! dl xl el ss oracle_index random_oracle.
 (LENGTH xl = LENGTH dl) /\
 (LENGTH dl = LENGTH el) /\
 wf_arg_list dl xl el ss /\
 ALL_DISTINCT xl ==>
-~ (all_arg_update_for_newscope xl dl el  ss = NONE)``,
-
+~ (all_arg_update_for_newscope xl dl el  ss oracle_index random_oracle = NONE)
+Proof
 REPEAT STRIP_TAC >>
 fs[all_arg_update_for_newscope_def] >>
 ASSUME_TAC wf_arg_list_NONE >>
 
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ZIP (dl,ZIP (xl,el))`])) >>
 gvs[] >>
-FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ss`])) >>
+FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ss`, ‘oracle_index’, ‘random_oracle’])) >>
 gvs[] >| [
 
 `(MAP (λ(d,x,e). x) (ZIP (dl,ZIP (xl,el)))) = xl` by gvs[GSYM map_distrub] >>
@@ -1412,34 +1412,34 @@ gvs[] >| [
              (MAP (λ(d,x,e). x) (ZIP (dl,ZIP (xl,el))))
              (MAP (λ(d,x,e). e) (ZIP (dl,ZIP (xl,el)))) ss` by fs[]
 ]
-);
+QED
 
 
 
 
-val copyin_eq_rw = prove ( ``
-! xl dl el gscope scopest scope.
+Theorem copyin_imp_rw[local]:
+! xl dl el gscope scopest scope oracle_index random_oracle.
    (LENGTH xl = LENGTH dl) /\
    (LENGTH dl = LENGTH el) /\     
      (ALL_DISTINCT xl) ∧
      (wf_arg_list dl xl el  (scopest ⧺ gscope))  ==>
-( (SOME scope = copyin xl dl el gscope scopest)
-<=>
-copyin_abstract xl dl el (scopest ⧺ gscope) scope)
-``,
-
+((?i_opt. SOME (scope, i_opt) = copyin xl dl el gscope scopest oracle_index random_oracle)
+==>
+copyin_abstract xl dl el (scopest ⧺ gscope) scope random_oracle)
+Proof
 REPEAT STRIP_TAC >>
-ASSUME_TAC copyin_eq >>
+ASSUME_TAC copyin_imp >>
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
    [`ZIP (el,ZIP (xl,dl))`, `gscope`,
-     `scopest`, `scope`])) >>
+     `scopest`, `scope`, ‘oracle_index’, ‘random_oracle’])) >>
 gvs[] >>
 
 `(MAP (λ(e,x,d). x) (ZIP (el,ZIP (xl,dl)))) = xl` by gvs[GSYM map_distrub] >>
 `(MAP (λ(e,x,d). d) (ZIP (el,ZIP (xl,dl)))) = dl` by gvs[GSYM map_distrub] >>
 `(MAP (λ(e,x,d). e) (ZIP (el,ZIP (xl,dl)))) = el` by gvs[GSYM map_distrub] >>
-gvs[]
-);
+gvs[] >>
+metis_tac[]
+QED
 
 
 
@@ -1462,9 +1462,8 @@ Theorem PROG_e:
 (! (l2: (string#e) list) .  prog_strexp_list l2 ty) /\
 (! tup. prog_strexp_tup tup ty)
 Proof
-
 STRIP_TAC >>
-Induct >| [
+Mutual.MUTUAL_INDUCT_TAC e_mutual_induction >| [
 
 (*****************)
 (*    values     *)
@@ -1677,7 +1676,7 @@ rpt strip_tac >>
    gvs[is_const_val_exsist] >>
      
    Cases_on `b` >>
-   fs[is_bv_op_def, is_bool_op_def, is_err_bool_def, is_bv_bool_op_def] >>
+   fs[is_bv_op_def, is_bool_op_def, is_err_bool_def, is_bv_bool_op_def, is_eq_op_def] >>
 
    fs[clause_name_def] >>
    gvs[is_const_val_exsist] >>
@@ -1709,7 +1708,7 @@ rpt strip_tac >>
    OPEN_V_TYP_TAC ``v`` >>
 
    Cases_on `b` >>
-   fs[is_bv_op_def, is_bool_op_def, is_err_bool_def, is_bv_bool_op_def] >>
+   fs[is_bv_op_def, is_bool_op_def, is_err_bool_def, is_bv_bool_op_def, is_eq_op_def] >>
 
    fs[clause_name_def] >>
    gvs[is_const_val_exsist] >>
@@ -1778,6 +1777,17 @@ rpt strip_tac >>
    gvs[] >>
    gvs[is_const_val_exsist] >>
    srw_tac [SatisfySimps.SATISFY_ss][] 
+   ,
+
+   (* both IH of is_eq_op b on varbits *)
+   fs[prog_exp_def] >>
+   LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
+   [‘gscope’, ‘scopest’, ‘t_scope_list’, ‘t_scope_list_g’,
+    ‘t_tau (tau_varbit w)’, ‘b''’, ‘c’, ‘order’, ‘delta_g’,
+    ‘delta_b’, ‘delta_t’, ‘delta_x’, ‘f’, ‘Prs_n’])) >>
+   gvs[] >>
+   gvs[is_const_val_exsist] >>
+   srw_tac [SatisfySimps.SATISFY_ss][]
  ]
 
 ]
@@ -1913,7 +1923,7 @@ gvs[is_const_def, clause_name_def] >>
 
 (* the cases should be on if there is an element unreduced yet? *)
 Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
-                 (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) = NONE) ` >| [
+                 (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) = NONE)` >| [
 
  DISJ1_TAC >>
  
@@ -1921,10 +1931,15 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
 
  ASSUME_TAC tfunn_imp_sig_body_lookup >>
  FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
-   [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, `order`, `t_scope_list_g`,
+   [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, 
+    ‘get_oracle_index’, ‘set_oracle_index’, ‘c7’,
+    `order`, `t_scope_list_g`,
    `delta_g`, `delta_b`, `delta_x`,
    `(MAP (λ(e_,tau_,x_,d_,b_).(tau_,x_,d_)) (e_tau_x_d_b_list : (e # tau # string # d # bool) list))`,
    `tau'`, `f` , ‘delta_t’, ‘Prs_n’  ])) >> gvs[] >>
+ assume_tac $ Q.SPECL
+    [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, ‘get_oracle_index’, ‘set_oracle_index’, ‘c6’, ‘c7’] $ GSYM WT_c_ec >>
+ gs[] >>
 
  Q.EXISTS_TAC `ZIP ((MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list),
                    ZIP(MAP FST xdl,MAP SND xdl))` >>
@@ -1954,7 +1969,7 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
 
 (*show that the copyin_abstract is implied by the wfness of args *)
 
- ASSUME_TAC copyin_eq_rw >>
+ ASSUME_TAC copyin_imp_rw >>
    FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
    [`(MAP FST (xdl : (string # d) list))`,
     `(MAP (λ(e_,tau_,x_,d_,b_). d_) (e_tau_x_d_b_list : (e # tau # string # d # bool) list))`,
@@ -1962,19 +1977,21 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
     `gscope`,  `scopest`, `scope`])) >>
     gvs[] >> 
     gvs[] >>
-
- Q.EXISTS_TAC `THE(copyin (MAP FST xdl) (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
-                (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) gscope scopest)` >>
+ qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPECL [‘c6’, ‘c7’] thm) >>
+ Q.EXISTS_TAC `FST $ THE(copyin (MAP FST xdl) (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
+                (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) gscope scopest c6 c7)` >>
  gvs[] >>
 
- Cases_on ` copyin (MAP FST xdl) (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
-          (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) gscope scopest` >| [
+ Cases_on `copyin (MAP FST xdl) (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
+          (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) gscope scopest c6 c7` >| [
 	  
    IMP_RES_TAC wf_arg_list_NONE2 >>
    gvs[] >>
-   fs[copyin_def]
+   gvs[copyin_def, AllCaseEqs()]
    ,
-   gvs[]
+   gvs[] >>
+   qexists_tac ‘SND x’ >>
+   gs[]
    ]
  ,
 
@@ -1986,7 +2003,9 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
  (* first show that we can indeed find a map for the function f in the context *)
  ASSUME_TAC tfunn_imp_sig_lookup >>
    FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
-   [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, `order`, `t_scope_list_g`,
+   [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`,
+    ‘get_oracle_index’, ‘set_oracle_index’, ‘c7’,
+   `order`, `t_scope_list_g`,
    `delta_g`, `delta_b`, `delta_x`,
    `(MAP (λ(e_,tau_,x_,d_,b_).(tau_,x_,d_)) (e_tau_x_d_b_list : (e # tau # string # d # bool) list))`,
    `tau'`, `f`, ‘delta_t’, ‘Prs_n’])) >> gvs[] >>
@@ -2011,11 +2030,15 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
    [`gscope`, `scopest`, `t_scope_list`, `t_scope_list_g`,
    `(t_tau (EL i (MAP (λ(e_,tau_,x_,d_,b_). tau_) (e_tau_x_d_b_list : (e # tau # string # d # bool) list))))`,
    `(EL i (MAP (λ(e_,tau_,x_,d_,b_). b_) (e_tau_x_d_b_list : (e # tau # string # d # bool) list)))`,
-   `(c0,c1,c2,c3,c4,c5)`, `order`, `delta_g`, `delta_b`, `delta_t`, `delta_x`, `f'`, ‘Prs_n’])) >> gvs[] >>
- 
+   `(c0,c1,c2,c3,c4,c5,c6,c7)`, `order`, `delta_g`, `delta_b`, `delta_t`, `delta_x`, `f'`, ‘Prs_n’])) >> gvs[] >>
  IMP_RES_TAC unred_arg_index_result >| [
+   DISJ1_TAC >>
    (* if d is in/none, then it shouldn't be a constant in order to reduce it *)
    gvs[] >>
+   (* TODO: Why doesn't it work to rewrite? *)
+   assume_tac $ Q.SPECL
+      [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, ‘get_oracle_index’, ‘set_oracle_index’, ‘c6’, ‘c7’] $ GSYM WT_c_ec >>
+   gs[] >>
 
    Q.EXISTS_TAC `framel` >>
    Q.EXISTS_TAC `ZIP ( MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list ,
@@ -2037,49 +2060,64 @@ Cases_on ` (unred_arg_index (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)
                      (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)` by gvs[MAP_MAP_txd] >>
      gvs[]
      ,
+     rfs[map_quad_zip112] >>
+     fs[GSYM UNZIP_MAP] >>
+     `MAP (λ(t,x,d). d) (MAP (λ(e_,tau_,x_,d_,b_). (tau_,x_,d_)) e_tau_x_d_b_list) =
+                     (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)` by gvs[MAP_MAP_txd] >>
+     gvs[]
+     ,
      rfs[map_quad_zip112] 
      ,
      rfs[map_quad_zip112] 
      ]
      
    ,
-   (* now when d is out, then it shouldn't be an lval to be able to reduce it reduced*)
-   (* now we do cases on the is_e_lval *)
-
-  IMP_RES_TAC notlval_case >| [
-    gvs[] >>
-
-    Q.EXISTS_TAC `framel` >>
-    Q.EXISTS_TAC `ZIP ( MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list ,
-       	          ZIP (LUPDATE e' i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) ,
-		  ZIP (MAP FST xdl,MAP SND xdl)))` >>
-		  
-    Q.EXISTS_TAC `i` >>
-    Q.EXISTS_TAC `e'` >>
-
-    rw[] >| [
-      rfs[map_rw_quad, LUPDATE_def]
-      ,
-      rfs[map_quad_zip112] >>
-      fs[GSYM UNZIP_MAP]
-      ,
-      rfs[map_quad_zip112] >>
-      fs[GSYM UNZIP_MAP] >>
-      `MAP (λ(t,x,d). d) (MAP (λ(e_,tau_,x_,d_,b_). (tau_,x_,d_)) e_tau_x_d_b_list) =
-                     (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)` by  gvs[MAP_MAP_txd] >>
-      gvs[]
-      ,
-      rfs[map_quad_zip112] 
-      ,
-      rfs[map_quad_zip112] 
-      ]
-    ,
-
-   (* e = e_v *)
-   gvs[is_const_def] >>
-   IMP_RES_TAC unred_arg_out_is_lval_imp >>
-   gvs[is_d_out_def] >>
-   IMP_RES_TAC ev_not_typed_T
+   (* if d is out, the argument is saved *)
+   DISJ2_TAC >>
+   subgoal ‘EL i (MAP (λ(e_,tau_,x_,d_,b_). b_) e_tau_x_d_b_list)’ >- (
+    IMP_RES_TAC unred_arg_out_is_lval_imp >>
+    gvs[is_d_out_def]
+   ) >>
+   assume_tac $ Q.SPECL
+      [`c0`, `c1`, `c2`, `c3`, `c4`, `c5`, ‘get_oracle_index’, ‘set_oracle_index’, ‘c6’, ‘c7’] $ GSYM WT_c_ec >>
+   gs[] >>
+   ‘is_e_lval (EL i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list))’ by (
+    IMP_RES_TAC e_lval_tlval >>
+    gvs[]
+   ) >>
+   (* the l-value of the argument can be looked up *)
+   qspecl_then [‘EL i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list)’, ‘ARB’, ‘t_tau (EL i (MAP (λ(e_,tau_,x_,d_,b_). tau_) e_tau_x_d_b_list))’, ‘t_scope_list_g’, ‘gscope’, ‘t_scope_list’, ‘scopest’, ‘(order,f',delta_g,delta_b,delta_x,delta_t)’] mp_tac e_lval_WT >>
+   impl_tac >- (
+    gvs[]
+   ) >>
+   strip_tac >>
+   Q.EXISTS_TAC `ZIP ( MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list ,
+                  ZIP (LUPDATE (e_saved (EL i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list)) v) i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list) ,
+                  ZIP (MAP FST xdl,MAP SND xdl)))` >>
+   Q.EXISTS_TAC `i` >>
+   Q.EXISTS_TAC `e_saved (EL i (MAP (λ(e_,tau_,x_,d_,b_). e_) e_tau_x_d_b_list)) v` >>
+   rw[] >| [
+     rfs[map_quad_zip112]
+     ,
+     rfs[map_quad_zip112] >>
+     fs[GSYM UNZIP_MAP]
+     ,
+     rfs[map_quad_zip112] >>
+     fs[GSYM UNZIP_MAP] >>
+     `MAP (λ(t,x,d). d) (MAP (λ(e_,tau_,x_,d_,b_). (tau_,x_,d_)) e_tau_x_d_b_list) =
+                     (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)` by gvs[MAP_MAP_txd] >>
+     gvs[]
+     ,
+     rfs[map_quad_zip112] >>
+     fs[GSYM UNZIP_MAP] >>
+     `MAP (λ(t,x,d). d) (MAP (λ(e_,tau_,x_,d_,b_). (tau_,x_,d_)) e_tau_x_d_b_list) =
+                     (MAP (λ(e_,tau_,x_,d_,b_). d_) e_tau_x_d_b_list)` by gvs[MAP_MAP_txd] >>
+     gvs[]
+     ,
+     rfs[map_quad_zip112] >>
+     simp[save_arg_def]
+     ,
+     rfs[map_quad_zip112]
    ]
  ]
 ]
@@ -2139,7 +2177,7 @@ srw_tac [boolSimps.DNF_ss][] >>
 Cases_on `is_consts (MAP (λ(f_,e_,tau_,b_). (e_)) f_e_tau_b_list)` >| [
  (* starting from the left disjuction
    if all members are constsants then we know that
-   vl_of_el actually exsists *)
+   vl_of_el actually exists *)
    
  DISJ2_TAC >>
 
@@ -2230,7 +2268,7 @@ srw_tac [boolSimps.DNF_ss][] >>
 Cases_on `is_consts (MAP (λ(f_,e_,tau_,b_). (e_)) f_e_tau_b_list)` >| [
  (* starting from the left disjuction
    if all members are constsants then we know that
-   vl_of_el actually exsists *)
+   vl_of_el actually exists *)
    
  DISJ2_TAC >>
 
@@ -2304,6 +2342,36 @@ Cases_on `is_consts (MAP (λ(f_,e_,tau_,b_). (e_)) f_e_tau_b_list)` >| [
 
 ,
 
+(****************)
+(*  saved       *)
+(****************)
+
+fs[prog_exp_def] >>
+rpt strip_tac >>
+SIMP_TAC (srw_ss()) [Once e_sem_cases] >>
+srw_tac [boolSimps.DNF_ss][clause_name_def]
+
+,
+
+(**********************)
+(*  prog_exp_list []  *)
+(**********************)
+
+fsrw_tac [] [prog_exp_list_def]
+
+,
+
+
+(**********************)
+(* prog_exp_list      *)
+(**********************)
+
+fsrw_tac [] [prog_exp_list_def] >>
+REPEAT STRIP_TAC >>
+fs[]
+
+,
+
 (**********************)
 (* prog_strexp_list []*)
 (**********************)
@@ -2311,7 +2379,6 @@ Cases_on `is_consts (MAP (λ(f_,e_,tau_,b_). (e_)) f_e_tau_b_list)` >| [
 fsrw_tac [] [prog_strexp_list_def]
 
 ,
-
 
 (**********************)
 (* prog_strexp_list   *)
@@ -2328,47 +2395,5 @@ PairCases_on `tup` >> fs[]
 (**********************)
 
 fsrw_tac [] [prog_strexp_tup_def]
-
-,
-
-(**********************)
-(*  prog_exp_list []  *)
-(**********************)
-
-fsrw_tac [] [prog_exp_list_def]
-
-,
-
-(**********************)
-(* prog_exp_list      *)
-(**********************)
-
-fsrw_tac [] [prog_exp_list_def] >>
-REPEAT STRIP_TAC >>
-fs[]
 ]
 QED
-
-
-
-val _ = export_theory ();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

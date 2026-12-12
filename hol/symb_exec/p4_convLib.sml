@@ -1,17 +1,4 @@
 structure p4_convLib :> p4_convLib = struct
-(* OLD includes:
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-
-open pairSyntax listSyntax numSyntax optionSyntax computeLib;
-
-open p4Theory p4_exec_semTheory;
-open symb_execTheory p4_symb_execTheory p4_bigstepTheory;
-
-open p4Syntax p4_exec_semSyntax evalwrapLib p4_testLib symb_execSyntax;
-open auxLib symb_execLib p4_bigstepSyntax;
-*)
-(* TODO: IF something is unexpectedly slower, could be because of missing opens here... *)
-(* TODO: Note that this list of includes relies upon the heap that is used *)
 open HolKernel boolLib liteLib simpLib Parse bossLib;
 
 open wordsSyntax computeLib;
@@ -92,15 +79,14 @@ fun same_const_disj_list [] tm = K false tm
 
 (* Customized CBV_CONV for HOL4P4 evaluation *)
 local
-(* OLD
- val list_of_thys = ["p4", "p4_aux", "p4_exec_sem",
-		     "p4_core", "p4_v1model", "p4_ebpf", "p4_vss", "p4_bigstep"]
-Using p4_exec_sem here creates unbounded loop 
-"and" amd p4exex_se,
-*)
+(* TODO: Add back in when including p4_bigstep again
  val list_of_thys = ["p4_aux", "p4_core", "p4_v1model", "p4_ebpf", "p4_vss", "p4_bigstep"]
+*)
+ val list_of_thys = ["p4_aux", "p4_core", "p4_v1model", "p4_ebpf", "p4_vss"]
 
+ (* @temp..._def define enumeration constructors, and evaluating with them loops *)
  fun filtered_thm_names name =
+  (not $ String.isPrefix "@temp" name) andalso
   (not $ String.isSuffix "_aux" name) andalso
   (not $ String.isSuffix "_AUX" name) andalso
   (not $ String.isSuffix "_primitive" name) andalso
@@ -118,17 +104,12 @@ Using p4_exec_sem here creates unbounded loop
    val filtered_list =
     map snd $ filter (fn (name, thm) => filtered_thm_names name)
      (List.concat [thy_defs, thy_thms])
-   val _ = map (fn thm => computeLib.add_thms [thm] compset handle ERR => ()) filtered_list
   in
-   ()
+   foldl (fn (thm, cs) => computeLib.add_thms [thm] cs handle ERR => cs) compset filtered_list
   end;
 
  fun add_thy_list thys compset =
-  let
-   val _ = map (fn thy => add_thy thy compset) thys
-  in
-   ()
-  end
+  foldl (fn (thy, cs) => add_thy thy cs) compset thys
  ;
 
  fun add_definitions thy compset =
@@ -136,22 +117,32 @@ Using p4_exec_sem here creates unbounded loop
    val thy_defs =
     map snd $ filter (fn (name, thm) => filtered_thm_names name) (definitions thy)
    val thy_def_thms = map snd $ filter (fn (name, thm) => String.isSuffix "_def" name) (thms thy)
-   val _ = map (fn thm => computeLib.add_thms [thm] compset) (thy_def_thms)
   in
-   ()
+   foldl (fn (thm, cs) => computeLib.add_thms [thm] cs) compset thy_def_thms
   end
  ;
 
- val hol4p4_compset = reduceLib.num_compset ()
- val _ =
-  foldl (fn (f, compset) => let val _ = f compset in compset end)
-   hol4p4_compset
+ (* Compsets are immutable values: the current one is kept in a reference *)
+ val hol4p4_compset = ref $
+  foldl (fn (f, compset) => f compset)
+   (computeLib.copy reduceLib.num_compset)
    [pairLib.add_pair_compset, optionLib.OPTION_rws, (wordsLib.add_words_compset true),
     stringLib.add_string_compset, alistLib.add_alist_compset]
- val _ = add_thy_list list_of_thys hol4p4_compset
- val _ = computeLib.add_thms [alistTheory.AFUPDKEY_def] hol4p4_compset
+ (* n2v loops on free variables, so it is only evaluate on concrete numbers (put before add_thy_list) *)
+ val n2v_tm = prim_mk_const {Thy = "bitstring", Name = "n2v"}
+ fun n2v_conv tm =
+  if numSyntax.is_numeral (rand tm)
+  then REWR_CONV bitstringTheory.n2v_def tm
+  else raise (mk_HOL_ERR "p4_convLib" "n2v_conv" "symbolic argument")
+ fun n2v_on_numerals cs =
+  computeLib.add_conv (n2v_tm, 1, n2v_conv) (computeLib.scrub_const cs n2v_tm handle _ => cs)
+ val _ = hol4p4_compset := n2v_on_numerals (!hol4p4_compset)
+ val _ = computeLib.upd_compset n2v_on_numerals
+
+ val _ = hol4p4_compset := add_thy_list list_of_thys (!hol4p4_compset)
+ val _ = hol4p4_compset := computeLib.add_thms [alistTheory.AFUPDKEY_def] (!hol4p4_compset)
  (* TODO: Nice to have? *)
- val _ = computeLib.add_thms [sumTheory.INR_11, sumTheory.INL_11, sumTheory.INR_INL_11, sumTheory.INR_neq_INL] hol4p4_compset
+ val _ = hol4p4_compset := computeLib.add_thms [sumTheory.INR_11, sumTheory.INL_11, sumTheory.INR_INL_11, sumTheory.INR_neq_INL] (!hol4p4_compset)
 (* TODO: Not the name in Trindemossen?
  val _ = computeLib.scrub_const hol4p4_compset “conc_red”
 *)
@@ -196,9 +187,8 @@ Using p4_exec_sem here creates unbounded loop
   fun copy_compset_item_thms' old_thms new_transformations to_compset =
     let
      val new_thms = aggregate_thms [] new_transformations
-     val _ = computeLib.add_thms (filter_duplicate_thms old_thms new_thms) to_compset
-    in 
-     ()
+    in
+     computeLib.add_thms (filter_duplicate_thms old_thms new_thms) to_compset
     end
 
   fun copy_compset_item_thms to_compset_items (name, transformations) to_compset =
@@ -226,66 +216,31 @@ Using p4_exec_sem here creates unbounded loop
    val from_compset_items = filter (fn (name, transformations) => not $ exists (fn el => name = el) to_compset_entries) from_compset_items
 *)
   in
-   foldl (fn (item, ()) => copy_compset_item_thms to_compset_items item to_compset) ()
+   foldl (fn (item, cs) => copy_compset_item_thms to_compset_items item cs) to_compset
     (from_compset_items)
   end
  end
  (* TODO: Brute-force solution. Fix later. *)
- val _ = copy_compset_thms computeLib.the_compset hol4p4_compset
+ val _ = hol4p4_compset := copy_compset_thms (computeLib.the_compset ()) (!hol4p4_compset)
 
 
-(* To compare between the two compsets:
-
-(use p4_symb_exec_test1Script or similar to find an init_state)
-
-Using hol4p4_compset:
-   val test_thm = Lib.with_flag (stoppers, SOME (same_const_disj_list (stop_consts_never@p4_stop_eval_consts))) (computeLib.CBV_CONV hol4p4_compset) (mk_arch_multi_exec (ctx, astate, 1))
-
-val astate2 = the_final_state test_thm
-
-   val test_thm2 = Lib.with_flag (stoppers, SOME (same_const_disj_list (stop_consts_never@p4_stop_eval_consts))) (computeLib.CBV_CONV hol4p4_compset) (mk_arch_multi_exec (ctx, astate2, 1))
-
-(* Doesn't seem the PMATCH conv is critical, since you can evaluate execution without it *)
- val _ = scrub_const computeLib.the_compset “PMATCH”
-Using the_compset:
-   Lib.with_flag (stoppers, SOME (same_const_disj_list (stop_consts_never@p4_stop_eval_consts))) (computeLib.CBV_CONV computeLib.the_compset) (mk_arch_multi_exec (ctx, init_astate, 2))
-
-
-To display the transformations in the two different compsets:
-
- val _ = PolyML.print_depth 9001;
-
- val default_thms = fst $ unzip $ listItems computeLib.the_compset;
-
- val custom_thms = fst $ unzip $ listItems hol4p4_compset;
-
- val in_default_notin_custom = filter (fn thm => not $ exists (fn thm' => thm' = thm) custom_thms) default_thms;
-
- val in_custom_notin_default = filter (fn thm => not $ exists (fn thm' => thm' = thm) default_thms) custom_thms;
-
-************************************************************
-
-val convs_in_the_compset = List.filter (fn e => List.exists (fn e' => is_conv e') (snd e)) (listItems computeLib.the_compset)
-val theories_with_convs = map (snd o fst) convs_in_the_compset
-
-val convs_in_hol4p4_compset = List.filter (fn e => List.exists (fn e' => is_conv e') (snd e)) (listItems hol4p4_compset)
-val theories_with_convs = map (snd o fst) convs_in_hol4p4_compset
-
-*)
-
+ (* Adding a theorem to a compset again duplicates its rules, so the theories are added once *)
+ val thys_in_the_compset = ref false
 in
  fun get_HOL4P4_CONV thms_to_add =
   let
-(* TEST *)
-   val _ = add_thy_list list_of_thys the_compset
+   val _ =
+    if !thys_in_the_compset
+    then ()
+    else (computeLib.upd_compset (add_thy_list list_of_thys); thys_in_the_compset := true)
 
-   val _ = computeLib.add_thms thms_to_add the_compset
+   val _ = hol4p4_compset := computeLib.add_thms thms_to_add (!hol4p4_compset)
   in
-   computeLib.CBV_CONV the_compset
+   fn tm => computeLib.CBV_CONV (!hol4p4_compset) tm
   end
-(*
-EVAL
-*)
+
+ (* Adds rules to the compset of HOL4P4_CONV; call once per theorem *)
+ fun add_HOL4P4_thms thms = hol4p4_compset := computeLib.add_thms thms (!hol4p4_compset)
 end
 
 val HOL4P4_CONV = get_HOL4P4_CONV [];
@@ -340,36 +295,27 @@ fun norewr_eval_ctxt_gen stop_consts ctxt tm =
   |> DISCH_CONJUNCTS_ALL
 ;
 *)
-(* DEBUG
-
-astate
-val stop_consts = [];
-val thms_to_add = [];
-val mk_exec = (fn astate => mk_arch_multi_exec (ctx, astate, 1));
-
-val tm = mk_exec astate
-
-(* Loops: *)
-p4_get_norewr_eval_ctxt_gen (stop_consts, thms_to_add, mk_exec) astate
-
-(* Doesn't loop: *)
-EVAL $ mk_exec astate
-
-val test_eval = Lib.with_flag (stoppers, SOME (same_const_disj_list [])) EVAL
-test_eval tm
-*)
-fun get_norewr_eval_ctxt_gen stop_consts thms_to_add tm =
-  get_RESTR_HOL4P4_CONV thms_to_add stop_consts tm
-;
-fun p4_get_norewr_eval_ctxt_gen (stop_consts, thms_to_add, mk_exec) astate =
- get_norewr_eval_ctxt_gen (stop_consts@p4_stop_eval_consts) thms_to_add (mk_exec astate)
+(* The conversion is built once, not at every step *)
+fun p4_get_norewr_eval_ctxt_gen (stop_consts, thms_to_add, mk_exec) =
+ let
+  val conv = get_RESTR_HOL4P4_CONV thms_to_add (stop_consts@p4_stop_eval_consts)
+ in
+  fn astate => conv (mk_exec astate)
+ end
 ;
 
 (* TODO: This should simplify the scopes after shortcutting *)
 local
+(* A result equal to the input is reported as UNCHANGED, since the simplifier
+ * would otherwise apply the conversion to it again, without end *)
 fun bitv_conv bitv =
  if null $ free_vars bitv
- then HOL4P4_CONV bitv
+ then
+  let
+   val thm = HOL4P4_CONV bitv
+  in
+   if aconv (rhs $ concl thm) bitv then raise UNCHANGED else thm
+  end
  else raise UNCHANGED
 ;
 
@@ -386,7 +332,8 @@ val bitv_convs_binops =
  map
  (fn bitvop =>
   {conv = K (K bitv_conv),
-   key= SOME ([], mk_comb (mk_comb (bitvop, mk_var ("bl", listSyntax.mk_list_type bool)), mk_var ("bl'", listSyntax.mk_list_type bool))),
+   (* The binary operations also take the width of the result *)
+   key= SOME ([], list_mk_comb (bitvop, [mk_var ("bl", listSyntax.mk_list_type bool), mk_var ("bl'", listSyntax.mk_list_type bool), mk_var ("l", numSyntax.num)])),
    (* TODO: Better names *)
    name = term_to_string bitvop,
    trace = 2}:convdata) p4_stop_eval_consts_binops

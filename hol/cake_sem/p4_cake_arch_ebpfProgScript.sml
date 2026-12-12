@@ -16,6 +16,9 @@ val _ = (max_print_depth := 100);
 
 val _ = translation_extends "p4_cake_exec_semProg";
 
+(* Translates MEM as the MEMBER of the basis *)
+val _ = use_mem_intro := true;
+
 val _ = ml_prog_update (open_module "p4_cake_arch_ebpfProg");
 
 (** eBPF arch implementation **)
@@ -82,8 +85,6 @@ val _ = translate ebpf_lookup_obj'_def;
 val _ = translate ebpf_inputPort_to_num'_def;
 val _ = translate ebpf_output_f'_def;
 
-val _ = translate listTheory.LIST_TO_SET_DEF;
-val _ = translate boolTheory.IN_DEF;
 
 val _ =
  if matching_optimization

@@ -1,11 +1,11 @@
 structure p4Syntax :> p4Syntax =
 struct
 
-open HolKernel boolLib liteLib simpLib Parse bossLib;
+open HolKernel boolLib Parse;
 
 open stringSyntax optionSyntax pairSyntax listSyntax
      wordsSyntax numSyntax bitstringSyntax;
-open p4Theory;
+local open p4Theory in end;
 
 val ERR = mk_HOL_ERR "p4Syntax"
 
@@ -63,11 +63,6 @@ fun list_of_decuple (a, b, c, d, e, f, g, h, i, j) = [a, b, c, d, e, f, g, h, i,
 fun mk_decop tm = HolKernel.list_mk_icomb tm o list_of_decuple;
 val syntax_fns10 = HolKernel.syntax_fns {n = 10, dest = dest_decop, make = mk_decop};
 
-(* TODO: Move to ottSyntax *)
-open ottTheory;
-val (clause_name_tm,  mk_clause_name, dest_clause_name, is_clause_name) =
-  syntax_fns1 "ott" "clause_name";
-
 (********)
 (* varn *)
 (********)
@@ -96,6 +91,9 @@ fun mk_v_bitii (num, width) =
   mk_v_bit (mk_pair (mk_w2v $ mk_wordii (num, width), term_of_int width));
 fun mk_v_biti_arb width =
   mk_v_bit (mk_pair (mk_list (List.tabulate (width, (fn w => (inst[Type.alpha |-> bool] arb))), bool), term_of_int width));
+
+val (v_varbit_tm, mk_v_varbit, dest_v_varbit, is_v_varbit) =
+  syntax_fns2 "p4" "v_varbit";
 
 val (v_bool_tm, mk_v_bool, dest_v_bool, is_v_bool) =
   syntax_fns1 "p4" "v_bool";
@@ -236,6 +234,9 @@ val (e_struct_tm,  mk_e_struct, dest_e_struct, is_e_struct) =
 val (e_header_tm,  mk_e_header, dest_e_header, is_e_header) =
   syntax_fns2 "p4" "e_header";
 
+val (e_saved_tm,  mk_e_saved, dest_e_saved, is_e_saved) =
+  syntax_fns2 "p4" "e_saved";
+
 val (s_sing_tm,  mk_s_sing, dest_s_sing, is_s_sing) =
   syntax_fns1 "p4" "s_sing";
 
@@ -288,6 +289,13 @@ val mk_tau_bit =
   mk_tau_bit_tmp o (fn n => term_of_int n);
 val dest_tau_bit =
   int_of_term o dest_tau_bit_tmp;
+
+val (tau_varbit_tm, mk_tau_varbit_tmp, dest_tau_varbit_tmp, is_tau_varbit) =
+  syntax_fns1 "p4" "tau_varbit";
+val mk_tau_varbit =
+  mk_tau_varbit_tmp o (fn n => term_of_int n);
+val dest_tau_varbit =
+  int_of_term o dest_tau_varbit_tmp;
 
 val (tau_xtl_tm, mk_tau_xtl_tmp, dest_tau_xtl, is_tau_xtl) =
   syntax_fns2 "p4" "tau_xtl";
@@ -375,9 +383,23 @@ fun is_arch_frame_list_empty tm = term_eq tm arch_frame_list_empty_tm;
 val (arch_frame_list_regular_tm,  mk_arch_frame_list_regular, dest_arch_frame_list_regular, is_arch_frame_list_regular) =
   syntax_fns1 "p4" "arch_frame_list_regular";
 
+(* TODO: This happens to work with all current architectures *)
+fun dest_ascope ascope =
+ let
+  val (counter, ascope') = dest_pair ascope
+  val (ext_obj_map, ascope'') = dest_pair ascope'
+  val (v_map, ascope''') = dest_pair ascope''
+  val (ctrl, oracle_index) = dest_pair ascope'''
+ in
+  (counter, ext_obj_map, v_map, ctrl, oracle_index)
+ end
+;
+
+val random_oracle_tm = “random_oracle:random_oracle”;
+
 fun dest_actx actx =
  case spine_pair actx of
-    [ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_fun_map, func_map] => (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_fun_map, func_map)
+    [ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_fun_map, func_map, get_oracle_index, set_oracle_index, random_oracle] => (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_fun_map, func_map, get_oracle_index, set_oracle_index, random_oracle)
   | _ => raise (ERR "dest_actx" ("Unsupported actx shape: "^(term_to_string actx)))
 ;
 fun dest_astate astate =
@@ -432,6 +454,9 @@ val (stmt_red_tm,  mk_stmt_red, dest_stmt_red, is_stmt_red) =
 
 val (is_e_lval_tm, mk_is_e_lval, dest_is_e_lval, is_is_e_lval) =
   syntax_fns1 "p4" "is_e_lval";
+
+val (save_arg_tm, mk_save_arg, dest_save_arg, is_save_arg) =
+  syntax_fns3 "p4" "save_arg";
 
 val (lookup_vexp_tm, mk_lookup_vexp, dest_lookup_vexp, is_lookup_vexp) =
   syntax_fns2 "p4" "lookup_v";

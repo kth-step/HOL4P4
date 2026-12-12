@@ -1,42 +1,40 @@
-open HolKernel boolLib Parse bossLib ottLib;
+Theory p4_vss
+Ancestors
+  p4 p4_aux p4_core
 
-val _ = new_theory "p4_vss";
-
-open p4Theory p4_auxTheory p4_coreTheory;
-    
 Datatype:
  vss_v_ext =
    vss_v_ext_ipv4_checksum ((bool list) list)
 End
-val _ = type_abbrev("vss_sum_v_ext", ``:(core_v_ext, vss_v_ext) sum``);
+Type vss_sum_v_ext = “:(core_v_ext, vss_v_ext) sum”
 
-val _ = type_abbrev("vss_ctrl", ``:(string, tbl) alist``);
+Type vss_ctrl = “:(string, tbl) alist”
 
 (* The architectural state type of the VSS architecture model *)
-val _ = type_abbrev("vss_ascope", ``:(num # ((num, vss_sum_v_ext) alist) # ((string, v) alist) # vss_ctrl)``);
+Type vss_ascope = “:(num # ((num, vss_sum_v_ext) alist) # ((string, v) alist) # vss_ctrl # num)”
 
 (**********************************************************)
 (*               SPECIALISED CORE METHODS                 *)
 (**********************************************************)
 
 Definition vss_ascope_lookup_def:
- vss_ascope_lookup (ascope:vss_ascope) ext_ref = 
-  let ext_obj_map = FST $ SND ascope in
-   ALOOKUP ext_obj_map ext_ref
+ vss_ascope_lookup = ascope_lookup_gen:vss_ascope -> num -> vss_sum_v_ext option
 End
 
 Definition vss_ascope_update_def:
- vss_ascope_update ((counter, ext_obj_map, v_map, ctrl):vss_ascope) ext_ref v_ext =
-   (counter, AUPDATE ext_obj_map (ext_ref, v_ext), v_map, ctrl)
+ vss_ascope_update = ascope_update_gen:vss_ascope -> num -> vss_sum_v_ext -> vss_ascope
 End
 
 Definition vss_ascope_update_v_map_def:
- vss_ascope_update_v_map ((counter, ext_obj_map, v_map, ctrl):vss_ascope) str v =
-   (counter, ext_obj_map, AUPDATE v_map (str, v), ctrl)
+ vss_ascope_update_v_map = ascope_update_v_map_gen:vss_ascope -> string -> v -> vss_ascope
 End
 
 Definition vss_packet_in_extract:
  vss_packet_in_extract = packet_in_extract_gen vss_ascope_lookup vss_ascope_update vss_ascope_update_v_map
+End
+
+Definition vss_packet_in_extract_varbit_def:
+ vss_packet_in_extract_varbit = packet_in_extract_varbit_gen F vss_ascope_lookup vss_ascope_update vss_ascope_update_v_map
 End
 
 Definition vss_packet_in_lookahead:
@@ -44,7 +42,7 @@ Definition vss_packet_in_lookahead:
 End
 
 Definition vss_packet_in_advance:
- vss_packet_in_advance = packet_in_advance_gen vss_ascope_lookup vss_ascope_update vss_ascope_update_v_map
+ vss_packet_in_advance = packet_in_advance_gen F vss_ascope_lookup vss_ascope_update vss_ascope_update_v_map
 End
 
 Definition vss_packet_out_emit:
@@ -69,11 +67,11 @@ End
 (* construct *)
 
 Definition Checksum16_construct_def:
- (Checksum16_construct ((counter, ext_obj_map, v_map, ctrl):vss_ascope, g_scope_list:g_scope_list, scope_list) =
+ (Checksum16_construct ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
   let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (vss_v_ext_ipv4_checksum ([]:(bool list) list))) in
   (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
    | SOME scope_list' =>
-    SOME ((counter + 1, ext_obj_map', v_map, ctrl), scope_list', status_returnv v_bot)
+    SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
    | NONE => NONE)
  )
 End
@@ -83,10 +81,10 @@ End
 (* clear *)
 
 Definition Checksum16_clear_def:
- (Checksum16_clear ((counter, ext_obj_map, v_map, ctrl):vss_ascope, g_scope_list:g_scope_list, scope_list) =
+ (Checksum16_clear ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
   case lookup_lval' scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
-   SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum ([]:(bool list) list))), v_map, ctrl), scope_list, status_returnv v_bot)
+   SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum ([]:(bool list) list))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
   | _ => NONE
  )
 End
@@ -97,14 +95,34 @@ End
 
 (* Note that this assumes the order of fields in the header is correct *)
 Definition Checksum16_update_def:
- (Checksum16_update ((counter, ext_obj_map, v_map, ctrl):vss_ascope, g_scope_list:g_scope_list, scope_list) =
+ (Checksum16_update ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
   case lookup_lval' scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP ext_obj_map i of
     | SOME (INR (vss_v_ext_ipv4_checksum ipv4_checksum)) =>
      (case get_checksum_incr'' scope_list (lval_varname (varn_name "data")) of
       | SOME checksum_incr =>
-       SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum (ipv4_checksum ++ checksum_incr))), v_map, ctrl), scope_list, status_returnv v_bot)
+       SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum (ipv4_checksum ++ checksum_incr))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
+      | NONE => NONE)
+    | _ => NONE)
+  | _ => NONE
+ )
+End
+
+
+(**********)
+(* remove *)
+
+(* Adds the ones' complement of each word: x - y = x + ~y in ones' complement *)
+Definition Checksum16_remove_def:
+ (Checksum16_remove ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
+  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  | SOME (v_ext_ref i) =>
+   (case ALOOKUP ext_obj_map i of
+    | SOME (INR (vss_v_ext_ipv4_checksum ipv4_checksum)) =>
+     (case get_checksum_incr'' scope_list (lval_varname (varn_name "data")) of
+      | SOME checksum_incr =>
+       SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum (ipv4_checksum ++ MAP (MAP $~) checksum_incr))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
       | NONE => NONE)
     | _ => NONE)
   | _ => NONE
@@ -124,12 +142,12 @@ Definition ALOOKUP_compute_checksum16_def:
 End
 
 Definition Checksum16_get_def:
- (Checksum16_get ((counter, ext_obj_map, v_map, ctrl):vss_ascope, g_scope_list:g_scope_list, scope_list) =
+ (Checksum16_get ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
   case lookup_lval' scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP_compute_checksum16 ext_obj_map i of
     | SOME ipv4_checksum' =>
-     SOME ((counter, ext_obj_map, v_map, ctrl):vss_ascope, scope_list, status_returnv (v_bit (ipv4_checksum', 16)))
+     SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, scope_list, status_returnv (v_bit (ipv4_checksum', 16)))
     | _ => NONE)
   | _ => NONE
  )
@@ -140,171 +158,104 @@ End
 (*                     MODEL-SPECIFIC                     *)
 (**********************************************************)
 
-(*
-Definition get_optional_bits:
- get_optional_bits header = ((v2n (TAKE 4 (DROP 116 header)))*32) - 160
-End
-*)
-
 (* TODO: This should also arbitrate between different ports, taking a list of lists of input *)
+(* Frames start at the data link layer and exclude the Ethernet CRC, which the arbiter
+ * checks and removes and the demux adds (spec 5.2.1, 5.2.3). The parser gets the whole frame,
+ * and the original frame is kept for the CPU port *)
+(* TODO: Note that this also resets parseError to 0 *)
 Definition vss_input_f_def:
- (vss_input_f tau_uninit_v (io_list:in_out_list, (counter, ext_obj_map, v_map, ctrl):vss_ascope) =
-  case io_list of
-  | [] => NONE
-  | ((bl,p)::t) =>
-   (* TODO: Currently, no garbage collection in ext_obj_map is done *)
-   let ext_obj_map' = AUPDATE_LIST ext_obj_map [(counter, INL (core_v_ext_packet bl));
-                                                (counter+1, INL (core_v_ext_packet []))] in
-   let counter' = counter + 2 in
-   (* TODO: Currently, no garbage collection in v_map is done *)
-   let v_map' = AUPDATE_LIST v_map [("b", v_ext_ref counter); ("b_temp", v_ext_ref (counter+1));
-                                    ("parsedHeaders", tau_uninit_v);
-                                    ("inCtrl", v_struct [("inputPort", v_bit (fixwidth 4 (n2v p), 4)  )]);
-                                    (* TODO: What should be the default value here? Is this undefined? *)
-                                    ("outCtrl", v_struct [("outputPort", v_bit (fixwidth 4 (n2v p), 4) )]);
-                                    ("parseError", v_bit (fixwidth 32 (n2v 0), 32))] in
-    SOME (t, (counter', ext_obj_map', v_map', ctrl):vss_ascope))
+  (vss_input_f n (io_list:in_out_list, ascope:vss_ascope) =
+   case io_list of
+   | [] => NONE
+   | ((bl,p)::t) =>
+    let (counter, ext_obj_map, v_map, ctrl, oracle_index) = reset_ext_obj_map_gen n ascope in
+    (case (ALOOKUP v_map "b_in", ALOOKUP v_map "b_out", ALOOKUP v_map "payload", ALOOKUP v_map "b_orig") of
+     | (SOME (v_ext_ref i), SOME (v_ext_ref i'), SOME (v_ext_ref i''), SOME (v_ext_ref i''')) =>
+      let ext_obj_map' = AUPDATE_LIST ext_obj_map [(i, INL (core_v_ext_packet bl));
+                                                   (i', INL (core_v_ext_packet []));
+                                                   (i'', INL (core_v_ext_packet []));
+                                                   (i''', INL (core_v_ext_packet bl))] in
+      let v_map' = AUPDATE_LIST v_map [("inCtrl", v_struct [("inputPort", v_bit (fixwidth 4 (n2v p), 4))]);
+                                       ("parseError", v_bit (fixwidth 32 (n2v 0), 32))] in
+       SOME (t, (counter, ext_obj_map', v_map', ctrl, oracle_index):vss_ascope)
+     | _ => NONE))
 End
 
-(* TODO: Make general in p4_core *)
-Definition vss_reduce_nonout_def:
- (vss_reduce_nonout ([], elist, v_map) =
-  SOME []
- ) /\
- (vss_reduce_nonout (d::dlist, e::elist, v_map) =
-  if is_d_out d
-  then oCONS (e, vss_reduce_nonout (dlist, elist, v_map))
-  else
-   (case e of
-    | (e_var (varn_name x)) =>
-     (case ALOOKUP v_map x of
-      | SOME v =>
-       if is_d_in d
-       then oCONS (e_v v, vss_reduce_nonout (dlist, elist, v_map))
-       else oCONS (e_v (init_out_v v), vss_reduce_nonout (dlist, elist, v_map))       
-      | _ => NONE)
-    | _ => NONE)) /\
- (vss_reduce_nonout (_, _, v_map) = NONE)
-End
-
-(* TODO: Since the same thing should be initialised
- *       for all known architectures, maybe it should be made a
- *       architecture-generic (core) function? *)
-(* TODO: Don't reduce all arguments at once? *)
 Definition vss_copyin_pbl_def:
- vss_copyin_pbl (xlist, dlist, elist, (counter, ext_obj_map, v_map, ctrl):vss_ascope) =
-  case vss_reduce_nonout (dlist, elist, v_map) of
-  | SOME elist' =>
-   copyin xlist dlist elist' [v_map_to_scope v_map] [ [] ]
-  | NONE => NONE
+ vss_copyin_pbl = copyin_pbl_gen:vss_ascope copyin_pbl
 End
 
-(* TODO: Does anything need to be looked up for this function? *)
 Definition vss_copyout_pbl_def:
- vss_copyout_pbl (g_scope_list, (counter, ext_obj_map, v_map, ctrl):vss_ascope, dlist, xlist, (status:status)) =
-  case copyout_pbl_gen xlist dlist g_scope_list v_map of
-  | SOME [v_map_scope] =>
-   (case scope_to_vmap v_map_scope of
-    | SOME v_map' => SOME ((counter, ext_obj_map, v_map', ctrl):vss_ascope)
-    | NONE => NONE)
-  | _ => NONE
+ vss_copyout_pbl = copyout_pbl_gen:vss_ascope copyout_pbl
 End
 
+(* Hands the headers to the pipe and the unparsed rest of the frame to the demux *)
 Definition vss_parser_runtime_def:
- vss_parser_runtime ((counter, ext_obj_map, v_map, ctrl):vss_ascope) =
-  (case ALOOKUP v_map "b" of
-   | SOME (v_ext_ref i) =>
-    (case ALOOKUP ext_obj_map i of
+ vss_parser_runtime (i, io_list, io_list', (counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope) =
+  (case (ALOOKUP v_map "parsedHeaders", ALOOKUP v_map "b_in", ALOOKUP v_map "payload") of
+   | (SOME (v_struct hdrs), SOME (v_ext_ref j), SOME (v_ext_ref j')) =>
+    (case ALOOKUP ext_obj_map j of
      | SOME (INL (core_v_ext_packet bl)) =>
-      (case ALOOKUP v_map "b_temp" of
-       | SOME (v_ext_ref i') =>
-        (case ALOOKUP v_map "parsedHeaders" of
-         | SOME (v_struct hdrs) =>
-          let v_map' = AUPDATE v_map ("headers", v_struct hdrs) in
-          let ext_obj_map' = AUPDATE ext_obj_map (i, INL (core_v_ext_packet [])) in
-          let ext_obj_map'' = AUPDATE ext_obj_map' (i', INL (core_v_ext_packet bl)) in
-           SOME (counter, ext_obj_map'', v_map', ctrl)
-         | _ => NONE)
-       | _ => NONE)
+      let ext_obj_map' = AUPDATE_LIST ext_obj_map [(j, INL (core_v_ext_packet [])); (j', INL (core_v_ext_packet bl))] in
+       SOME (i+1, io_list, io_list', (counter, ext_obj_map', AUPDATE v_map ("headers", v_struct hdrs), ctrl, oracle_index))
      | _ => NONE)
-   | _ => NONE) 
+   | _ => NONE)
 End
 
 Definition vss_pre_deparser_def:
- vss_pre_deparser ((counter, ext_obj_map, v_map, ctrl):vss_ascope) =
+ vss_pre_deparser (i, io_list, io_list', (counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope) =
   (case ALOOKUP v_map "headers" of
    | SOME (v_struct hdrs) =>
     let v_map' = AUPDATE v_map ("outputHeaders", v_struct hdrs) in
-     SOME (counter, ext_obj_map, v_map', ctrl)
+     SOME (i+1, io_list, io_list', (counter, ext_obj_map, v_map', ctrl, oracle_index))
    | _ => NONE)
 End
 
-Definition vss_lookup_obj_def:
- vss_lookup_obj ext_obj_map v_map k =
-  case ALOOKUP v_map k of
-  | SOME (v_ext_ref i) =>
-   ALOOKUP ext_obj_map i
-  | _ => NONE
+(* The demux sends a packet for the recirculation port 13 back to the input, arriving on port 13 *)
+Definition vss_demux_def:
+ vss_demux (i, io_list, io_list', (counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope) =
+  (case ALOOKUP v_map "outCtrl" of
+   | SOME (v_struct [(fldname, v_bit (bl, n))]) =>
+    if v2n bl = 13
+    then
+     (case (lookup_obj ext_obj_map v_map "b_out", lookup_obj ext_obj_map v_map "payload") of
+      | (SOME (INL (core_v_ext_packet headers)), SOME (INL (core_v_ext_packet payload))) =>
+       SOME (0, (headers++payload, 13)::io_list, io_list', (counter, ext_obj_map, v_map, ctrl, oracle_index))
+      | _ => NONE)
+    else SOME (i+1, io_list, io_list', (counter, ext_obj_map, v_map, ctrl, oracle_index))
+   | _ => NONE)
 End
 
-(* TODO: Outsource obtaining the output port to an external function? *)
+(* Ports 0-7 get the deparsed headers and the payload, the CPU port 14 the original frame;
+ * the drop port 15 and the illegal ports 8-12 drop the packet (spec 5.2.3) *)
+Definition vss_demux_out_def:
+ vss_demux_out port headers payload frame =
+  if port < 8 then [(headers++payload, port)]
+  else if port = 14 then [(frame, port)]
+  else []
+End
+
+(* NOTE: "b" renamed to "b_out" *)
 Definition vss_output_f_def:
- vss_output_f (in_out_list:in_out_list, (counter, ext_obj_map, v_map, ctrl):vss_ascope) =
-  (case vss_lookup_obj ext_obj_map v_map "b" of
-   | SOME (INL (core_v_ext_packet headers)) =>
-    (case vss_lookup_obj ext_obj_map v_map "b_temp" of
-     | SOME (INL (core_v_ext_packet data_crc)) =>
-      (case ALOOKUP v_map "outCtrl" of
-       | SOME (v_struct [(fldname, v_bit (bl, n))]) =>
-        let
-         port_out = v2n bl
-        in
-         if port_out = 15
-         then
-          SOME (in_out_list, (counter, ext_obj_map, v_map, ctrl))
-         else
-          SOME (in_out_list++[(headers++data_crc, port_out)], (counter, ext_obj_map, v_map, ctrl))
-       | _ => NONE)
+ vss_output_f (in_out_list:in_out_list, (counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope) =
+  (case (lookup_obj ext_obj_map v_map "b_out", lookup_obj ext_obj_map v_map "payload", lookup_obj ext_obj_map v_map "b_orig") of
+   | (SOME (INL (core_v_ext_packet headers)), SOME (INL (core_v_ext_packet payload)), SOME (INL (core_v_ext_packet frame))) =>
+    (case ALOOKUP v_map "outCtrl" of
+     | SOME (v_struct [(fldname, v_bit (bl, n))]) =>
+      SOME (in_out_list++(vss_demux_out (v2n bl) headers payload frame), (counter, ext_obj_map, v_map, ctrl, oracle_index))
      | _ => NONE)
    | _ => NONE)
 End
 
-Definition ctrl_check_ttl_def:
- (ctrl_check_ttl e_l =
-  case e_l of
-  | [e] =>
-   (case e of
-    | e_v v =>
-     (case v of
-      | (v_bit (bl,n)) =>
-       if (v2n bl) > 0
-       then SOME ("NoAction", [])
-       else SOME ("Send_to_cpu", [])
-      | _ => NONE)
-    | _ => NONE)
-  | _ => NONE
- )
-End
-
+(* Longest prefix wins in tables with only lpm and exact keys, otherwise smallest priority *)
 Definition vss_apply_table_f_def:
- vss_apply_table_f (x, e_l, mk_list:mk_list, (x', e_l'), (counter, ext_obj_map, v_map, ctrl):vss_ascope) =
-  (* TODO: Note that this function could do other stuff here depending on table name.
-   *       Ideally, one could make a general, not hard-coded, solution for this *)
-  if x = "check_ttl"
-  then
-   ctrl_check_ttl e_l
-  else
-   (case ALOOKUP ctrl x of
-    | SOME table =>
-     (case vl_of_el_exec e_l of
-      | SOME v_l =>
-       (case table of
-          tbl_regular tbl =>
-         (* TODO: Largest priority wins (like for P4Runtime) is hard-coded *)
-         SOME (FST (FOLDL_MATCH v_l ((x',e_l'), NONE) tbl))
-        | tbl_impl f => SOME (f v_l))
-      | NONE => NONE)
-    | NONE => NONE)
+ vss_apply_table_f = apply_table_f_gen (\mk_list. MEM mk_lpm mk_list /\ EVERY (\mk. mk = mk_exact \/ mk = mk_lpm) mk_list):vss_ascope apply_table_f
 End
 
-val _ = export_theory ();
+Definition vss_get_oracle_index_def:
+ vss_get_oracle_index = get_oracle_index_gen:vss_ascope get_oracle_index
+End
+
+Definition vss_set_oracle_index_def:
+ vss_set_oracle_index = set_oracle_index_gen:vss_ascope set_oracle_index
+End

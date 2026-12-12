@@ -1,10 +1,12 @@
 *-heap
 .hol/
 
+## Logs (LaTeX and the import tool)
+*.log
+
 ## LaTeX stuff
 *.aux
 *.bcf
-*.log
 *.out
 *.run.xml
 *.synctex.gz
@@ -21,6 +23,8 @@ hol/p4_from_json/validation_tests/*.sml
 hol/p4_from_json/validation_tests/*.sig
 hol/p4_from_json/validation_tests/*-heap
 hol/p4_from_json/p4include
+hol/p4_from_json/user_tests/
+
 hol/cake_sem/validation_tests/*.p4
 hol/cake_sem/validation_tests/*.stf
 hol/cake_sem/validation_tests/*.json
@@ -39,7 +43,12 @@ petr4/
 
 cakeml/
 
+## petr4
+petr4/
 
 ## Emacs
 *~
 \#*\#
+
+## Heaps dumped by HOL4 at a failed proof
+*.dumpedheap

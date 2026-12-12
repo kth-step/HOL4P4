@@ -107,17 +107,17 @@ val vss_v1model_actx = “([arch_block_inp;
   arch_block_ffbl "postparser";
   arch_block_pbl "TopVerifyChecksum"
     [e_var (varn_name "hdr"); e_var (varn_name "meta")];
-  arch_block_ffbl "preingress";
   arch_block_pbl "TopIngress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
+  arch_block_ffbl "traffic_manager";
   arch_block_pbl "TopPipe"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
   arch_block_pbl "TopComputeChecksum"
     [e_var (varn_name "hdr"); e_var (varn_name "meta")];
   arch_block_pbl "TopDeparser"
-    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_out],
+    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_ffbl "next_copy"; arch_block_out],
  [("TopParser",pbl_type_parser,
    [("b",d_none); ("p",d_out); ("meta",d_inout);
     ("standard_metadata",d_inout)],
@@ -427,8 +427,9 @@ val vss_v1model_actx = “([arch_block_inp;
                 [e_var (varn_name "b"); e_acc (e_var (varn_name "p")) "ip"]))),
      [])],[],[],[])],
  [("postparser",ffblock_ff v1model_postparser);
-  ("preingress",ffblock_ff v1model_preingress)],
- v1model_input_f
+  ("traffic_manager",ffblock_ff (v1model_traffic_manager random_oracle (\i l. l)));
+  ("next_copy",ffblock_ff (v1model_next_copy random_oracle))],
+ v1model_input_f random_oracle 0
    (v_struct
       [("ethernet",
         v_header F
@@ -485,7 +486,7 @@ val vss_v1model_actx = “([arch_block_inp;
                 F; F; F; F; F; F; F; F; F; F; F; F;
                 F; F; F; F; F; F; F; F],32))])],v_struct []),
  v1model_output_f,v1model_copyin_pbl,v1model_copyout_pbl,
- v1model_apply_table_f'',
+ v1model_apply_table_f v1model_api_tdi,
  [("header",NONE,
    [("isValid",[("this",d_in)],header_is_valid);
     ("setValid",[("this",d_inout)],header_set_valid);
@@ -522,22 +523,22 @@ val vss_v1model_actx = “([arch_block_inp;
        ("outputWidth",d_none)],v1model_action_selector_construct),[]);
   ("register",
    SOME
-     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct),
-   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read);
+     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct random_oracle),
+   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read random_oracle);
     ("write",[("this",d_in); ("index",d_in); ("value",d_in)],register_write)]);
   ("ipsec_crypt",SOME ([("this",d_out)],ipsec_crypt_construct),
    [("decrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
       ("standard_metadata",d_inout); ("key",d_in); ("key_hmac",d_in)],
-     ipsec_crypt_decrypt_aes_ctr);
+     ipsec_crypt_decrypt_aes_ctr random_oracle);
     ("encrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("key",d_in);
-      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr);
+      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr random_oracle);
     ("encrypt_null",[("this",d_in); ("ipv4",d_inout); ("esp",d_inout)],
-     ipsec_crypt_encrypt_null);
+     ipsec_crypt_encrypt_null random_oracle);
     ("decrypt_null",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
-      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null)])
+      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null random_oracle)])
 *)
 ],
  [("NoAction",
@@ -553,10 +554,11 @@ val vss_v1model_actx = “([arch_block_inp;
                      ([F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
                        F; F; F; F; F; F; F; F; F; F; F; F; F; F],32)))]))
         stmt_empty) (stmt_seq stmt_empty (stmt_ret (e_v v_bot))),
-   [("from_table",d_in); ("hit",d_in)])]):v1model_ascope actx”;
+   [("from_table",d_in); ("hit",d_in)])],v1model_get_oracle_index,v1model_set_oracle_index,random_oracle):v1model_ascope actx”;
+val vss_v1model_actx = subst [mk_var ("random_oracle", “:num -> bool”) |-> “K F:num -> bool”] vss_v1model_actx;
 
-val vss_v1model_astate = “((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
-  [^smac_tbl; ^dmac_tbl; ("check_ttl", tbl_regular []); ^ipv4_match_tbl]),
+val vss_v1model_astate = “((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],(
+  [^smac_tbl; ^dmac_tbl; ("check_ttl", tbl_regular []); ^ipv4_match_tbl],[]),0),
  [[(varn_name "gen_apply_result",
     v_struct
       [("hit",v_bool F); ("miss",v_bool F);

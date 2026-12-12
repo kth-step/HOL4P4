@@ -1,10 +1,12 @@
 # includes
 # ----------------------------------
+DEPENDENCIES   = ..
+
 
 # configuration
 # ----------------------------------
 HOLHEAP        = ../p4-heap
-NEWHOLHEAP     = metatheory-heap
+NEWHOLHEAP     = p4_metatheory-heap
 
 HEAPINC_EXTRA  = wordsLib
 
@@ -45,6 +47,6 @@ default: all
 ifdef POLY
 
 $(NEWHOLHEAP): $(TARGETS) $(HOLHEAP)
-	$(protect $(HOLDIR)/bin/buildheap) $(if $(HOLHEAP),-b $(HOLHEAP),) -o $@ $(HEAPINC)
+	$(protect $(HOLDIR)/bin/hol) buildheap $(if $(HOLHEAP),-b $(HOLHEAP),) -o $@ $(HEAPINC)
 
 endif

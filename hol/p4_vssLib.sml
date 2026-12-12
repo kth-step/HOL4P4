@@ -1,12 +1,12 @@
 structure p4_vssLib :> p4_vssLib = struct
 
-open HolKernel boolLib liteLib simpLib Parse bossLib;
+open HolKernel Abbrev;
 
-open listSyntax numSyntax;
+open numSyntax;
 
 open p4Syntax p4_coreLib;
 
-open p4Theory p4_coreTheory p4_vssTheory;
+local open p4Theory p4_coreTheory p4_vssTheory in end;
 
 val vss_arch_ty = ``:vss_ascope``;
 
@@ -26,11 +26,7 @@ val vss_init_global_scope =
     (varn_name "CPU_IN_PORT", (^CPU_IN_PORT_tm, NONE) );
     (varn_name "DROP_PORT", (^DROP_PORT_tm, NONE) );
     (varn_name "CPU_OUT_PORT", (^CPU_OUT_PORT_tm, NONE) );
-    (varn_name "RECIRCULATE_OUT_PORT", (^RECIRCULATE_OUT_PORT_tm, NONE) );
-    (varn_name "gen_apply_result",
-     v_struct
-       [("hit",v_bool F); ("miss",v_bool F);
-	("action_run",v_bit (REPLICATE 32 F,32))],NONE)
+    (varn_name "RECIRCULATE_OUT_PORT", (^RECIRCULATE_OUT_PORT_tm, NONE) )
    ]:scope``;
 
 (*******************************************)
@@ -41,7 +37,8 @@ val vss_objectless_map =
 
 val vss_packet_in_map =
  ``[("extract", ([("this", d_in); ("headerLvalue", d_out)], vss_packet_in_extract));
-    ("lookahead", ([("this", d_in); ("dummy_T", d_in)], vss_packet_in_lookahead));
+    ("extract_varbit", ([("this", d_in); ("headerLvalue", d_out); ("variableFieldSizeInBits", d_in)], vss_packet_in_extract_varbit));
+    ("lookahead", ([("this", d_in); ("targ1", d_in)], vss_packet_in_lookahead));
     ("advance", ([("this", d_in); ("bits", d_in)], vss_packet_in_advance))]``;
 
 val vss_packet_out_map =
@@ -65,13 +62,21 @@ val vss_copyout_pbl = ``vss_copyout_pbl``;
 (* Programmable block output function term *)
 val vss_apply_table_f = ``vss_apply_table_f``;
 
+(* Oracle index getter *)
+val vss_get_oracle_index = ``vss_get_oracle_index``;
+
+(* Oracle index setter *)
+val vss_set_oracle_index = ``vss_set_oracle_index``;
+
 (* Fixed-function block map *)
 val vss_ffblock_map = ``[("parser_runtime", ffblock_ff vss_parser_runtime);
-                         ("pre_deparser", ffblock_ff vss_pre_deparser)]:vss_ascope ffblock_map``;
+                         ("pre_deparser", ffblock_ff vss_pre_deparser);
+                         ("demux", ffblock_ff vss_demux)]:vss_ascope ffblock_map``;
 
 val vss_Checksum16_map =
  ``[("clear", ([("this", d_in)], Checksum16_clear));
     ("update", ([("this", d_in); ("data", d_in)], Checksum16_update));
+    ("remove", ([("this", d_in); ("data", d_in)], Checksum16_remove));
     ("get", ([("this", d_in)], Checksum16_get))]:vss_ascope ext_fun_map``;
 
 val vss_ext_map =
@@ -86,47 +91,24 @@ val vss_func_map = core_func_map;
 (***********************)
 (* Architectural state *)
 
-val vss_init_counter = term_of_int 0;
+val vss_init_counter = term_of_int 4;
 
-val vss_init_ext_obj_map = ``[]:(num, vss_sum_v_ext) alist``;
-(*
 val vss_init_ext_obj_map = ``[(0, INL (core_v_ext_packet []));
 			      (1, INL (core_v_ext_packet []));
-			      (2, INL (core_v_ext_packet []))]:(num, vss_sum_v_ext) alist``;
-*)
+			      (2, INL (core_v_ext_packet []));
+			      (3, INL (core_v_ext_packet []))]:(num, vss_sum_v_ext) alist``;
 
-val ipv4_header_uninit =
- mk_v_header_list F 
-                  [(``"version"``, mk_v_biti_arb 4),
-                   (``"ihl"``, mk_v_biti_arb 4),
-                   (``"diffserv"``, mk_v_biti_arb 8),
-                   (``"totalLen"``, mk_v_biti_arb 16),
-                   (``"identification"``, mk_v_biti_arb 16),
-                   (``"flags"``, mk_v_biti_arb 3),
-                   (``"fragOffset"``, mk_v_biti_arb 13),
-                   (``"ttl"``, mk_v_biti_arb 8),
-                   (``"protocol"``, mk_v_biti_arb 8),
-                   (``"hdrChecksum"``, mk_v_biti_arb 16),
-                   (``"srcAddr"``, mk_v_biti_arb 32),
-                   (``"dstAddr"``, mk_v_biti_arb 32)];
-
-val ethernet_header_uninit =
- mk_v_header_list F
-                  [(``"dstAddr"``, mk_v_biti_arb 48),
-                   (``"srcAddr"``, mk_v_biti_arb 48),
-                   (``"etherType"``, mk_v_biti_arb 16)];
-
-val vss_parsed_packet_struct_uninit =
- mk_v_struct_list [(``"ethernet"``, ethernet_header_uninit), (``"ip"``, ipv4_header_uninit)];
-
-val vss_init_v_map = ``^core_init_v_map:(string, v) alist``;
-(*
 val vss_init_v_map = ``^core_init_v_map ++
-                       [("inCtrl", v_struct [("inputPort", ^(mk_v_biti_arb 4))]);
-			("outCtrl", v_struct [("outputPort", ^(mk_v_biti_arb 4))]);
-			("b", v_ext_ref 0);
-			("b_temp", v_ext_ref 1);
-			("data_crc", v_ext_ref 2)]:(string, v) alist``;
-*)
+		       (* Both input port and output port can be concretized initially
+                        * without ambiguity. *)
+                       [("inCtrl", v_struct [("inputPort", ^(mk_v_bitii (0,4)))]);
+			("outCtrl", v_struct [("outputPort", ^(mk_v_bitii (0,4)))]);
+			("b_in", v_ext_ref 0);
+			("b_out", v_ext_ref 1);
+			("payload", v_ext_ref 2);
+			("b_orig", v_ext_ref 3)]:(string, v) alist``;
+
+(* Kept folded when the import tool runs the constructors *)
+val vss_construct_stop_consts = ([]:term list);
 
 end

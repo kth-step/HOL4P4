@@ -96,42 +96,13 @@ val _ = translate rich_listTheory.SEG;
 Theorem seg_side_thm:
 !len start l. seg_side len start l <=> (len <> 0 ==> (start + len <= LENGTH l))
 Proof
-strip_tac \\
-completeInduct_on ‘len’ \\
-completeInduct_on ‘start’ \\
-rpt strip_tac \\
-ONCE_REWRITE_TAC[theorem "seg_side_def"] \\
-gs[] \\
-eq_tac >- (
- rpt strip_tac >- (
-  res_tac \\
-  gs[]
- ) \\
- gs[] \\
- qpat_x_assum ‘!m. m < SUC x4 ==>
-               !l'. seg_side (SUC x3) m l' <=> m + SUC x3 <= LENGTH l'’
-              (fn thm => ASSUME_TAC $ Q.SPEC ‘x4’ thm) \\
- gs[arithmeticTheory.SUC_ONE_ADD]
-) \\
-rpt strip_tac \\ (
+Induct_on ‘l’ \\ (
+ rpt strip_tac \\
+ ONCE_REWRITE_TAC[theorem "seg_side_def"] \\
+ Cases_on ‘len’ \\ Cases_on ‘start’ \\
  gs[]
-) >- (
- Cases_on ‘len’ \\ Cases_on ‘start’ \\ (
-  gs[]
- ) >- (
-  Cases_on ‘l’ \\ (
-   gs[]
-  )
- ) \\
- Cases_on ‘l’ \\ (
-  gs[]
- )
 ) \\
-qpat_x_assum ‘!m. m < SUC x10 ==>
-              !l'. seg_side (SUC x13) m l' <=> m + SUC x13 <= LENGTH l'’
-             (fn thm => ASSUME_TAC $ Q.SPEC ‘x10’ thm) \\
-gvs[] \\
-gs[arithmeticTheory.SUC_ONE_ADD]
+Cases_on ‘n’ \\ gs[]
 QED
 val _ = update_precondition seg_side_thm;
 val _ = translate bitv_bitslice_def;

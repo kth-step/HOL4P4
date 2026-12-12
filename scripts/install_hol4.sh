@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 INSTALL_DIR=$1
 CURR_DIR=$2
@@ -8,7 +9,7 @@ cd ${INSTALL_DIR}
 if [ ! -e "HOL/bin/Holmake" ]; then
 	git clone https://github.com/HOL-Theorem-Prover/HOL.git
 	cd HOL
-	git checkout trindemossen-2
+	git checkout trindemossen-2-v10
 	# Add compilation flags to avoid ISO C++17 incompatibility errors
 	# Note: Only done for amd64, doing this patch on aarch64 results in worse errors
 	if [[ $(dpkg --print-architecture) == "amd64" ]]
@@ -23,6 +24,7 @@ if [ ! -e "HOL/bin/Holmake" ]; then
 	bin/build
 fi
 # For bash
-echo 'export PATH=$PATH:${INSTALL_DIR}/HOL/bin' >> ~/.bashrc
+PATH_LINE="export PATH=\$PATH:${INSTALL_DIR}/HOL/bin"
+grep -qxsF "${PATH_LINE}" ~/.bashrc || echo "${PATH_LINE}" >> ~/.bashrc
 source ~/.bashrc
 cd ${CURR_DIR}

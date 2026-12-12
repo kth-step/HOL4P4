@@ -6,7 +6,6 @@ open bitstringSyntax numSyntax;
 
 (* CakeML: *)
 open preamble ml_translatorLib ml_progLib basisFunctionsLib;
-open fromSexpTheory;
 
 open stringTheory;
 
@@ -993,8 +992,8 @@ fun splitAt (lst, n) =
  in
   (* TODO: Can this be replaced with something more short-handish? *)
   “SNOC
-    (Dlet unknown_loc (Pcon NONE [])
-     (App Opapp [Var (Short "main"); Con NONE []]))
+    (Dlet NoLocs (Pcon NONE [])
+     (App Opapp [Var (Short «main»); Con NONE []]))
      ^(get_ml_prog_state() |> get_prog)”
    |> EVAL |> concl |> rhs
  end

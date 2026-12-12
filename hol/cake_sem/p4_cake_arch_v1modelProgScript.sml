@@ -16,6 +16,9 @@ val _ = (max_print_depth := 100);
 
 val _ = translation_extends "p4_cake_exec_semProg";
 
+(* Translates MEM as the MEMBER of the basis *)
+val _ = use_mem_intro := true;
+
 val _ = ml_prog_update (open_module "p4_cake_arch_v1modelProg");
 
 (** V1Model arch implementation **)
@@ -28,6 +31,8 @@ val _ = translate scope_to_vmap'_def;
 val _ = translate v1model_ascope_update'_def;
 val _ = translate v1model_postparser'_def;
 val _ = translate v1model_preingress'_def;
+val _ = translate v1model_traffic_manager'_def;
+val _ = translate v1model_next_copy'_def;
 
 val _ = translate v1model_input_f'_def;
 
@@ -42,8 +47,6 @@ val _ = translate copyout_pbl_gen'_def;
 val _ = translate v1model_copyout_pbl'_def;
 
 (* Table matching *)
-val _ = translate listTheory.LIST_TO_SET_DEF;
-val _ = translate boolTheory.IN_DEF;
 
 val _ =
  if matching_optimization

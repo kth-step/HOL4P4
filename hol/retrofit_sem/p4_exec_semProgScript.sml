@@ -156,42 +156,13 @@ val _ = translate rich_listTheory.SEG;
 Theorem seg_side_thm:
 !len start l. seg_side len start l <=> (len <> 0 ==> (start + len <= LENGTH l))
 Proof
-strip_tac \\
-completeInduct_on ‘len’ \\
-completeInduct_on ‘start’ \\
-rpt strip_tac \\
-ONCE_REWRITE_TAC[theorem "seg_side_def"] \\
-gs[] \\
-eq_tac >- (
- rpt strip_tac >- (
-  res_tac \\
-  gs[]
- ) \\
- gs[] \\
- qpat_x_assum ‘!m. m < SUC x4 ==>
-               !l'. seg_side (SUC x3) m l' <=> m + SUC x3 <= LENGTH l'’
-              (fn thm => ASSUME_TAC $ Q.SPEC ‘x4’ thm) \\
- gs[arithmeticTheory.SUC_ONE_ADD]
-) \\
-rpt strip_tac \\ (
+Induct_on ‘l’ \\ (
+ rpt strip_tac \\
+ ONCE_REWRITE_TAC[theorem "seg_side_def"] \\
+ Cases_on ‘len’ \\ Cases_on ‘start’ \\
  gs[]
-) >- (
- Cases_on ‘len’ \\ Cases_on ‘start’ \\ (
-  gs[]
- ) >- (
-  Cases_on ‘l’ \\ (
-   gs[]
-  )
- ) \\
- Cases_on ‘l’ \\ (
-  gs[]
- )
 ) \\
-qpat_x_assum ‘!m. m < SUC x10 ==>
-              !l'. seg_side (SUC x13) m l' <=> m + SUC x13 <= LENGTH l'’
-             (fn thm => ASSUME_TAC $ Q.SPEC ‘x10’ thm) \\
-gvs[] \\
-gs[arithmeticTheory.SUC_ONE_ADD]
+Cases_on ‘n’ \\ gs[]
 QED
 val _ = update_precondition seg_side_thm;
 val _ = translate bitv_bitslice_def;
@@ -214,6 +185,7 @@ val _ = translate get_lval_of_e_def;
 
 val _ = translate is_e_lval_def;
 val _ = translate is_const_def;
+val _ = translate is_e_saved_def;
 val _ = translate is_arg_red_def;
 val _ = translate find_unred_arg_def;
 val _ = translate unred_arg_index_def;
@@ -227,9 +199,87 @@ val _ = translate lookup_v_def;
 val _ = translate lookup_lval'_def;
 
 val _ = translate v_of_e_def;
-val _ = translate uninit_bit_def;
-val _ = translate uninit_string_def;
-val _ = translate init_out_v_gen_def;
+(* Initialisation of out-directed arguments: the CakeML-translated semantics is
+ * run with an all-false random oracle, which initialises with zeroes *)
+(* Versions of init_out_v and init_from_tau with explicit mutual recursion instead of
+ * recursion through FOLDL, so that the translator can derive their induction *)
+Definition init_out_v_exec_def:
+ (init_out_v_exec random_oracle i (v_bool boolv) = (v_bool (random_oracle i), i+1)) /\
+ (init_out_v_exec random_oracle i (v_bit (bl, n)) = (v_bit (get_oracle_calls n i random_oracle, n), i+n)) /\
+ (init_out_v_exec random_oracle i (v_varbit (bl, n) w) = (v_varbit ([], 0) w, i)) /\
+ (init_out_v_exec random_oracle i (v_str x) = (v_str "", i)) /\
+ (init_out_v_exec random_oracle i (v_struct x_v_l) =
+  let (x_v_l', i') = init_out_v_exec_l random_oracle i x_v_l in (v_struct x_v_l', i')) /\
+ (init_out_v_exec random_oracle i (v_header boolv x_v_l) =
+  let (x_v_l', i') = init_out_v_exec_l random_oracle i x_v_l in (v_header F x_v_l', i')) /\
+ (init_out_v_exec random_oracle i (v_ext_ref i') = (v_ext_ref i', i)) /\
+ (init_out_v_exec random_oracle i v_bot = (v_bot, i)) /\
+ (init_out_v_exec_l random_oracle i [] = ([], i)) /\
+ (init_out_v_exec_l random_oracle i ((x, v)::t) =
+  let (v', i') = init_out_v_exec random_oracle i v in
+  let (t', i'') = init_out_v_exec_l random_oracle i' t in
+   ((x, v')::t', i''))
+End
+
+Theorem init_out_v_exec_FOLDL[local]:
+ (!random_oracle i v. init_out_v random_oracle i v = init_out_v_exec random_oracle i v) /\
+ (!random_oracle i x_v_l acc.
+   FOLDL (\ (x_v_l', i') (x, v). let (v', i'') = init_out_v random_oracle i' v in ((x, v')::x_v_l', i'')) (acc, i) x_v_l =
+   let (x_v_l', i') = init_out_v_exec_l random_oracle i x_v_l in (REVERSE x_v_l' ++ acc, i'))
+Proof
+ho_match_mp_tac init_out_v_exec_ind >>
+rpt strip_tac >> (
+ simp[Once init_out_v_def, init_out_v_exec_def] >>
+ rpt (pairarg_tac >> gvs[])
+)
+QED
+
+Theorem init_out_v_exec_thm:
+ !random_oracle i v. init_out_v random_oracle i v = init_out_v_exec random_oracle i v
+Proof
+metis_tac[init_out_v_exec_FOLDL]
+QED
+
+Definition init_from_tau_exec_def:
+ (init_from_tau_exec random_oracle i tau_bool = (v_bool (random_oracle i), i+1)) /\
+ (init_from_tau_exec random_oracle i (tau_bit w) = (v_bit (get_oracle_calls w i random_oracle, w), i+w)) /\
+ (init_from_tau_exec random_oracle i (tau_varbit w) = (v_varbit ([], 0) w, i)) /\
+ (init_from_tau_exec random_oracle i tau_bot = (v_bot, i)) /\
+ (init_from_tau_exec random_oracle i tau_ext = (v_ext_ref 0, i)) /\
+ (init_from_tau_exec random_oracle i (tau_xtl struct_ty_struct xtl) =
+  let (x_v_l, i') = init_from_tau_exec_l random_oracle i xtl in (v_struct x_v_l, i')) /\
+ (init_from_tau_exec random_oracle i (tau_xtl struct_ty_header xtl) =
+  let (x_v_l, i') = init_from_tau_exec_l random_oracle i xtl in (v_header F x_v_l, i')) /\
+ (init_from_tau_exec_l random_oracle i [] = ([], i)) /\
+ (init_from_tau_exec_l random_oracle i ((x, tau)::t) =
+  let (v, i') = init_from_tau_exec random_oracle i tau in
+  let (t', i'') = init_from_tau_exec_l random_oracle i' t in
+   ((x, v)::t', i''))
+End
+
+Theorem init_from_tau_exec_FOLDL[local]:
+ (!random_oracle i tau. init_from_tau random_oracle i tau = init_from_tau_exec random_oracle i tau) /\
+ (!random_oracle i xtl acc.
+   FOLDL (\ (x_v_l, i') (x, tau). let (v, i'') = init_from_tau random_oracle i' tau in ((x, v)::x_v_l, i'')) (acc, i) xtl =
+   let (x_v_l, i') = init_from_tau_exec_l random_oracle i xtl in (REVERSE x_v_l ++ acc, i'))
+Proof
+ho_match_mp_tac init_from_tau_exec_ind >>
+rpt strip_tac >> (
+ simp[Once init_from_tau_def, init_from_tau_exec_def] >>
+ rpt (pairarg_tac >> gvs[])
+)
+QED
+
+Theorem init_from_tau_exec_thm:
+ !random_oracle i tau. init_from_tau random_oracle i tau = init_from_tau_exec random_oracle i tau
+Proof
+metis_tac[init_from_tau_exec_FOLDL]
+QED
+
+val _ = translate listTheory.FOLDL;
+val _ = translate get_oracle_calls_def;
+val _ = translate init_out_v_exec_def;
+val _ = translate init_out_v_exec_thm;
 
 Theorem FOLDL_and_elem_F:
 !l f.
@@ -270,125 +320,17 @@ gvs[] >- (
 metis_tac[]
 QED
 
-Theorem init_out_v_gen_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!v.
-init_out_v_gen_side uninit v
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-‘(!v. (\v. init_out_v_gen_side uninit_zero v) v) /\
- (!l. (\l:((string # p4$v) list). FOLDL (\b v. init_out_v_gen_side uninit_zero (SND v) /\ b) T l) l) /\
- (!(p:(string # p4$v)). (\v. init_out_v_gen_side uninit_zero (SND v)) p)’ suffices_by (
- gs[]
-) >>
-irule v_induction >>
-rpt strip_tac >- (
- simp[Once $ theorem "init_out_v_gen_side_def"]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def"]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def", Once $ definition "uninit_bit_side_def"]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def", Once $ definition "uninit_string_side_def"]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def"] >>
- rpt strip_tac >- (
-  gvs[] >>
-  Cases_on ‘init_out_v_gen_side uninit_zero x6’ >> (gs[]) >>
-  Cases_on ‘x8’ >- (gs[]) >>
-  metis_tac[FOLDL_and_elem_nonempty]
- ) >>
- gvs[] >>
- (* If x3 is a member, it must hold, or else the other premise would be false *)
- ‘(λv. init_out_v_gen_side uninit_zero (SND v)) (x4,x3)’ suffices_by gs[] >>
- irule FOLDL_and_member >>
- metis_tac[]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def"] >>
- rpt strip_tac >- (
-  gvs[] >>
-  Cases_on ‘init_out_v_gen_side uninit_zero x13’ >> (gs[]) >>
-  Cases_on ‘x15’ >- (gs[]) >>
-  metis_tac[FOLDL_and_elem_nonempty]
- ) >>
- gvs[] >>
- (* If x3 is a member, it must hold, or else the other premise would be false *)
- ‘(λv. init_out_v_gen_side uninit_zero (SND v)) (x11,x10)’ suffices_by gs[] >>
- irule FOLDL_and_member >>
- metis_tac[]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def"]
-) >- (
- simp[Once $ theorem "init_out_v_gen_side_def"] >>
- rpt strip_tac >>
- simp[Once $ definition "uninit_bit_side_def"]
-) >- (
- FULL_SIMP_TAC bool_ss [listTheory.FOLDL]
-) >>
-FULL_SIMP_TAC bool_ss [SND]
-QED
-val _ = update_precondition init_out_v_gen_side_thm;
+val _ = translate save_arg_exec_def;
+val _ = translate arg_lval_v_exec_def;
 val _ = translate one_arg_val_for_newscope_exec_def;
-Theorem one_arg_val_for_newscope_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!d e scope_list.
-one_arg_val_for_newscope_exec_side uninit d e scope_list
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
- simp[Once $ definition "one_arg_val_for_newscope_exec_side_def"] >>
-rpt strip_tac >>
-gs[init_out_v_gen_side_thm]
-QED
 
 val _ = translate AFUPDKEY_def;
 val _ = translate AUPDATE_def;
 val _ = translate update_arg_for_newscope_exec_def;
-Theorem update_arg_for_newscope_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!scope_list scope_opt d_x_e.
-update_arg_for_newscope_exec_side uninit scope_list scope_opt d_x_e
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-simp[Once $ definition "update_arg_for_newscope_exec_side_def", one_arg_val_for_newscope_exec_side_thm]
-QED
-val _ = update_precondition one_arg_val_for_newscope_exec_side_thm;
 
-val _ = translate listTheory.FOLDL;
 val _ = translate all_arg_update_for_newscope_exec_def;
-Theorem all_arg_update_for_newscope_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!xlist dlist elist ss.
-all_arg_update_for_newscope_exec_side uninit xlist dlist elist ss
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-simp[Once $ definition "all_arg_update_for_newscope_exec_side_def", update_arg_for_newscope_exec_side_thm]
-QED
-val _ = update_precondition all_arg_update_for_newscope_exec_side_thm;
 
 val _ = translate copyin_exec_def;
-Theorem copyin_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!xlist dlist elist scope_list scope_list'.
-copyin_exec_side uninit xlist dlist elist scope_list scope_list'
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-simp[Once $ definition "copyin_exec_side_def", all_arg_update_for_newscope_exec_side_thm]
-QED
 
 val _ = translate oEL_def;
 
@@ -435,105 +377,10 @@ qexists_tac ‘FST h’ >>
 gs[]
 QED
 
-Theorem e_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!e_ctx g_scope_list scope_list e.
-e_exec_side uninit e_ctx g_scope_list scope_list e
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-strip_tac >> strip_tac >> strip_tac >>          
-‘(!e. (\e. e_exec_side uninit_zero e_ctx g_scope_list scope_list e) e) /\
- (!l. (\l:((string # p4$e) list). FOLDL (\b x_e. e_exec_side uninit_zero e_ctx g_scope_list scope_list (SND x_e) /\ b) T l) l) /\
- (!(p:(string # p4$e)). (\x_e. e_exec_side uninit_zero e_ctx g_scope_list scope_list (SND x_e)) p) /\
- (!e_l. (\e_l. FOLDL (\b e. e_exec_side uninit_zero e_ctx g_scope_list scope_list e /\ b) T e_l) e_l)’ suffices_by (
- gs[]
-) >>
-irule e_induction >>
-rpt strip_tac >- (
- simp[Once $ theorem "e_exec_side_def"]
-) >- (
- simp[Once $ theorem "e_exec_side_def"]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- FULL_SIMP_TAC bool_ss [listTheory.FOLDL]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >- (
-  gvs[copyin_exec_side_thm]
- ) >>
- gvs[] >>
- irule FOLDL_and_member >>
- ‘MEM x26 l’ by (
-  metis_tac[LLOOKUP_MEM]
- ) >>
- metis_tac[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gvs[] >>
- ‘?x. LLOOKUP l x36 = SOME (x,x35)’ by metis_tac[LLOOKUP_MAP_SND] >>
- ‘MEM (x,x35) l’ by (
-  metis_tac[LLOOKUP_MEM]
- ) >>
- ‘(λx_e. e_exec_side uninit_zero e_ctx g_scope_list scope_list (SND x_e)) (x,x35)’ suffices_by gs[] >>
- irule FOLDL_and_member >>
- metis_tac[]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gvs[]
-) >- (
- FULL_SIMP_TAC bool_ss [listTheory.FOLDL]
-) >- (
- simp[Once $ theorem "e_exec_side_def"] >>
- rpt strip_tac >>
- gs[]
-) >>
-simp[Once $ theorem "e_exec_side_def"] >>
-rpt strip_tac >>
-gs[]
-QED
 
 (*************************)
 (** Statement semantics **)
 
-val _ = translate get_e_ctx_def;
 
 (* Assignment *)
 val _ = translate separate_exec_def;
@@ -551,70 +398,10 @@ val _ = translate stmt_exec_cond_def;
 
 (* Block *)
 (* TODO: Fix this hack *)
-val _ = translate init_v_from_tau_cake_def;
-(*
-val _ = translate declare_list_in_fresh_scope_exec'_def;
-*)
-val _ = translate uninit_num_def;
-val _ = translate arb_from_tau_gen_def;
-Theorem arb_from_tau_gen_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!tau.
-arb_from_tau_gen_side uninit tau
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-‘(!tau. (\tau. arb_from_tau_gen_side uninit_zero tau) tau) /\
- (!l. (\l:((string # p4$tau) list). FOLDL (\b x_tau. arb_from_tau_gen_side uninit_zero (SND x_tau) /\ b) T l) l) /\
- (!(x_tau:(string # p4$tau)). (\x_tau. arb_from_tau_gen_side uninit_zero (SND x_tau)) x_tau)’ suffices_by (
- gs[]
-) >>
-irule tau_induction >>
-rpt strip_tac >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def", Once $ definition "uninit_bit_side_def"]
-) >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def"]
-) >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def", Once $ definition "uninit_num_side_def"]
-) >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def"]
-) >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def"] >>
- rpt strip_tac >- (
-  gvs[] >>
-  ‘(λx_tau. arb_from_tau_gen_side uninit_zero (SND x_tau)) (x2,x1)’ suffices_by gs[] >>
-  irule FOLDL_and_member >>
-  metis_tac[]
- ) >- (
-  simp[Once $ definition "uninit_bit_side_def"]
- ) >>
- gvs[] >>
- ‘(λx_tau. arb_from_tau_gen_side uninit_zero (SND x_tau)) (x5,x4)’ suffices_by gs[] >>
- irule FOLDL_and_member >>
- metis_tac[]
-) >- (
- simp[Once $ theorem "arb_from_tau_gen_side_def"] >>
- simp[Once $ definition "uninit_bit_side_def"]
-) >- (
- FULL_SIMP_TAC bool_ss [listTheory.FOLDL]
-) >>
-FULL_SIMP_TAC bool_ss [SND]
-QED
-val _ = translate declare_list_in_fresh_scope_exec_def;
-Theorem declare_list_in_fresh_scope_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!scope.
-declare_list_in_fresh_scope_exec_side uninit scope
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-simp[Once $ definition "declare_list_in_fresh_scope_exec_side_def", arb_from_tau_gen_side_thm]
-QED
-val _ = update_precondition declare_list_in_fresh_scope_exec_side_thm;
+val _ = translate init_from_tau_exec_def;
+val _ = translate init_from_tau_exec_thm;
+val _ = translate declare_list_in_scope_def;
+val _ = translate declare_list_in_fresh_scope_def;
 
 (* Return *)
 
@@ -657,85 +444,22 @@ then around a minute before finishing.
 Total time: 16m52s
 *)
 val _ = translate stmt_exec_def;
-Theorem stmt_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!ctx frame_list ascope g_scope_list status.
-stmt_exec_side uninit ctx (ascope, g_scope_list, frame_list, status)
+
+(* The translator cannot derive the induction principle of stmt_exec: it is shown
+ * here from the one of the HOL definition *)
+Theorem stmt_exec_ind_thm[local]:
+ stmt_exec_ind (:'a)
 Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-strip_tac >>
-Induct >- (
- simp[Once $ theorem "stmt_exec_side_def"]
-) >>
-Induct >> Induct_on ‘p_2’ >> Induct_on ‘p_1’ >> (
-(* Three duplicate cases *)
- Induct_on ‘p_1'’ >- (
-  simp[Once $ theorem "stmt_exec_side_def"]
- ) >>
- Induct >> (rpt strip_tac >> (gvs[])) >- (
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[Once $ theorem "stmt_exec_side_def"]
- ) >- (
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm]
- ) >- (
-  (* Cond *)
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm]
- ) >- (
-  (* Block *)
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[declare_list_in_fresh_scope_exec_side_thm]
- ) >- (
-  (* Return *)
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm]
- ) >- (
-  (* Sequence *)
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  rpt strip_tac >> (gvs[]) >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  rpt strip_tac >> (gvs[]) >>
-  TRY $ qpat_x_assum ‘∀s p_2' ascope g_scope_list status'.
-           stmt_exec_side uninit_zero (x89,x87,x85,x83,x81,x80)
-             (ascope,g_scope_list,[(_,h::x34::x33,p_2')],status')’ (fn thm => assume_tac $ SIMP_RULE std_ss [Once $ theorem "stmt_exec_side_def"] thm) >>
-  TRY $ qpat_x_assum ‘∀s s0 p_2' ascope g_scope_list status'.
-           stmt_exec_side uninit_zero (x89,x87,x85,x83,x81,x80)
-             (ascope,g_scope_list,[(_,h::x34::x33,p_2')],status')’ (fn thm => assume_tac $ SIMP_RULE std_ss [Once $ theorem "stmt_exec_side_def"] thm) >>
-  gs[] >>
-  TRY $ qpat_x_assum ‘∀s p_2' ascope g_scope_list status' x65 x64 x63 x62 x61 x60 x59 x58
-             x57 x56 x55 x54 x53. _’ (fn thm => assume_tac $ Q.SPECL [‘s’, ‘x32::x31’, ‘ascope’, ‘g_scope_list’, ‘status_running’] thm) >>
-  (* funn_ext case *)
-  TRY $ qpat_x_assum ‘∀s s0 p_2' ascope g_scope_list status' x65 x64 x63 x62 x61 x60 x59 x58
-             x57 x56 x55 x54 x53. _’ (fn thm => assume_tac $ Q.SPECL [‘s’, ‘x32::x31’, ‘ascope’, ‘g_scope_list’, ‘status_running’] thm) >>
-  cases_on ‘h’ >> (gs[])
- ) >- (
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm]
- ) >- (
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[e_exec_side_thm]
- ) >- (
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[Once $ theorem "stmt_exec_side_def"] >>
-  simp[Once $ theorem "stmt_exec_side_def"]
- )
-)
+ once_rewrite_tac [fetch "-" "stmt_exec_ind_def"] >>
+ rpt gen_tac >> strip_tac >>
+ ‘∀v v1 v2 v3 v4. P v (v1,v2,v3,v4)’ suffices_by
+  (disch_then (fn th => rpt gen_tac >> rename1 ‘P _ st’ >> PairCases_on ‘st’ >> MATCH_ACCEPT_TAC th)) >>
+ ho_match_mp_tac p4_exec_semTheory.stmt_exec_ind >>
+ rpt strip_tac >>
+ last_x_assum irule >>
+ simp[] >> rpt strip_tac >> gvs[]
 QED
+val _ = update_precondition stmt_exec_ind_thm;
 
 
 (*********************)
@@ -752,41 +476,12 @@ val _ = translate copyout_exec_def;
 
 (* 29s *)
 val _ = translate frames_exec_def;
-Theorem frames_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!ctx frame_list ascope g_scope_list status.
-frames_exec_side uninit ctx (ascope, g_scope_list, frame_list, status)
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-strip_tac >>
-Induct >- (
- simp[Once $ definition "frames_exec_side_def"]
-) >>
-Induct >> Induct_on ‘p_2’ >>
-simp[Once $ definition "frames_exec_side_def"] >>
-simp[stmt_exec_side_thm]
-QED
 
 (********************)
 (** Arch semantics **)
 val _ = translate lookup_block_body_def;
 val _ = translate oLASTN_def;
 
-val _ = translate declare_list_in_scope_exec_def;
-Theorem declare_list_in_scope_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!t_scope scope.
-declare_list_in_scope_exec_side uninit (t_scope,scope)
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-simp[Once $ definition "declare_list_in_scope_exec_side_def", arb_from_tau_gen_side_thm]
-QED
 
 val _ = translate AUPDATE_LIST_def;
 val _ = translate var_star_updates_of_func_map_def;
@@ -798,83 +493,18 @@ val _ = translate set_fin_status_def;
 
 (* 90s *)
 val _ = translate arch_exec_def;
-Theorem arch_exec_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!ctx arch_frame_list ascope g_scope_list status.
-arch_exec_side uninit ctx (ascope, g_scope_list, arch_frame_list, status)
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-strip_tac >>
-Induct >- (
- simp[Once $ definition "arch_exec_side_def"] >>
- simp[frames_exec_side_thm, declare_list_in_scope_exec_side_thm]
-) >>
-Induct >> (
- simp[Once $ definition "arch_exec_side_def"] >>
- simp[frames_exec_side_thm, declare_list_in_scope_exec_side_thm]
-) >>
-simp[Once $ definition "arch_exec_side_def"] >>
-simp[frames_exec_side_thm, declare_list_in_scope_exec_side_thm]
-QED
 
 val _ = translate arch_multi_exec_def;
 val _ = translate arch_multi_exec_total_def;
-Theorem arch_multi_exec_total_side_thm:
-!uninit.
-uninit <> uninit_arb ==>
-!actx arch_frame_list ascope g_scope_list status n.
-arch_multi_exec_total_side uninit actx (ascope, g_scope_list, arch_frame_list, status) n
-Proof
-strip_tac >>
-strip_tac >>
-Cases_on ‘uninit’ >> (gs[]) >>
-strip_tac >>
-Induct_on ‘n’ >> (
- simp[Once $ theorem "arch_multi_exec_total_side_def"]
-) >>
-rpt strip_tac >- (
- gs[arch_exec_side_thm]
-) >>
-simp[Once $ theorem "arch_multi_exec_total_side_def"] >>
-rpt strip_tac >- (
- PairCases_on ‘x1’ >>
- gs[arch_exec_side_thm]
-) >>
-gs[Once $ theorem "arch_multi_exec_total_side_def"] >>
-PairCases_on ‘x1’ >>
-‘arch_exec_side uninit_zero actx
-          ((x10,x11,x12,x13),x14,x15,x16)’ suffices_by (
- rpt strip_tac >>
- res_tac
-) >>
-gs[arch_exec_side_thm]
-QED
 
-(* Note this is the only newly defined function, and the only one used by *)
+(* Note this is the only newly defined function, and the only one used by the
+ * CakeML wrapper: it runs the semantics with the all-false random oracle, which
+ * initialises uninitialised values with zeroes *)
 Definition arch_multi_exec_total_zero_def:
- arch_multi_exec_total_zero actx astate n = arch_multi_exec_total uninit_zero actx astate n
+ arch_multi_exec_total_zero ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):'a actx) astate n =
+  arch_multi_exec_total (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, K F) astate n
 End
 val _ = translate arch_multi_exec_total_zero_def;
-Theorem arch_multi_exec_total_zero_side_thm:
-!actx arch_frame_list ascope g_scope_list status n.
-arch_multi_exec_total_zero_side actx (ascope, g_scope_list, arch_frame_list, status) n
-Proof
-strip_tac >>
-Induct >- (
- simp[Once $ definition "arch_multi_exec_total_zero_side_def"] >>
- simp[arch_multi_exec_total_side_thm]
-) >>
-Induct >> (
- simp[Once $ definition "arch_multi_exec_total_zero_side_def"] >>
- simp[arch_multi_exec_total_side_thm]
-) >>
-simp[Once $ definition "arch_multi_exec_total_zero_side_def"] >>
-simp[arch_multi_exec_total_side_thm]
-QED
-val _ = update_precondition arch_multi_exec_total_zero_side_thm;
 
 (******************************)
 (** Core arch implementation **)
@@ -890,7 +520,16 @@ val _ = translate oTAKE_DROP_def;
 val _ = translate v2w16s'''_def;
 val _ = translate header_entries2v_def;
 val _ = translate v2w16s''_def;
+val _ = translate pad_bits_def;
 val _ = translate get_checksum_incr''_def;
+Theorem get_checksum_incr''_side_thm:
+ !v4 v3. get_checksum_incr''_side v4 v3
+Proof
+rw[fetch "-" "get_checksum_incr''_side_def", fetch "-" "pad_bits_side_def"] >>
+`LENGTH v1 MOD 16 < 16` by simp[] >>
+simp[]
+QED
+val _ = update_precondition get_checksum_incr''_side_thm;
 
 val _ = translate add_with_carry'_def;
 val _ = translate add_ones_complement'_def;

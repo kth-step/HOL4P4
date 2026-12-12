@@ -43,7 +43,7 @@ val strings =
   "encrypt_null", "decrypt_null", "direct_meter", "action_selector",
   "algorithm", "outputWidth", "packet_copy", "inCtrl", "packet",
   "inputPort", "max_index", "CounterArray", "sparse", "increment", "add",
-  "headers"];
+  "headers", "parser_rejected"];
 
 (* As an SML association list *)
 val dict =
@@ -142,9 +142,16 @@ val (tau_in_bit_rand_tm, mk_tau_in_bit_rand, dest_tau_in_bit_rand, is_tau_in_bit
 val (tau_in_bit_fix_tm, mk_tau_in_bit_fix, dest_tau_in_bit_fix, is_tau_in_bit_fix) =
   syntax_fns1 "p4_cake_aux" "tau_in_bit_fix";
 
+(* mlibUseful.coin_flip was removed from HOL4: use an equivalent generator here *)
+local
+ val gen = Random.newgen ()
+in
+ fun coin_flip () = Random.range (0,2) gen = 0
+end;
+
 fun n_coin_flips 0 = []
   | n_coin_flips n =
-   mlibUseful.coin_flip () :: (n_coin_flips (n-1))
+   coin_flip () :: (n_coin_flips (n-1))
 ;
 
 fun bitstring_of_tau_in_list' [] = “[]:bool list”

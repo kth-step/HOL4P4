@@ -1,36 +1,18 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-open arithmeticTheory stringTheory containerTheory pred_setTheory
-     listTheory finite_mapTheory;
+Theory p4_stmt_subject_reduction
+Ancestors
+  arithmetic list p4 p4_aux p4_e_subject_reduction p4_e_progress option ott pair rich_list alist
+Libs
+  simpLib
 
-open p4Lib;
-open blastLib bitstringLib;
-open p4Theory;
-open p4_auxTheory;
-open p4_deterTheory;
-open p4_e_subject_reductionTheory;
-open p4_e_progressTheory;
      
-open bitstringTheory;
-open wordsTheory;
-open optionTheory;
-open sumTheory;
-open stringTheory;
-open ottTheory;  
-open pairTheory;
-open rich_listTheory;
-open arithmeticTheory;
-open alistTheory;
-open numeralTheory;
 
         
      
            
 (*tactics*)
 
-
 fun OPEN_V_TYP_TAC v_term =
 (Q.PAT_X_ASSUM `v_typ v_term t bll` (fn thm => ASSUME_TAC (SIMP_RULE (srw_ss()) [Once v_typ_cases] thm)))
-
 
                
 fun OPEN_EXP_RED_TAC exp_term =
@@ -70,7 +52,6 @@ fun OPEN_LVAL_TYP_TAC lval_term =
 
          
 
-val _ = new_theory "p4_stmt_subject_reduction";
 
     
 (* represent the definition of:
@@ -80,9 +61,9 @@ val _ = new_theory "p4_stmt_subject_reduction";
 
 (* here in t_scopes_consistent we need the same T_e as the caller, in the state's typing it should be the passed version *)
   
-val res_frame_typ_def = Define ‘
-res_frame_typ (order, f, (delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list gscope framel func_map b_func_map t_scope_list_pre =
-∀i. 0 <= i ∧ i < LENGTH framel ⇒
+Definition res_frame_typ_def:
+ res_frame_typ (order, f, (delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list gscope framel func_map b_func_map t_scope_list_pre =
+  ∀i. 0 <= i ∧ i < LENGTH framel ⇒
     ∃stmt_stack f_name local_scope_list passed_gscope passed_delta_b passed_delta_t passed_tslg.   
       EL i framel = (f_name,stmt_stack,local_scope_list) ∧
              order (order_elem_f f_name) (order_elem_f f) ∧ 
@@ -91,17 +72,18 @@ res_frame_typ (order, f, (delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_lis
              t_scopes_consistent (order, f, (delta_g, delta_b, delta_x, delta_t)) (t_scope_list_pre) (t_scope_list_g) (t_scope_list)  ∧               
              frame_typ (passed_tslg,t_scope_list) (order, f_name, (delta_g, passed_delta_b, delta_x, passed_delta_t))
                                                    Prs_n  passed_gscope local_scope_list stmt_stack
-’;
+End
 
 
 
 
 
         
-val sr_stmt_def = Define `
+Definition sr_stmt_def:
  sr_stmt (stmt) (ty:'a itself) =
-∀ stmtl ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n
-apply_table_f ext_map func_map b_func_map pars_map tbl_map.
+ ∀ stmtl ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status'
+  t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n
+  apply_table_f ext_map func_map b_func_map pars_map tbl_map.
       
        (c = ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ) ∧
                         
@@ -118,44 +100,46 @@ apply_table_f ext_map func_map b_func_map pars_map tbl_map.
        (∃ t_scope_list''  .
           LENGTH t_scope_list'' = (LENGTH stmtl - LENGTH [stmt]) ∧
         frame_typ  ( t_scope_list_g  ,  t_scope_list''++t_scope_list ) T_e Prs_n  gscope' scopest' stmtl)
-`;
+End
 
 
 
         
 
-val fr_len_exp_def = Define `
-fr_len_exp (e) (ty:'a itself) =
-     ∀ e' gscope (scopest:scope list) framel  (c:'a ctx).
-       e_red c gscope scopest e e' framel ⇒
-       ((LENGTH framel = 1 ∧ ∃f_called stmt_called copied_in_scope. framel = [(f_called,[stmt_called],copied_in_scope)]) ∨
-        (LENGTH framel = 0))
-`;
+Definition fr_len_exp_def:
+ fr_len_exp e (ty:'a itself) =
+  ∀e' gscope (scopest:scope list) framel i_opt (c:'a ectx).
+   e_red c gscope scopest e e' (framel, i_opt) ⇒
+    ((LENGTH framel = 1 ∧ ∃f_called stmt_called copied_in_scope. framel = [(f_called,[stmt_called],copied_in_scope)]) ∨
+    (LENGTH framel = 0))
+End
 
 
 
-val fr_len_exp_list_def = Define `
+Definition fr_len_exp_list_def:
  fr_len_exp_list (l : e list) (ty:'a itself) = 
-       ∀(e : e). MEM e l ==> fr_len_exp (e) (ty:'a itself)
-`;
+  ∀(e : e). MEM e l ==> fr_len_exp (e) (ty:'a itself)
+End
 
 
-val fr_len_strexp_list_def = Define `
-    fr_len_strexp_list (l : (string#e) list) (ty:'a itself) =
-      ∀ (e:e) . MEM e (SND (UNZIP l)) ==> fr_len_exp(e) (ty:'a itself)
-`;
+Definition fr_len_strexp_list_def:
+ fr_len_strexp_list (l : (string#e) list) (ty:'a itself) =
+  ∀ (e:e) . MEM e (SND (UNZIP l)) ==> fr_len_exp(e) (ty:'a itself)
+End
 
 
-val fr_len_strexp_tup_def = Define ` 
-                                   fr_len_strexp_tup (tup : (string#e)) (ty:'a itself) =
-                                   fr_len_exp ((SND tup)) (ty:'a itself)
-`;
+Definition fr_len_strexp_tup_def:
+ fr_len_strexp_tup (tup : (string#e)) (ty:'a itself) =
+  fr_len_exp ((SND tup)) (ty:'a itself)
+End
 
 
 
-fun FR_LEN_IND_CASE exp = OPEN_EXP_RED_TAC (exp) >>
-                          gvs[] >>
-                          METIS_TAC[]
+fun FR_LEN_IND_CASE exp =
+ OPEN_EXP_RED_TAC (exp) >>
+ gvs[] >>
+ metis_tac[]
+;
         
 (* The expression reduction can create a frame of length 1 or nothing [] *)      
 Theorem fr_len_from_e_theorem:
@@ -166,7 +150,7 @@ Theorem fr_len_from_e_theorem:
 (! tup. fr_len_strexp_tup tup ty)
 Proof
 STRIP_TAC >>   
-Induct >>
+Mutual.MUTUAL_INDUCT_TAC e_mutual_induction >>
 fs[fr_len_exp_def] >>
 REPEAT STRIP_TAC >| [
  fs[Once e_sem_cases]
@@ -238,34 +222,38 @@ REPEAT STRIP_TAC >| [
  RES_TAC >>
  gvs[]
  ,
- fs[fr_len_strexp_list_def]
- ,
-
- fs[fr_len_strexp_list_def, fr_len_strexp_tup_def] >>
- REPEAT STRIP_TAC >>
- PairCases_on ‘tup’ >> gvs[] >> gvs[]
- ,       
- fs[fr_len_strexp_tup_def, fr_len_exp_def] >>
- gvs[]
+ fs[Once e_sem_cases]
  ,
  fs[fr_len_exp_list_def]
  ,
+
  fs[fr_len_exp_list_def] >>
  REPEAT STRIP_TAC >>
  gvs[] >>
  gvs[fr_len_exp_def] >>
  rfs[]
+ ,
+ fs[fr_len_strexp_list_def]
+ ,
+ fs[fr_len_strexp_list_def, fr_len_strexp_tup_def] >>
+ REPEAT STRIP_TAC >>
+ PairCases_on ‘tup’ >> gvs[] >> gvs[]
+ ,
+ fs[fr_len_strexp_tup_def, fr_len_exp_def] >>
+ gvs[]
 ]   
 QED
 
 
-fun FR_LEN_STMT_IND_CASE stm =  OPEN_STMT_RED_TAC stm >>
-                           gvs[] >>
-                           ASSUME_TAC fr_len_from_e_theorem >>
-                           FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`])) >>
-                           LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e`])) >>                  
-                           fs[fr_len_exp_def] >> gvs[] >>
-                           RES_TAC >> gvs[]        
+fun FR_LEN_STMT_IND_CASE stm =
+ OPEN_STMT_RED_TAC stm >>
+ gvs[] >>
+ ASSUME_TAC fr_len_from_e_theorem >>
+ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`])) >>
+ LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e`])) >>
+ fs[fr_len_exp_def] >> gvs[] >>
+ RES_TAC >> gvs[]
+;
 
 (* the statement reduction can create a framel of length 1 or 0 *)
 Theorem fr_len_from_a_frame_theorem:
@@ -292,13 +280,6 @@ STRIP_TAC >| [
  RES_TAC >>
  gvs[]
  ,
- (*FR_LEN_STMT_IND_CASE “stmt_verify e e0” >>
- gvs[] >>
- ASSUME_TAC fr_len_from_e_theorem >>
- FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`])) >>
- fs[fr_len_exp_def] >> gvs[] >>
- RES_TAC >> gvs[]
- ,*)
  FR_LEN_STMT_IND_CASE “stmt_trans e” 
  ,
  OPEN_STMT_RED_TAC “stmt_app s l” >>
@@ -314,8 +295,8 @@ QED
 
       
 (* NOTE that in the res_frame, we take the previous T_e to calculate the new T_e *)
-val frame_typ_imp_res_frame_single = prove (
-  “ ∀  Prs_n gscope t_scope_list_g t_scope_list_fr f_called copied_in_scope
+Theorem frame_typ_imp_res_frame_single[local]:
+∀  Prs_n gscope t_scope_list_g t_scope_list_fr f_called copied_in_scope
        stmt_called func_map b_func_map passed_gscope passed_delta_b
        passed_delta_t passed_tslg order delta_g delta_b delta_x delta_t f t_scope_list.
       order (order_elem_f f_called) (order_elem_f f) ∧        
@@ -332,15 +313,15 @@ t_scopes_consistent (order,f,delta_g,delta_b,delta_x,delta_t)
       ⇒
                 
 res_frame_typ (order,f,delta_g,delta_b,delta_x,delta_t) Prs_n t_scope_list_g t_scope_list_fr gscope
-          [(f_called,[stmt_called],copied_in_scope)] func_map b_func_map t_scope_list”,
-
+          [(f_called,[stmt_called],copied_in_scope)] func_map b_func_map t_scope_list
+Proof
 fs[res_frame_typ_def] >>
 REPEAT STRIP_TAC >>
 ‘i=0’ by fs[] >>       
 fs[Once EL] >>
 Q.EXISTS_TAC ‘Prs_n’ >>              
-gvs[] 
-);
+gvs[]
+QED
 
       
 
@@ -395,12 +376,14 @@ fun ASSUME_SR_EXP_FOR e =  ASSUME_TAC SR_e >>
                            PAT_ASSUM ``∀e. sr_exp e ty`` ( STRIP_ASSUME_TAC o (Q.SPECL [e])) >>
                            fs[sr_exp_def]
 
-                          
+(*
+(‘e''’,‘(t_tau tau')’,‘b’)
+*)        
 fun INST_SR_EXP_FOR (e', tau, b) = FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [e', ‘gscope’, ‘scopest’,
-                          ‘[(f_called,[stmt_called],copied_in_scope)]’, ‘t_scope_list’, ‘t_scope_list_g’,
+                          ‘[(f_called,[stmt_called],copied_in_scope)]’, ‘i_opt’, ‘t_scope_list’, ‘t_scope_list_g’,
                           tau,b, ‘order’,‘delta_g’,‘delta_b’, ‘delta_t’,‘delta_x’,‘f’,‘f_called’,
                           ‘stmt_called’,‘copied_in_scope’, ‘Prs_n’ ,‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’,
-                          ‘pars_map’, ‘tbl_map’])) >>
+                          ‘pars_map’, ‘tbl_map'’, ‘get_oracle_index ascope’, ‘random_oracle’])) >>
                           gvs[]
                                                                
 
@@ -408,7 +391,7 @@ fun INST_SR_EXP_FOR (e', tau, b) = FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [e
 
                                                                
 (* here we know that also the frame we create and trying to type is empty*)
-val SR_stmt_newframe = prove (“
+Theorem SR_stmt_newframe[local]:
 ∀ stmt stmtl ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e
    (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n apply_table_f ext_map func_map b_func_map pars_map tbl_map.
       
@@ -418,31 +401,32 @@ val SR_stmt_newframe = prove (“
        (frame_typ  ( t_scope_list_g  ,  t_scope_list ) T_e Prs_n  gscope scopest [stmt] ) ∧
        (stmt_red c ( ascope ,  gscope  ,           [ (f, [stmt], scopest )] , status)
                    ( ascope',  gscope' , framel ++ [ (f, stmtl , scopest')] , status')) ⇒
-       (∃ t_scope_list'. res_frame_typ (order,f,(delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list' gscope framel func_map b_func_map t_scope_list) ”,
-
-                                  
+       (∃ t_scope_list'. res_frame_typ (order,f,(delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list' gscope framel func_map b_func_map t_scope_list)
+Proof
 Induct >>
 REPEAT STRIP_TAC >| [
  fs[Once stmt_sem_cases]
  ,
  (** assignment case **)   
  (* we know that the length of the frame framel is either 0 or one from :*)
- IMP_RES_TAC fr_len_from_a_frame_theorem >|[      
+ IMP_RES_TAC fr_len_from_a_frame_theorem >| [
    (* if 1, then we also know that e made a reduction*)
    OPEN_ANY_STMT_RED_TAC >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
         
    (* we also know that e is well typed from frame typ *)  
-   EXP_IS_WT_IN_FRAME_TAC “[stmt_ass l e]” >>     
+   EXP_IS_WT_IN_FRAME_TAC “[stmt_ass l e]” >>
             
    (* from sr we know that this frame is well typed, we need to know the
       typing scope for the body *)    
    ASSUME_SR_EXP_FOR ‘e’ >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR_EXP_FOR (‘e''’,‘(t_tau tau')’,‘b’) >>
    gvs[type_frame_tsl_def] >>
                    
    qexistsl_tac [‘t_scope_list_fr’] >>
-   drule  frame_typ_imp_res_frame_single >> gvs[]                 
+   drule  frame_typ_imp_res_frame_single >> gvs[]
    ,
    fs[res_frame_typ_def]
    ]
@@ -457,7 +441,9 @@ REPEAT STRIP_TAC >| [
             
    ASSUME_SR_EXP_FOR ‘e’ >>
    INST_SR_EXP_FOR (‘e''’,‘(t_tau tau_bool)’,‘b’) >>
-   gvs[type_frame_tsl_def] >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+   gvs[type_frame_tsl_def, get_ectx_def] >>
                      
    qexistsl_tac [‘t_scope_list_fr’] >>
    drule frame_typ_imp_res_frame_single >> gvs[]                 
@@ -478,7 +464,9 @@ REPEAT STRIP_TAC >| [
    
    ASSUME_SR_EXP_FOR ‘e’ >>
    INST_SR_EXP_FOR (‘e''’,‘(t_tau tau')’,‘b’) >>
-   gvs[type_frame_tsl_def] >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>   
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+   gvs[type_frame_tsl_def, get_ectx_def] >>
                            
    qexistsl_tac [‘t_scope_list_fr’] >>
    drule frame_typ_imp_res_frame_single >> gvs[]                 
@@ -491,14 +479,6 @@ REPEAT STRIP_TAC >| [
  IMP_RES_TAC fr_len_from_a_frame_theorem >| [
    OPEN_ANY_STMT_RED_TAC >>
    gvs[] >>
-
-   (* use IH *)
-   LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘stmt_stack' ⧺ [stmt1']’, ‘ascope’, ‘ascope'’, ‘gscope’, ‘gscope'’,
-                                   ‘scopest’, ‘scopest'’,‘[(f_called,[stmt_called],copied_in_scope)]’,‘status_running’,
-                                   ‘status_running’,‘t_scope_list’,‘t_scope_list_g’, ‘order’,‘delta_g’,‘delta_b’,
-                                   ‘delta_t’,‘delta_x’,‘f’,‘Prs_n’])) >> gvs[] >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
-
                  
    (* we know that [stmt] is well typed from frame_typ*)
    subgoal ‘frame_typ (t_scope_list_g,t_scope_list)
@@ -517,9 +497,10 @@ REPEAT STRIP_TAC >| [
        REPEAT STRIP_TAC >>             
        ‘i=0’ by fs[] >>       
        fs[Once EL]  ) >>
-          
+
+   qpat_x_assum ‘!stmtl'. _’ (fn thm => irule thm) >>
    gvs[] >>
-   srw_tac [SatisfySimps.SATISFY_ss][]          
+   metis_tac[]        
    ,
    fs[res_frame_typ_def]                
    ]
@@ -528,21 +509,23 @@ REPEAT STRIP_TAC >| [
  (** statement trans **)
  IMP_RES_TAC fr_len_from_a_frame_theorem >| [
    OPEN_ANY_STMT_RED_TAC >> gvs[] >>
-   EXP_IS_WT_IN_FRAME_TAC “[stmt_trans e]” >>     
+   EXP_IS_WT_IN_FRAME_TAC “[stmt_trans e]” >>
    ASSUME_SR_EXP_FOR ‘e’ >>
    INST_SR_EXP_FOR (‘e''’,‘t_string_names_a x_list’,‘b’) >>
-   gvs[type_frame_tsl_def] >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+   gvs[type_frame_tsl_def, get_ectx_def] >>
    qexistsl_tac [‘t_scope_list_fr’] >>
-   drule frame_typ_imp_res_frame_single >> gvs[]  
+   drule frame_typ_imp_res_frame_single >> gvs[]
    ,
-   fs[res_frame_typ_def]             
+   fs[res_frame_typ_def]
   ]
  ,
  (* statement apply s l *)
  IMP_RES_TAC fr_len_from_a_frame_theorem >| [
    OPEN_ANY_STMT_RED_TAC >>
    gvs[] >>
-   EXP_IS_WT_IN_FRAME_TAC “[stmt_app s l]” >>     
+   EXP_IS_WT_IN_FRAME_TAC “[stmt_app s l]” >>
 
    (* we know that i is indeed less than the list *)
    subgoal ‘i < LENGTH e_tau_b_list’ >- (
@@ -555,39 +538,33 @@ REPEAT STRIP_TAC >| [
    ASSUME_SR_EXP_FOR ‘(EL i (MAP (λ(e_,e'_). e_) (e_e'_list : (e # e) list)))’ >>
    INST_SR_EXP_FOR (‘e'’,‘(t_tau (EL i (MAP (λ(e_,tau_,b_). tau_) (e_tau_b_list: (e # tau # bool) list))))’,
                    ‘(EL i (MAP (λ(e_,tau_,b_). b_) (e_tau_b_list : (e # tau # bool) list)))’) >>
-   gvs[type_frame_tsl_def] >>    
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+   gvs[type_frame_tsl_def, get_ectx_def] >> 
    qexistsl_tac [‘t_scope_list_fr’] >>
-   drule frame_typ_imp_res_frame_single >> gvs[]  
+   drule frame_typ_imp_res_frame_single >> gvs[]
    ,
    fs[res_frame_typ_def]
    ]
  ,
-(* statement extern would never create a frame *)
+ (* statement extern would never create a frame *)
  OPEN_ANY_STMT_RED_TAC >>
  gvs[] >>
  fs[res_frame_typ_def]   
   ]
-       
-);
-
-
-
-(*
-EVAL “declare_list_in_fresh_scope [(varn_name "x",tau_bot)]”
-EVAL “ type_scopes_list [[(varn_name "x",v_bot,NONE)]] [[(varn_name "x",tau_bot)]] ”
-*)
+QED
 
 
 
 
 
-val tsl_singletone_exsists = prove (“
- ∀ scopest ts .        
+Theorem tsl_singletone_exists[local]:
+∀ scopest ts .        
  type_scopes_list scopest [ts] ⇒
  (LENGTH scopest = 1 ∧ ∃ sc . scopest  = [sc] ∧
  type_scopes_list [sc] [ts] )
-                                               ”,
- REPEAT GEN_TAC >>
+Proof
+REPEAT GEN_TAC >>
  STRIP_TAC >>
            
  IMP_RES_TAC type_scopes_list_LENGTH >>
@@ -596,31 +573,30 @@ val tsl_singletone_exsists = prove (“
 
  fs[type_scopes_list_def] >>
  gvs[similarl_def]
-);
+QED
         
 
 
 
-val similar_normalize2 = prove ( ``
+Theorem similar_normalize2[local]:
 ∀ R l l' h h'.
        similar R (h::l) (h'::l') ⇔
        similar R [h] [h'] ∧
-       similar R l l'``,
-
+       similar R l l'
+Proof
 REPEAT STRIP_TAC >>
 fs[similar_def]
-);
+QED
 
 
 
-val similar_ext_out_scope_lemma = prove (“
+Theorem similar_ext_out_scope_lemma[local]:
 ∀ sc sc' varnl varnl' tl.
 similar (λsi so. SND si = SND so) sc sc' ∧
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc' (ZIP (varnl,tl)) ∧
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc (ZIP (varnl',tl)) ⇒
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc' (ZIP (varnl',tl))
-
-                                     ”,
+Proof
 reverse (               
 Induct_on ‘sc’ >>
 Induct_on ‘sc'’ >>
@@ -649,18 +625,17 @@ gvs[similar_def] >>
  TRY(PairCases_on ‘y’) >>
  fsrw_tac [][LENGTH_ZIP_MIN] >>
  rfs[ZIP_def]
-);
+QED
 
                                         
 
-val similar_ext_out_scope_lemma2 = prove (“
+Theorem similar_ext_out_scope_lemma2[local]:
 ∀ sc sc' varnl varnl' tl.
 similar (λsi so. SND si = SND so ∧ SND si = NONE) sc sc' ∧
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc' (ZIP (varnl,tl)) ∧
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc (ZIP (varnl',tl)) ⇒
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc' (ZIP (varnl',tl))
-
-                                     ”,
+Proof
 reverse (               
 Induct_on ‘sc’ >>
 Induct_on ‘sc'’ >>
@@ -689,46 +664,47 @@ gvs[similar_def] >>
  TRY(PairCases_on ‘y’) >>
  fsrw_tac [][LENGTH_ZIP_MIN] >>
  rfs[ZIP_def]
-);
+QED
         
 
 
            
 
-val typ_ext_out_scope_lemma = prove (“
+Theorem typ_ext_out_scope_lemma[local]:
 ∀ sc sc' tl varnl varnl'.
 ext_sc_same_as_input [sc] [sc'] ∧
 type_scopes_list [sc'] [ZIP (varnl, tl)] ∧
 type_scopes_list [sc]  [ZIP(varnl', tl)] ⇒
-type_scopes_list [sc'] [ZIP(varnl', tl)] ”,
+type_scopes_list [sc'] [ZIP(varnl', tl)]
+Proof
 REPEAT STRIP_TAC >>
 gvs[ext_sc_same_as_input_def] >>
 gvs[type_scopes_list_def] >>
 gvs[similarl_def] >>
 IMP_RES_TAC similar_ext_out_scope_lemma
-);
+QED
 
 
-val ext_sc_same_as_input_LENGTH = prove (“
+Theorem ext_sc_same_as_input_LENGTH[local]:
 ∀ scopest tsl .
 ext_sc_same_as_input scopest tsl ⇒
-LENGTH scopest =  LENGTH tsl”,
-
+LENGTH scopest =  LENGTH tsl
+Proof
 gvs[ext_sc_same_as_input_def] >>
 fs[type_scopes_list_def, similarl_def, similar_def] >>
 REPEAT STRIP_TAC >>
 IMP_RES_TAC LIST_REL_LENGTH
-);
+QED
 
 
-val LOL_ext_sc_same_as_input = prove (“
+Theorem LOL_ext_sc_same_as_input[local]:
 ∀ sc outsc tsc'  tsc lol.        
   ext_sc_same_as_input [outsc] [sc] ∧
   MAP (λx. SND (SND x)) tsc' = lol ∧
 type_scopes_list [sc] [tsc'] ∧
 type_scopes_list [outsc] [tsc] ⇒
-MAP (λx. SND (SND x)) tsc = lol ”,
-
+MAP (λx. SND (SND x)) tsc = lol
+Proof
 gvs[type_scopes_list_def]>>
 gvs[ext_sc_same_as_input_def] >>
 gvs[similarl_def] >>
@@ -747,24 +723,24 @@ Induct_on ‘tsc’) >- (
   gvs[similar_def] >>
 METIS_TAC []) >>
 gvs[similar_def]
-);
+QED
 
 
 
 
 
-val map_lemma_local_tmp = prove (“
+Theorem map_lemma_local_tmp[local]:
 ∀ txdl lol .
 MAP (λx. SND (SND x))
           (ZIP
              (mk_varn (MAP (λx. FST (SND x)) txdl),
               ZIP (MAP FST txdl,MAP (λtxd. lol) txdl))) =
-        MAP (λtxd. lol) txdl ”,
-
+        MAP (λtxd. lol) txdl
+Proof
 Induct >>
 REPEAT STRIP_TAC >>
 gvs[mk_varn_def]
-);
+QED
 
 
 
@@ -779,12 +755,12 @@ gvs[mk_varn_def]
         
 
         
-val typ_scope_list_ext_out_scope_lemma = prove (
-  “ ∀ f apply_table_f ext_map func_map b_func_map pars_map tbl_map
+Theorem typ_scope_list_ext_out_scope_lemma[local]:
+∀ f apply_table_f ext_map func_map b_func_map pars_map tbl_map set_oracle_index get_oracle_index random_oracle
     order tslg delta_g delta_b delta_x ascope ascope'
           gscope scopest  scopest' v ext_fun tsl tau txdl delta_t Prs_n.
           
-WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)
+WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,get_oracle_index,set_oracle_index,random_oracle)
      order tslg delta_g delta_b delta_x delta_t Prs_n ∧
 SOME (txdl,tau) = t_lookup_funn f delta_g delta_b delta_x ∧
 args_t_same (MAP FST txdl) tsl ∧    
@@ -793,8 +769,8 @@ type_scopes_list gscope tslg ∧
 star_not_in_sl scopest ∧
 SOME ext_fun = lookup_ext_fun f ext_map ∧
 SOME (ascope',scopest',v) = ext_fun (ascope,gscope,scopest) ⇒
-   (type_scopes_list scopest' tsl ∧ star_not_in_sl scopest')”,                
-                     
+   (type_scopes_list scopest' tsl ∧ star_not_in_sl scopest')
+Proof
 Cases_on ‘f’ >>
 fs[lookup_ext_fun_def] >>
 REPEAT GEN_TAC >>
@@ -822,51 +798,8 @@ STRIP_TAC  >| [
  Cases_on ‘ext_fun (ascope,gscope,scopest)’ >> gvs[] >>
 
  (* the output scope sc is only of length 1*)
- IMP_RES_TAC tsl_singletone_exsists >>
- gvs[] 
-
-(*
- (* show that txdl and txdl ' are the same *) 
- IMP_RES_TAC t_lookup_funn_ext_lemma >>                  
- FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`delta_g`, `delta_b`])) >>
- gvs[] >>
- Cases_on ‘t_lookup_funn (funn_inst s) delta_g delta_b delta_x’ >> gvs[] >>
-          
- (* we know that the scopest (initial one) must be of size 1 *)
- IMP_RES_TAC ext_sc_same_as_input_LENGTH >>
- (*‘LENGTH scopest = 1’ by gvs[] >>
- ‘∃ outsc. scopest = [outsc]’ by  fs[quantHeuristicsTheory.LIST_LENGTH_1] >>
-
- (* same for the typing scope*)
- ‘LENGTH tsl = 1’ by (IMP_RES_TAC type_scopes_list_LENGTH >>   gvs[]) >>
- ‘∃ tsc. tsl = [tsc]’ by  fs[quantHeuristicsTheory.LIST_LENGTH_1] >>
- gvs[] >>
- *)
-
- fs[args_t_same_def, same_dir_x_def] >> 
- gvs[mk_tscope_def] >>
- srw_tac [] [] >>
-     
- (* we know that ts contains the same types as the input*)
- subgoal ‘  [tsc] = [ZIP (MAP FST tsc ,ZIP(MAP (λ(t,x,d). t)  txdl, MAP (λtxd. lol) txdl ))]’ >-
-  ( gvs[ELIM_UNCURRY, map_fst_EQ ] >>
-                      
-    ASSUME_TAC LOL_ext_sc_same_as_input >>
-    FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘sc’, ‘outsc’,
-                                                ‘ZIP (mk_varn (MAP (λx. FST (SND x)) (txdl : (tau # string # d) list)),
-                                                      ZIP (MAP FST (txdl : (tau # string # d) list),
-                                                           MAP (λtxd. lol) txdl ))’,
-                                                ‘tsc’, ‘MAP (λtxd. lol) (txdl : (tau # string # d) list)’])) >>
-   gvs[] >>
-   METIS_TAC [ZIP_tri_id1, map_lemma_local_tmp ]    
-  ) >>
-                 
- IMP_RES_TAC typ_ext_out_scope_lemma >>
- rfs[] >>
-     
- LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`MAP FST (tsc : (varn # tau) list)`])) >>
- srw_tac [][] >>    
- METIS_TAC [] *)
+ IMP_RES_TAC tsl_singletone_exists >>
+ gvs[]
  ,
         
  (*ext methods *)
@@ -885,53 +818,9 @@ STRIP_TAC  >| [
                                     
  FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ascope`, `gscope`, ‘scopest’])) >>
  gvs[] >>
- Cases_on ‘ext_fun (ascope,gscope,scopest)’ >> gvs[] 
-(*
- IMP_RES_TAC tsl_singletone_exsists >>
- gvs[] >>
-            
- IMP_RES_TAC t_lookup_funn_ext_lemma >>                  
- FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`delta_g`, `delta_b`])) >>
- gvs[] >>
- Cases_on ‘t_lookup_funn (funn_ext s s0) delta_g delta_b delta_x’ >> gvs[] >>
-          
-  (* we know that the scopest (initial one) must be of size 1 *)
- IMP_RES_TAC ext_sc_same_as_input_LENGTH >>
- ‘LENGTH scopest = 1’ by gvs[] >>
- ‘∃ outsc. scopest = [outsc]’ by  fs[quantHeuristicsTheory.LIST_LENGTH_1] >>
-
- (* same for the typing scope*)
- ‘LENGTH tsl = 1’ by (IMP_RES_TAC type_scopes_list_LENGTH >>   gvs[]) >>
- ‘∃ tsc. tsl = [tsc]’ by  fs[quantHeuristicsTheory.LIST_LENGTH_1] >>
-  gvs[] >>
-
-
-  fs[args_t_same_def, same_dir_x_def] >> 
-  gvs[mk_tscope_def] >>
-  srw_tac [] [] >>
-
- (* we know that ts contains the same types as the input*)
- subgoal ‘  [tsc] = [ZIP (MAP FST tsc ,ZIP(MAP (λ(t,x,d). t)  txdl, MAP (λtxd. lol) txdl ))]’ >-
-  ( gvs[ELIM_UNCURRY, map_fst_EQ ] >>
-                      
-    ASSUME_TAC LOL_ext_sc_same_as_input >>
-    FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘sc’, ‘outsc’,
-                                                ‘ZIP (mk_varn (MAP (λx. FST (SND x)) (txdl : (tau # string # d) list)),
-                                                      ZIP (MAP FST (txdl : (tau # string # d) list),
-                                                           MAP (λtxd. lol) txdl))’,
-                                                ‘tsc’, ‘MAP (λtxd. lol) (txdl : (tau # string # d) list)’])) >>
-   gvs[] >>
-   METIS_TAC [ZIP_tri_id1, map_lemma_local_tmp ]     
-  ) >>
-                 
- IMP_RES_TAC typ_ext_out_scope_lemma >>
- rfs[] >>
-     
- LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`MAP FST (tsc : (varn # tau) list)`])) >>
- srw_tac [][] >>    
- METIS_TAC []    *)     
+ Cases_on ‘ext_fun (ascope,gscope,scopest)’ >> gvs[]
   ]
-);
+QED
                 
 
 
@@ -942,8 +831,10 @@ STRIP_TAC  >| [
 
             
 
-val directionless_lval_f = prove (“∀ dl.
-is_directionless (dl) ⇒ out_is_lval (dl) (MAP (λd. F) dl)”,
+Theorem directionless_lval_f[local]:
+∀ dl.
+is_directionless (dl) ⇒ out_is_lval (dl) (MAP (λd. F) dl)
+Proof
 Induct >>
 gvs[is_d_out_def, out_is_lval_def] >>                                     
 REPEAT STRIP_TAC >>
@@ -960,7 +851,7 @@ fs[Once EL_compute] >> Cases_on ‘i=0’ >> gvs[EL_CONS] >| [
    `~ (i ≤ 1)` by fs[] >>
   gvs[] >>
   fs[GSYM EL] >> fs[ADD1] (* TODO add this everywherre i needed to show something about the tail*) ]
-);     
+QED
 
 
 
@@ -1074,7 +965,7 @@ Theorem v_typ_always_lval:
 ∀ v tau b.
 v_typ v tau  b ⇒ (b = F)
 Proof
-Induct >>
+Mutual.MUTUAL_INDUCT_TAC v_mutual_induction >>
 gvs[Once v_typ_cases, clause_name_def]
 QED
 
@@ -1158,29 +1049,17 @@ QED
 
 
            
-Theorem LENGTH_imp_NULL:
- ∀ l1 l2 .          
-LENGTH l1 = LENGTH l2 ⇒
-(¬NULL l1 = ¬NULL l2)
-Proof
-Induct >> Induct_on ‘l2’ >> gvs[NULL]
-QED
 
 
-
-
-
-
-
-
-val map_tmp_lemma = prove (“
+Theorem map_tmp_lemma[local]:
 ∀ (l: (x#v#tau) list ) l' .       
 MAP (λ(x_,v_,tau_). (x_,tau_)) l' = MAP (λ(x_,v_,tau_). (x_,tau_)) l
 ⇔
 (MAP (λ(x_,v_,tau_). (x_)) l' = MAP (λ(x_,v_,tau_). (x_)) l
  ∧
 MAP (λ(x_,v_,tau_). (tau_)) l' = MAP (λ(x_,v_,tau_). (tau_)) l
-)  ”,
+)
+Proof
 Induct_on `l` >>
 Induct_on `l'` >>
 FULL_SIMP_TAC list_ss [] >>
@@ -1189,42 +1068,42 @@ PairCases_on `h` >>
 PairCases_on `h'` >>
 REV_FULL_SIMP_TAC list_ss [] >>
 METIS_TAC []
-);
+QED
 
 
         
 (* this property is applied only on the base type. It does not include the parer names*)
-val deter_v_typed_def = Define `
- deter_v_typed (v:v) (ty:'a itself) =
+Definition deter_v_typed_def:
+deter_v_typed (v:v) (ty:'a itself) =
  ∀ tau tau'.           
 v_typ v (t_tau tau) F  ∧
 v_typ v (t_tau tau') F  ⇒
 tau = tau'
-`;
+End
 
 
-val deter_svl_typed_def = Define `
- deter_svl_typed (svl: (string # v) list ) (ty:'a itself) =
+Definition deter_svl_typed_def:
+deter_svl_typed (svl: (string # v) list ) (ty:'a itself) =
    !  (v:v) . MEM v (SND (UNZIP svl)) ==> deter_v_typed (v) (ty:'a itself)
-`;
+End
 
-val deter_sv_tup_typed_def = Define `
- deter_sv_tup_typed (tup : (string#v) ) (ty:'a itself) =
+Definition deter_sv_tup_typed_def:
+deter_sv_tup_typed (tup : (string#v) ) (ty:'a itself) =
      deter_v_typed ((SND tup)) (ty:'a itself)
-`;
+End
 
 
 
-val EL_MEM_2 = prove (“
+Theorem EL_MEM_2[local]:
 ∀l x.
 x < LENGTH l ⇒  
 MEM (EL x (MAP (λ(a,b,c). a) l)) (MAP (λ(a,b,c). a) l) ∧
 MEM (EL x (MAP (λ(a,b,c). b) l)) (MAP (λ(a,b,c). b) l) ∧
-MEM (EL x (MAP (λ(a,b,c). c) l)) (MAP (λ(a,b,c). c) l) ”,       
-
+MEM (EL x (MAP (λ(a,b,c). c) l)) (MAP (λ(a,b,c). c) l)
+Proof
 REPEAT STRIP_TAC >>        
-rfs[EL_MEM] 
-);
+rfs[EL_MEM]
+QED
 
 
 
@@ -1238,10 +1117,12 @@ Theorem v_typ_deter:
 Proof
   
 STRIP_TAC >>
-Induct >>
+Mutual.MUTUAL_INDUCT_TAC v_mutual_induction >>
 fs[deter_v_typed_def] >> 
 REPEAT STRIP_TAC >| [
  (* all goals but not the struct and headers*)       
+ fs[Once v_typ_cases]
+ ,
  fs[Once v_typ_cases]
  ,
  fs[Once v_typ_cases]
@@ -1488,16 +1369,16 @@ QED
 
 
 
-val lookup_same_in_topmost_lemma = prove (“
+Theorem lookup_same_in_topmost_lemma[local]:
 ∀ sl varn n scope v' x.      
 find_topmost_map sl (varn) = SOME (n,scope) ∧
 ALOOKUP scope (varn) = SOME (v',x) ⇒     
-lookup_map sl (varn) = SOME (v',x)  ”,                                 
-
+lookup_map sl (varn) = SOME (v',x)
+Proof
 REPEAT STRIP_TAC >>                                                                          
 gvs[lookup_map_def] >>
 gvs[topmost_map_def]
-);   
+QED
 
 
                      
@@ -1720,11 +1601,12 @@ EVAL “oDROP 0 [b;c]”
 
 
 
-val oDROP_l_2 = prove (“
+Theorem oDROP_l_2[local]:
 ∀ l i gl.
   LENGTH l > 1 ∧ i = (LENGTH l − 2) ∧
   SOME gl = oDROP i l ⇒
-  LENGTH gl = 2 ” ,
+  LENGTH gl = 2
+Proof
 Induct >>            
 Induct_on ‘i’ >>
 
@@ -1735,15 +1617,15 @@ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`gl`])) >> gvs[] >>
 
 ‘i = LENGTH l − 2’ by gvs[] >>
 fs[]
-);     
+QED
 
 
-val oTAKE_l_2 = prove (“
+Theorem oTAKE_l_2[local]:
 ∀ l i scl.
   LENGTH l > 0 ∧ i = (LENGTH l − 2)  ∧
   SOME scl = oTAKE i l ⇒
-  LENGTH scl = LENGTH l − 2”,
-
+  LENGTH scl = LENGTH l − 2
+Proof
 Induct >>            
 Induct_on ‘i’ >>
 
@@ -1757,23 +1639,23 @@ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`x`])) >> gvs[] >>
             
 ‘i = LENGTH l − 2’ by gvs[] >>
 fs[]
-);                          
+QED
 
 
 
      
-val separate_LENGTH = prove (“
+Theorem separate_LENGTH[local]:
 ∀ l gl scl.
   LENGTH l > 1 ∧ (SOME gl,SOME scl) = separate l ⇒
-  LENGTH gl = 2 ∧ LENGTH scl = LENGTH l - 2 ”,
-                             
+  LENGTH gl = 2 ∧ LENGTH scl = LENGTH l - 2
+Proof
 REPEAT GEN_TAC >>
 STRIP_TAC >>
 fs[separate_def] >>
 IMP_RES_TAC oTAKE_l_2 >>
 IMP_RES_TAC oDROP_l_2 >>
 gvs[]
-);
+QED
 
 
 Theorem oDROP_lemma:
@@ -1810,30 +1692,30 @@ QED
 
 
         
-val separate_normalize = prove (“
+Theorem separate_normalize[local]:
 ∀ gscope scopest h h'' l.
  LENGTH l ≥ 2 ∧ 
  (SOME gscope,SOME (h::scopest)) = separate (h''::l) ⇒
- (SOME gscope,SOME scopest) = separate l”,
-
+ (SOME gscope,SOME scopest) = separate l
+Proof
 gvs[separate_def] >>
 REPEAT STRIP_TAC >>
 gvs[ADD1] >>
 gvs[oDROP_lemma] >>
 
 IMP_RES_TAC oTAKE_lemma >>
-gvs[] 
-);
+gvs[]
+QED
                                         
 
 
 
-val oTAKE_head = prove (
-“∀ l i h h' scopest.
+Theorem oTAKE_head[local]:
+∀ l i h h' scopest.
  LENGTH l > 0 ∧ i = LENGTH l − 1 ∧  
  SOME (h::scopest) = oTAKE i (h'::l) ⇒
- h=h' ”,
-
+ h=h'
+Proof
 Induct_on ‘i’ >>
 
 gvs[oTAKE_def] >> 
@@ -1841,23 +1723,24 @@ REPEAT STRIP_TAC >> gvs[] >>
 
 Cases_on ‘oTAKE i l’ >>       
 gvs[ADD1]
-);
+QED
 
 
         
 
 
-val separate_head = prove ( 
-“ ∀ gscope scopest h h' l.
+Theorem separate_head[local]:
+∀ gscope scopest h h' l.
 LENGTH l > 0 ∧ 
 (SOME gscope,SOME (h::scopest)) = separate (h'::l) ⇒
-h = h'”,
+h = h'
+Proof
 gvs[separate_def] >>
 REPEAT STRIP_TAC >>
 gvs[ADD1] >>
 IMP_RES_TAC oTAKE_head >>
 gvs[]
-);
+QED
 
 
 
@@ -1933,15 +1816,15 @@ QED
 
 
 
-val star_not_in_sl_normalization = prove (“
+Theorem star_not_in_sl_normalization[local]:
 ∀ h scl.
 star_not_in_sl (h::scl) ⇔
 star_not_in_sl [h] ∧
-star_not_in_sl scl    ”,     
-        
+star_not_in_sl scl
+Proof
 REPEAT STRIP_TAC >>
 gvs[star_not_in_sl_def]
-);
+QED
 
 
 
@@ -1950,12 +1833,12 @@ gvs[star_not_in_sl_def]
 
            
 
-val star_not_in_ts_similar = prove (“
+Theorem star_not_in_ts_similar[local]:
 ∀ sc ts f.
 similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) sc ts ∧
 star_not_in_sl [sc] ⇒
-ALOOKUP ts (varn_star f) = NONE ”,          
-                              
+ALOOKUP ts (varn_star f) = NONE
+Proof
 REPEAT STRIP_TAC >>
 fs[star_not_in_sl_def, star_not_in_s_def] >>
 
@@ -1963,50 +1846,50 @@ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`f`])) >>
 
 IMP_RES_TAC  R_ALOOKUP_NONE_scopes >>
 gvs[]
-);                
+QED
 
 
 
                   
-val star_not_in_ts_typed = prove (“
+Theorem star_not_in_ts_typed[local]:
 ∀ scopest ts f.              
 type_scopes_list scopest [ts] ∧
 star_not_in_sl scopest ⇒
-ALOOKUP ts (varn_star f) = NONE ”,
-
+ALOOKUP ts (varn_star f) = NONE
+Proof
 REPEAT STRIP_TAC >>
 IMP_RES_TAC type_scopes_list_LENGTH >>
 fs[type_scopes_list_def] >>
 
 fs[quantHeuristicsTheory.LIST_LENGTH_1] >>
 gvs[similarl_def] >> IMP_RES_TAC star_not_in_ts_similar >> gvs[]
-);
+QED
 
 
 
 
-val star_not_in_tsl_head_typed = prove (“
+Theorem star_not_in_tsl_head_typed[local]:
 ∀ scopest tsl ts f.              
 type_scopes_list scopest (ts::tsl) ∧
 star_not_in_sl scopest ⇒
-ALOOKUP ts (varn_star f) = NONE ”,
-
+ALOOKUP ts (varn_star f) = NONE
+Proof
 REPEAT STRIP_TAC >>
 IMP_RES_TAC type_scopes_list_LENGTH >>
 fs[type_scopes_list_def] >>
 gvs[similarl_def] >>
 IMP_RES_TAC star_not_in_sl_normalization >>       
 IMP_RES_TAC star_not_in_ts_similar >> gvs[]
-);
+QED
 
 
 
-val star_not_in_tsl_INDEX_FIND = prove ( 
-“∀ tsl scopest f. 
+Theorem star_not_in_tsl_INDEX_FIND[local]:
+∀ tsl scopest f. 
 type_scopes_list scopest (tsl) ∧
 star_not_in_sl scopest ⇒
-INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tsl) = NONE ”,
-
+INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tsl) = NONE
+Proof
 Induct >>
 gvs[] >-
 fs[INDEX_FIND_def] >>
@@ -2029,7 +1912,7 @@ conj_tac >| [
  IMP_RES_TAC P_NONE_hold >>
  gvs[]
 ]
-);
+QED
                           
 
 
@@ -2041,14 +1924,14 @@ conj_tac >| [
 
 
 
-val star_not_in_sl_INDEX_FIND_cases = prove (“   
+Theorem star_not_in_sl_INDEX_FIND_cases[local]:
 ∀ tsl tslg scopest scope i f. 
  type_scopes_list scopest tsl ∧
  star_not_in_sl scopest ∧
  INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tsl ⧺ tslg) = SOME (i,scope) ⇒
  (∃ i'. INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tslg) = SOME (i',scope)) ∧
- INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tsl) = NONE ”,
-                                                                
+ INDEX_FIND 0 (λsc. IS_SOME (ALOOKUP sc (varn_star f))) (tsl) = NONE
+Proof
 REPEAT GEN_TAC >> STRIP_TAC >> gvs[] >>
 IMP_RES_TAC star_not_in_tsl_INDEX_FIND >> gvs[] >>
 
@@ -2062,7 +1945,7 @@ ASSUME_TAC (INST_TYPE [``:'a`` |-> ``:(varn#tau#lval option)list``] index_find_c
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
  [‘tslg’,`tsl`, ‘(i,scope)’, ‘(x0,x1)’, ‘(λsc. IS_SOME (ALOOKUP sc (varn_star f)))’])) >>
 gvs[]
-);
+QED
 
         
         
@@ -2103,13 +1986,13 @@ QED
 
 
                 
-val star_not_in_ts_scope_lemma = prove (“
+Theorem star_not_in_ts_scope_lemma[local]:
 ∀ sc sc' ts.
 type_scopes_list [sc] [ts] ∧
 type_scopes_list [sc'] [ts] ∧
 star_not_in_sl [sc] ⇒
-star_not_in_sl [sc'] ”,
-
+star_not_in_sl [sc']
+Proof
 REPEAT STRIP_TAC >>
 
 subgoal ‘∀f. ALOOKUP ts (varn_star f) = NONE’ >-
@@ -2120,7 +2003,7 @@ subgoal ‘∀f. ALOOKUP ts (varn_star f) = NONE’ >-
 gvs[star_not_in_sl_def, star_not_in_s_def] >>
 gvs[type_scopes_list_def, similarl_def] >>
 IMP_RES_TAC R_ALOOKUP_NONE_scopes >> gvs[]
-);
+QED
         
    
 
@@ -2255,14 +2138,15 @@ QED
 
 
 
-val lval_typ_strct_lemma1 = prove (“
+Theorem lval_typ_strct_lemma1[local]:
 ∀ tslg ts l T_e x_tau_list struct_ty.
 lval_typ (tslg,ts) T_e l (t_tau (tau_xtl struct_ty x_tau_list)) ⇒
-∃ varn lval x. l = lval_varname varn ∨ l = lval_field lval x ”,
+∃ varn lval x. l = lval_varname varn ∨ l = lval_field lval x
+Proof
 fs[Once lval_typ_cases] >>
 REPEAT STRIP_TAC >>
 gvs[]
-);
+QED
 
 
 
@@ -2375,14 +2259,15 @@ QED
 
         
     
-val lookup_struct_is_wt = prove (“
+Theorem lookup_struct_is_wt[local]:
 ∀l v tslg ts x_tau_list T_e struct_ty tsl gscope scopest.
  type_scopes_list gscope tslg ∧                                   
  type_scopes_list scopest tsl ∧
  star_not_in_sl scopest ∧
  lval_typ (tslg,tsl) T_e l (t_tau (tau_xtl struct_ty x_tau_list)) ∧                  
  lookup_lval (scopest ⧺ gscope) l  = SOME v ⇒
-    ( v_typ v (t_tau (tau_xtl struct_ty x_tau_list)) F) ”,
+    ( v_typ v (t_tau (tau_xtl struct_ty x_tau_list)) F)
+Proof
 Induct >>
 REPEAT STRIP_TAC >>
 IMP_RES_TAC lval_typ_strct_lemma1 >> gvs[] >| [
@@ -2398,14 +2283,15 @@ IMP_RES_TAC lval_typ_strct_lemma1 >> gvs[] >| [
 
  IMP_RES_TAC acc_struct_val_typed 
 ]
-);
+QED
 
 
 
-val INDEX_FIND_exists_pair_lemma = prove (“
+Theorem INDEX_FIND_exists_pair_lemma[local]:
 ∀ x_v_tau_list i x s .
 INDEX_FIND 0 (λxm. xm = s) (MAP (λ(x_,v_,tau_). x_) x_v_tau_list) =  SOME (i,x) ⇒
-∃v. INDEX_FIND 0 (λ(xm,tm). xm = s) (MAP (λ(x_,v_,tau_). (x_,v_)) x_v_tau_list) =  SOME (i,x,v) ”,
+∃v. INDEX_FIND 0 (λ(xm,tm). xm = s) (MAP (λ(x_,v_,tau_). (x_,v_)) x_v_tau_list) =  SOME (i,x,v)
+Proof
 Induct >>
 gvs[INDEX_FIND_def] >>
 REPEAT STRIP_TAC >>
@@ -2420,20 +2306,21 @@ FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`i-1`,`x`,‘s’])) >>
 gvs[] >>
 
 IMP_RES_TAC P_implies_next >>
-gvs[GSYM ADD1] 
-);  
+gvs[GSYM ADD1]
+QED
 
                                                                                                 
 
 
 
    
-val LUPDATE_pair_lemma = prove (“
- ∀ l i s v .
+Theorem LUPDATE_pair_lemma[local]:
+∀ l i s v .
 i < LENGTH l ⇒
 LUPDATE (s,v) i (MAP (λ(x_,v_,tau_). (x_,v_)) l) =
         ZIP (LUPDATE s i (MAP (λ(x_,v_,tau_). x_) l),
-             LUPDATE v i (MAP (λ(x_,v_,tau_). v_) l)) ”, 
+             LUPDATE v i (MAP (λ(x_,v_,tau_). v_) l))
+Proof
 Induct >>
 Induct_on ‘i’ >>
  gvs[LUPDATE_def] >|[
@@ -2446,15 +2333,16 @@ Induct_on ‘i’ >>
  REPEAT STRIP_TAC >>
  PairCases_on ‘h’ >> gvs[]
 ]
-);
+QED
 
 
 
 
-val LUPDATE_EL_lemma = prove (“
+Theorem LUPDATE_EL_lemma[local]:
 ∀ l i s .
 i < LENGTH l ∧  EL i l = s ⇒            
-LUPDATE s i l = l”,  
+LUPDATE s i l = l
+Proof
 Induct >>
 Induct_on ‘i’ >>
 gvs[] >| [
@@ -2465,7 +2353,7 @@ gvs[] >| [
  RES_TAC >> 
  gvs[LUPDATE_def]
 ]
-);
+QED
 
 
 
@@ -2536,14 +2424,15 @@ QED
 
 
 
-val lookup_SLICE_is_wt = prove (“
+Theorem lookup_SLICE_is_wt[local]:
 ∀l tslg T_e tsl gscope scopest w p.
   type_scopes_list gscope tslg ∧
   type_scopes_list scopest tsl ∧
   star_not_in_sl scopest ∧
   lval_typ (tslg,tsl) T_e l (t_tau (tau_bit w)) ∧
   lookup_lval (scopest ⧺ gscope) l = SOME (v_bit p) ⇒
-       v_typ (v_bit p) (t_tau (tau_bit w))  F ”,
+       v_typ (v_bit p) (t_tau (tau_bit w))  F
+Proof
 Induct >>
 REPEAT STRIP_TAC >>
 gvs[Once lval_typ_cases] >| [
@@ -2586,7 +2475,7 @@ gvs[Once lval_typ_cases] >| [
   OPEN_LVAL_TYP_TAC “lval_paren l” >> gvs[]
 
 ]
-);
+QED
 
 
 
@@ -2624,8 +2513,8 @@ QED
 
 
 
-val assign_typed_verbose = prove (“
- ∀l scopest tsl gscope tslg T_e scopest' gscope' tau b assigned_sl v.
+Theorem assign_typed_verbose[local]:
+∀l scopest tsl gscope tslg T_e scopest' gscope' tau b assigned_sl v.
    LENGTH tslg = 2 ∧ type_scopes_list scopest tsl ∧
    star_not_in_sl scopest ∧
    type_scopes_list gscope tslg ∧
@@ -2634,8 +2523,8 @@ val assign_typed_verbose = prove (“
    SOME assigned_sl = assign (scopest ⧺ gscope) v l ∧
    (SOME gscope',SOME scopest') = separate assigned_sl ⇒
      type_scopes_list gscope' tslg ∧ type_scopes_list scopest' tsl ∧
-     star_not_in_sl scopest'  ”,      
-                    
+     star_not_in_sl scopest'
+Proof
 Induct >>
 REPEAT GEN_TAC>>
 STRIP_TAC >| [
@@ -2710,11 +2599,11 @@ STRIP_TAC >| [
  gvs[] >>
       
  gs[assign_def] >>
- Cases_on ‘v’ >> gs[] >>
+ Cases_on ‘v’ >> gs[] >>               
  Cases_on ‘lookup_lval (scopest ⧺ gscope) l’ >> gs[] >>
- Cases_on ‘x’ >> gs[] >>
+ Cases_on ‘x’ >> gs[] >>               
  Cases_on ‘assign_to_slice p p' (e_v (v_bit bitv)) (e_v (v_bit bitv'))’ >> gs[] >>
-
+         
  ASSUME_TAC lookup_SLICE_is_wt >>
  FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘l’, ‘tslg’,‘T_e’, ‘tsl’,‘gscope’, ‘scopest’, ‘(w)’, ‘p'’])) >>
  gvs[] >>
@@ -2729,28 +2618,30 @@ STRIP_TAC >| [
 
  OPEN_LVAL_TYP_TAC “(lval_paren l)” >> rfs[]
 ]
-);
+QED
 
 
 
 
 
 
-val F_list_lemma = prove (“
+Theorem F_list_lemma[local]:
 ∀ l i .
- i < LENGTH l ⇒ (EL i (MAP (λtd. F) l) = F) ”,
+ i < LENGTH l ⇒ (EL i (MAP (λtd. F) l) = F)
+Proof
 Induct_on ‘l’ >>
 Induct_on ‘i’ >>
 gvs[]
-);
+QED
 
 
 
-val vl_of_el_normalise = prove (“
+Theorem vl_of_el_normalise[local]:
 ∀ vl h .
-vl_of_el (h::vl) = (THE (v_of_e h) :: (vl_of_el (vl))) ”,
+vl_of_el (h::vl) = (THE (v_of_e h) :: (vl_of_el (vl)))
+Proof
 gvs[vl_of_el_def]
-);
+QED
 
 
 Theorem v_types_ev:
@@ -2763,13 +2654,13 @@ QED
 
 
 
-val vl_types_evl_F = prove (“
+Theorem vl_types_evl_F[local]:
 ∀ i vl tl T_e tslg ts.        
  i < LENGTH vl ∧ LENGTH vl = LENGTH tl ∧
  is_consts vl ∧
  v_typ (EL i (vl_of_el vl)) (t_tau (EL i tl)) F ⇒
-  e_typ (tslg,ts) T_e (EL i vl) (t_tau (EL i tl)) F ”,                                 
-
+  e_typ (tslg,ts) T_e (EL i vl) (t_tau (EL i tl)) F
+Proof
 Induct_on ‘vl’ >>
 Induct_on ‘tl’ >>
 Induct_on ‘i’ >>
@@ -2784,7 +2675,7 @@ REPEAT STRIP_TAC >| [
  gvs[vl_of_el_normalise] >>
  LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`i`,‘tl’,‘T_e’,‘tslg’,‘ts’])) >> gvs[is_consts_def]
 ]
-);
+QED
 
 
 
@@ -2817,12 +2708,13 @@ QED
 
               
 
-val lookup_map_gsl_only = prove ( 
-“∀ tsl tslg varn x t .
+Theorem lookup_map_gsl_only[local]:
+∀ tsl tslg varn x t .
  lookup_map tslg varn = SOME t ∧
  lookup_map tsl  varn  = NONE ∧
  lookup_map (tsl ⧺ tslg) varn = SOME x ⇒
-  x = t ”,
+  x = t
+Proof
 REPEAT GEN_TAC >>
 gvs[lookup_map_def] >>
 REPEAT (CASE_TAC >> gvs[]) >>
@@ -2837,20 +2729,20 @@ REPEAT (BasicProvers.FULL_CASE_TAC >> gvs[]) >>
 
 IMP_RES_TAC index_find_concat2 >>
 gvs[] >>
-gvs[INDEX_FIND_EQ_SOME_0]     
-);
+gvs[INDEX_FIND_EQ_SOME_0]
+QED
 
 
 
 
     
 
-val lookup_map_imp_gsl = prove ( 
-“∀ tsl tslg varn x .
+Theorem lookup_map_imp_gsl[local]:
+∀ tsl tslg varn x .
 lookup_map tsl  varn  = NONE ∧
 lookup_map (tsl ⧺ tslg) varn = SOME x ⇒
-lookup_map tslg varn = SOME x ”,
-
+lookup_map tslg varn = SOME x
+Proof
 REPEAT GEN_TAC >>
 gvs[lookup_map_def] >>
 REPEAT (CASE_TAC >> gvs[]) >>
@@ -2866,8 +2758,8 @@ REPEAT (BasicProvers.FULL_CASE_TAC >> gvs[]) >>
 IMP_RES_TAC index_find_concat1 >>      
 IMP_RES_TAC index_find_concat2 >>
 gvs[] >>
-gvs[INDEX_FIND_EQ_SOME_0] 
-);
+gvs[INDEX_FIND_EQ_SOME_0]
+QED
 
 
 
@@ -2896,16 +2788,17 @@ QED
 
 
 
-val ordered_apply_call = prove  ( 
-“∀ order s f f'.
+Theorem ordered_apply_call[local]:
+∀ order s f f'.
  WF_o order ∧  
  order (order_elem_t s) (order_elem_f f) ∧
  order (order_elem_f (funn_name f')) (order_elem_t s) ⇒
- order (order_elem_f (funn_name f')) (order_elem_f f) ”,
+ order (order_elem_f (funn_name f')) (order_elem_f f)
+Proof
 REPEAT STRIP_TAC >>                    
 gvs[WF_o_def] >>
-RES_TAC       
-);
+RES_TAC
+QED
 
 
 
@@ -2917,13 +2810,16 @@ RES_TAC
                 
 
 
-fun INST_SR2_EXP_FOR (e', tau, b, frl) = PairCases_on ‘c’ >> rename1 ‘WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’ >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [e', ‘gscope’, ‘scopest’, frl, ‘tsl’, ‘tslg’, tau, b,
+fun INST_SR2_EXP_FOR (e', tau, b, frl) =
+(*
+PairCases_on ‘c’ >> rename1 ‘WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’ >>
+*)
+   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [e', ‘gscope’, ‘scopest’, frl, ‘i_opt’, ‘tsl’, ‘tslg’, tau, b,
                                       ‘order’,‘delta_g’,‘delta_b’, ‘delta_t’,‘delta_x’,‘f’,‘f_called’,‘stmt_called’,‘copied_in_scope’])) >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’, ‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] 
+   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’, ‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’, ‘get_oracle_index ascope’, ‘random_oracle’])) >> gvs[]
 
 
-val stmt_to_stmt_single = prove (“
+Theorem stmt_to_stmt_single[local]:
 ∀ stmt stmt'  c order delta_g delta_b delta_x  delta_t tslg tsl
        scopest scopest' gscope gscope' ascope ascope' status status'  framel f Prs_n 
        txdl tau.                                      
@@ -2932,7 +2828,6 @@ val stmt_to_stmt_single = prove (“
  type_scopes_list scopest tsl ∧
  type_scopes_list gscope tslg ∧
  star_not_in_sl scopest ∧
- (*parseError_in_gs tslg [tsl] ∧*)
 
  SOME (txdl,tau) = t_lookup_funn f delta_g delta_b delta_x ∧
  args_t_same (MAP FST txdl) tsl ∧
@@ -2942,8 +2837,8 @@ val stmt_to_stmt_single = prove (“
 
  stmt_typ (tslg,tsl) (order,f,delta_g,delta_b,delta_x,delta_t) Prs_n stmt' ∧   
  type_frame_tsl scopest' tsl ∧
- type_scopes_list gscope' tslg ”,
-
+ type_scopes_list gscope' tslg
+Proof
 Induct >>
 REPEAT GEN_TAC >>
 STRIP_TAC >|  [
@@ -2988,9 +2883,11 @@ STRIP_TAC >|  [
    (* SR_e case*)
 
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
-   gvs[Once stmt_typ_cases, clause_name_def] >>
+   gvs[Once stmt_typ_cases, clause_name_def, get_ectx_def] >>
    rfs[type_frame_tsl_def] >>
    ASSUME_SR_EXP_FOR ‘e’  >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR2_EXP_FOR (‘e''’, ‘t_tau tau'’, ‘b’, ‘framel’)  >>
    srw_tac [SatisfySimps.SATISFY_ss][]
  ]    
@@ -3001,7 +2898,7 @@ STRIP_TAC >|  [
 (*   stmt_cond               *)
 (*****************************)
 
-(* remove the induction hypothesis *)
+(* remove the induction hypotheses *)
  schneiderUtils.POP_NO_TAC 9 >>
  schneiderUtils.POP_NO_TAC 8 >>
 
@@ -3022,10 +2919,12 @@ STRIP_TAC >|  [
    ,
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
    gvs[Once stmt_typ_cases, clause_name_def] >>
-   rfs[type_frame_tsl_def] >>
+   rfs[type_frame_tsl_def, get_ectx_def] >>
    ASSUME_SR_EXP_FOR ‘e’  >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR2_EXP_FOR (‘e''’, ‘t_tau tau_bool’, ‘b’, ‘framel’)  >>
-   srw_tac [SatisfySimps.SATISFY_ss][]                                 
+   srw_tac [SatisfySimps.SATISFY_ss][]
    ] 
  ,
         
@@ -3050,14 +2949,16 @@ STRIP_TAC >|  [
    fs[clause_name_def] >> 
 
    OPEN_STMT_RED_TAC “stmt_ret e” >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
 
    (* when a single block return e , then use the SR_e *)
 
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
    gvs[clause_name_def] >>
    ASSUME_SR_EXP_FOR ‘e’  >>
-   INST_SR2_EXP_FOR (‘e''’, ‘t_tau tau'’, ‘b’, ‘[(f_called,[stmt_called],copied_in_scope)]’)  >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+   INST_SR2_EXP_FOR (‘e''’, ‘t_tau tau'’, ‘b’, ‘[(f_called,[stmt_called],copied_in_scope)]’) >>
    gvs[type_frame_tsl_def] >>              
    srw_tac [SatisfySimps.SATISFY_ss][]
    ,
@@ -3069,7 +2970,7 @@ STRIP_TAC >|  [
    fs[clause_name_def] >>
 
    OPEN_STMT_RED_TAC “stmt_ret e” >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
      
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
    gvs[clause_name_def] >>
@@ -3077,6 +2978,8 @@ STRIP_TAC >|  [
 
    (* for just a reduction from e to e'' *)
    ASSUME_SR_EXP_FOR ‘e’  >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR2_EXP_FOR (‘e''’, ‘t_tau tau'’, ‘b’, ‘[]’)  >>
 
    gvs[type_frame_tsl_def] >>              
@@ -3126,13 +3029,15 @@ STRIP_TAC >|  [
    fs[clause_name_def] >>
 
    OPEN_STMT_RED_TAC “stmt_trans e” >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
    
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
    gvs[clause_name_def] >>
    fs[type_frame_tsl_def] >> 
 
    ASSUME_SR_EXP_FOR ‘e’ >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR2_EXP_FOR (‘e''’, ‘t_string_names_a x_list’, ‘b’, ‘[(f_called,[stmt_called],copied_in_scope)]’)  >>                
    gvs[] >>             
    srw_tac [SatisfySimps.SATISFY_ss][]                    
@@ -3142,7 +3047,7 @@ STRIP_TAC >|  [
    fs[clause_name_def] >>
 
    OPEN_STMT_RED_TAC “stmt_trans e” >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
 
       
    SIMP_TAC list_ss [Once stmt_typ_cases] >>
@@ -3150,6 +3055,8 @@ STRIP_TAC >|  [
    fs[type_frame_tsl_def] >>
 
    ASSUME_SR_EXP_FOR ‘e’ >>
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
    INST_SR2_EXP_FOR (‘e''’, ‘t_string_names_a x_list’, ‘b’, ‘[]’)  >>  
    gvs[] >>             
    srw_tac [SatisfySimps.SATISFY_ss][]
@@ -3160,13 +3067,12 @@ STRIP_TAC >|  [
  (*   stmt_app                *)
  (*****************************)  
 
-
  IMP_RES_TAC fr_len_from_a_frame_theorem >| [
    OPEN_STMT_TYP_TAC “stmt_app s l” >>
    fs[clause_name_def] >>
 
    OPEN_STMT_RED_TAC “stmt_app s l” >>
-   gvs[] >>
+   gvs[get_ectx_def] >>
 
    (*when all the args are not fully reduced, there might be a chance to create a framel *)
 
@@ -3174,17 +3080,16 @@ STRIP_TAC >|  [
    gvs[clause_name_def] >>
    fs[type_frame_tsl_def] >>
    IMP_RES_TAC index_not_const_in_range >>
-
-
-   PairCases_on ‘c’ >> rename1 ‘WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’ >>
-                
+    
    (* now we need to know what e has been updated, in order to ensure that it is well typed. *)
-   ASSUME_SR_EXP_FOR ‘(EL i (MAP (λ(e_,e'_). e_) (e_e'_list : (e # e) list)))’ >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e'`, ‘gscope’, ‘scopest’, ‘[(f_called,[stmt_called],copied_in_scope)]’, ‘tsl’,
+   imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+   qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>  
+   ASSUME_SR_EXP_FOR ‘(EL i (MAP (λ(e_,e'_). e_) (e_e'_list : (e # e) list)))’ >> 
+   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e'`, ‘gscope’, ‘scopest’, ‘[(f_called,[stmt_called],copied_in_scope)]’, ‘i_opt’, ‘tsl’,
     ‘tslg’, ‘ (t_tau (EL i (MAP (λ(e_,tau_,b_). tau_) (e_tau_b_list: (e # tau # bool) list))))’,
     ‘(EL i (MAP (λ(e_,tau_,b_). b_) (e_tau_b_list : (e # tau # bool) list)))’,‘order’,‘delta_g’,‘delta_b’, ‘delta_t’,
     ‘delta_x’,‘f’,‘f_called’,‘stmt_called’,‘copied_in_scope’])) >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’ ,‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
+   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’ ,‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’, ‘get_oracle_index ascope’, ‘random_oracle’])) >> gvs[] >>
    gvs[] >>
 
 
@@ -3221,7 +3126,7 @@ STRIP_TAC >|  [
    fs[clause_name_def] >>
 
    OPEN_STMT_RED_TAC “stmt_app s l” >>
-   gvs[] >| [
+   gvs[get_ectx_def] >| [
 
      SIMP_TAC list_ss [Once stmt_typ_cases] >>
      gvs[clause_name_def] >>
@@ -3285,7 +3190,6 @@ STRIP_TAC >|  [
      gvs[clause_name_def] >>
      fs[type_frame_tsl_def] >>
 
-     PairCases_on ‘c’ >> rename1 ‘WT_c (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’ >>
      subgoal ‘ e_typ (tslg,tsl) (order,f,delta_g,delta_b,delta_x,delta_t)
                (EL i (MAP (λ(e_,e'_). e_) e_e'_list))
                (t_tau (EL i (MAP (λ(e_,tau_,b_). tau_) e_tau_b_list)))
@@ -3309,11 +3213,13 @@ STRIP_TAC >|  [
      LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`(EL i (MAP (λ(e_,tau_,b_). e_) (e_tau_b_list:(e # tau # bool) list)))`])) >>
      fs[sr_exp_def] >>           
      
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e'`, ‘gscope’, ‘scopest’, ‘[]’, ‘tsl’, ‘tslg’,
+     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`e'`, ‘gscope’, ‘scopest’, ‘[]’, ‘i_opt’, ‘tsl’, ‘tslg’,
                   ‘ (t_tau (EL i (MAP (λ(e_,tau_,b_). tau_) (e_tau_b_list: (e # tau # bool) list))))’,
                   ‘(EL i (MAP (λ(e_,tau_,b_). b_) (e_tau_b_list : (e # tau # bool) list)))’,
                   ‘order’,‘delta_g’,‘delta_b’, ‘delta_t’,‘delta_x’,‘f’,‘f_called’,‘stmt_called’,‘copied_in_scope’])) >>
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’, ‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
+     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘Prs_n’, ‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’, ‘get_oracle_index ascope’, ‘random_oracle’])) >> gvs[] >>
+     imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+     qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
 
      gvs[] >>
      gvs[] >>             
@@ -3337,25 +3243,31 @@ STRIP_TAC >|  [
  (*****************************)
  (*   stmt_ext                *)
  (*****************************)
-       
+ PairCases_on ‘c’ >>
+ rename1 ‘WT_c
+          (apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map,
+           get_oracle_index,set_oracle_index,random_oracle) order tslg
+          delta_g delta_b delta_x delta_t Prs_n’ >>
  fs[Once stmt_sem_cases] >>
  SIMP_TAC list_ss [Once stmt_typ_cases] >>
  gvs[clause_name_def, type_frame_tsl_def] >>
  fs[Once stmt_typ_cases] >>
  ASSUME_TAC typ_scope_list_ext_out_scope_lemma >>
  FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL
-         [`f`, `apply_table_f`, ‘ext_map’,‘func_map’,‘b_func_map’,‘pars_map’,‘tbl_map’,‘order’,‘tslg’,‘delta_g’,‘delta_b’,‘delta_x’,
+         [`f`, `apply_table_f`, ‘ext_map’,‘func_map’,‘b_func_map’,‘pars_map’,‘tbl_map’,‘set_oracle_index’,‘get_oracle_index’, ‘random_oracle’, ‘order’,‘tslg’,‘delta_g’,‘delta_b’,‘delta_x’,
                ‘ascope’,‘ascope'’,‘gscope’,‘scopest’,‘scopest'’,‘status'’,‘ext_fun’,‘tsl’,‘tau’,‘txdl’, ‘delta_t’, ‘Prs_n’])) >>
- gvs[]        
-]                                                                          
-);                                  
+ imp_res_tac $ GEN_ALL $ fst $ EQ_IMP_RULE $ SPEC_ALL WT_c_ec >>
+ qpat_x_assum ‘!oracle_index. _’ (fn thm => assume_tac $ Q.SPEC ‘get_oracle_index ascope’ thm) >>
+ gvs[]
+]
+QED
 
 
 
 
 
 
-                            
+       
 Theorem stmtl_len_from_in_frame_theorem:
 ∀ stmt stmtl ascope ascope' gscope gscope' scopest scopest' f c status status' framel.
   (stmt_red c ( ascope ,  gscope  , [ (f, [stmt], scopest )]           , status)
@@ -3381,11 +3293,12 @@ QED
 
 
 
-val stmtl_stmt_seq_typed_lemma = prove (“
+Theorem stmtl_stmt_seq_typed_lemma[local]:
 ∀ stmt_res stmt Prs_n T_e t_scope_list_g  t_scope_res t_scope_list.
 stmtl_typ (t_scope_list_g,t_scope_res::t_scope_list) T_e Prs_n [stmt_res; stmt] ⇒
 stmt_typ  (t_scope_list_g,t_scope_res::t_scope_list) T_e Prs_n  stmt_res ∧
-stmt_typ  (t_scope_list_g,t_scope_list) T_e Prs_n  stmt ”,                                     
+stmt_typ  (t_scope_list_g,t_scope_list) T_e Prs_n  stmt
+Proof
 gvs[stmtl_typ_cases] >>
 gvs[type_ith_stmt_def] >>
 REPEAT STRIP_TAC >| [
@@ -3395,161 +3308,607 @@ REPEAT STRIP_TAC >| [
  ,
  FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘1’])) >>
  gvs[]     
-]                
-);
+]
+QED
 
 
 
 
 
-val arb_from_tau_typed_def = Define `
- arb_from_tau_typed (t) (ty:'a itself) =
- v_typ (arb_from_tau t) (t_tau t) F
-`;
+Definition init_from_tau_typed_def:
+ init_from_tau_typed t (ty:'a itself) =
+  !random_oracle i.
+  v_typ (FST $ init_from_tau random_oracle i t) (t_tau t) F
+End
 
-
-val arb_stl_from_tau_typed_def = Define `
- arb_stl_from_tau_typed l (ty:'a itself) =
-    !(st : (string# tau)). MEM st l ==> arb_from_tau_typed (SND st) (ty:'a itself)
-`;
-
-
-        
-val arb_st_tup_from_tau_typed_def = Define `
- arb_st_tup_from_tau_typed st_tup (ty:'a itself) =
-    arb_from_tau_typed (SND st_tup) (ty:'a itself)
-`;
+Definition init_stl_from_tau_typed_def:
+ init_stl_from_tau_typed l (ty:'a itself) =
+  !st:(string#tau). MEM st l ==> init_from_tau_typed (SND st) (ty:'a itself)
+End
+   
+Definition init_st_tup_from_tau_typed_def:
+ init_st_tup_from_tau_typed st_tup (ty:'a itself) =
+  init_from_tau_typed (SND st_tup) (ty:'a itself)
+End
 
      
 
-            
-val arb_EL_lemma = prove (“
-∀ i l .
-i < LENGTH l ⇒
- ( arb_from_tau (SND (EL i l)) = EL i (MAP (λ(x,tau). arb_from_tau tau) l)) ∧
-        (t_tau (SND (EL i l)) = t_tau (EL i (MAP SND l))) ”, 
+
+Theorem init_EL_lemma[local]:
+!i l random_oracle i'.
+i < LENGTH l ==>
+ ( FST $ init_from_tau random_oracle i' (SND (EL i l)) = EL i (MAP (λ(x,tau). FST $ init_from_tau random_oracle i' tau) l)) /\
+        (t_tau (SND (EL i l)) = t_tau (EL i (MAP SND l)))
+Proof
 Induct_on ‘l’ >>
 Induct_on ‘i’ >>
 gvs[] >| [
- STRIP_TAC >> PairCases_on ‘h’ >> gvs[]
+ rpt strip_tac >> PairCases_on ‘h’ >> gvs[]
  ,
- STRIP_TAC >> gvs[EL_MAP]
+ strip_tac >> gvs[EL_MAP]
 ]
-);
+QED
 
 
-
-
-
-
-
-      
-Theorem arb_from_tau_is_typed:
-! (ty:'a itself) .
-  ( ∀ t .  arb_from_tau_typed t ty ) ∧
-  ( ∀ l. arb_stl_from_tau_typed l ty) ∧
-  ( ∀ (st: (string#tau)) . arb_st_tup_from_tau_typed st ty)  
+Theorem FOLDL_init_from_tau_SNOC[local]:
+!t t' random_oracle h' r.
+FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). (v::l,i''))
+           (init_from_tau random_oracle i' tau)) (SNOC h' t',r) t) =
+SNOC h' (FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). (v::l,i''))
+           (init_from_tau random_oracle i' tau)) (t',r) t))
 Proof
+Induct >> (
+ rpt strip_tac >>
+ gs[FOLDL]
+) >>
+PairCases_on ‘h’ >>
+gvs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >> gs[] >>
+qpat_assum ‘!random_oracle h'. _’ (fn thm => REWRITE_TAC[GSYM thm]) >>
+gs[]
+QED
 
-STRIP_TAC >>        
-Induct >~ [‘∀s. arb_from_tau_typed (tau_xtl s l) ty’] >- (
- STRIP_TAC >>
- gvs[arb_from_tau_typed_def] >>
+Theorem FOLDL_init_from_tau_SNOC_tup[local]:
+!t t' random_oracle h' r.
+FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). ((x,v)::l,i''))
+           (init_from_tau random_oracle i' tau)) (SNOC h' t',r) t) =
+SNOC h' (FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). ((x,v)::l,i''))
+           (init_from_tau random_oracle i' tau)) (t',r) t))
+Proof
+Induct >> (
+ rpt strip_tac >>
+ gs[FOLDL]
+) >>
+PairCases_on ‘h’ >>
+gvs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >> gs[] >>
+qpat_assum ‘!random_oracle h'. _’ (fn thm => REWRITE_TAC[GSYM thm]) >>
+gs[]
+QED
+
+(* TODO: Generalise *)
+Theorem FOLDL_init_from_tau_APPEND[local]:
+!t random_oracle q r.
+FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). (v::l,i''))
+           (init_from_tau random_oracle i' tau)) ([q],r) t) =
+FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). (v::l,i''))
+           (init_from_tau random_oracle i' tau)) ([],r) t) ++ [q]
+Proof
+Induct >> (
+ rpt strip_tac >>
+ gs[FOLDL]
+) >>
+PairCases_on ‘h’ >>
+gvs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >> gs[] >>
+‘!l. l ++ [q'; q] = (SNOC q' l) ++ [q]’ by gs[] >>
+ASM_REWRITE_TAC[] >>
+REWRITE_TAC[GSYM FOLDL_init_from_tau_SNOC] >>
+REWRITE_TAC[SNOC] >>
+‘!l. l ++ [q] = (SNOC q l)’ by gs[] >>
+qpat_assum ‘!l. l ++ [q] = (SNOC q l)’ (fn thm => REWRITE_TAC[thm]) >>
+REWRITE_TAC[GSYM FOLDL_init_from_tau_SNOC] >>
+REWRITE_TAC[SNOC]
+QED
+
+(* L-folding using init_from_tau preserves LENGTH *)
+(* TODO: Generalise *)
+Theorem FOLDL_init_from_tau_LENGTH[local]:
+!t random_oracle q r xl vl r'.
+ LENGTH $ FST $ FOLDL
+  (λ(x_v_l,i') (x,tau).
+       (λ(v,i''). (v::x_v_l,i''))
+         (init_from_tau random_oracle i' tau)) ([q],r) t = SUC $ LENGTH t
+Proof
+Induct >> (
+ gs[]
+) >>
+rpt strip_tac >>
+PairCases_on ‘h’ >>
+gs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >>
+gs[] >>
+REWRITE_TAC[GSYM SNOC] >>
+REWRITE_TAC[Once FOLDL_init_from_tau_SNOC] >>
+gs[LENGTH_SNOC]
+QED
+
+(* Every entry of the list of initial values is a value
+ * initialised by init_from_tau, for some oracle index *)
+Theorem FOLDL_init_from_tau_oracle_index[local]:
+!t random_oracle i r.
+ i < LENGTH t ==>
+ ?j.
+   EL i
+     (REVERSE
+        (FST
+           (FOLDL
+              (λ(l,i') (x,tau).
+                   (λ(v,i''). (v::l,i''))
+                     (init_from_tau random_oracle i' tau)) ([],r) t))) =
+   FST (init_from_tau random_oracle j (EL i (MAP SND t)))                     
+Proof
+Induct >> (
+ gs[]
+) >>
+rpt strip_tac >>
+PairCases_on ‘h’ >>
+gs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >>
+gs[] >>
+REWRITE_TAC[GSYM SNOC] >>
+REWRITE_TAC[Once FOLDL_init_from_tau_SNOC] >>
+gs[REVERSE_SNOC] >>
+Cases_on ‘i’ >- (
+ gs[] >>
+ qexists_tac ‘r’ >>
+ gs[]
+) >>
+gs[]
+QED
+
+Theorem FOLDL_init_from_tau_MAP_SND[local]:
+!t random_oracle q h0 r xl vl r'.
+FST
+ (FOLDL
+    (λ(l,i') (x,tau).
+         (λ(v,i''). (v::l,i'')) (init_from_tau random_oracle i' tau))
+    ([q],r) t) =
+ MAP SND
+  (FST
+    (FOLDL
+       (λ(x_v_l,i') (x,tau).
+            (λ(v,i''). ((x,v)::x_v_l,i''))
+              (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t))
+Proof
+Induct >> (
+ gs[]
+) >>
+rpt strip_tac >>
+PairCases_on ‘h’ >>
+gs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >>
+gs[] >>
+REWRITE_TAC[GSYM SNOC] >>
+REWRITE_TAC[Once FOLDL_init_from_tau_SNOC_tup] >>
+gs[SNOC] >>
+qpat_assum ‘!random_oracle q. _’ (fn thm => REWRITE_TAC[GSYM thm]) >>
+REWRITE_TAC[GSYM SNOC_APPEND] >>
+REWRITE_TAC[GSYM FOLDL_init_from_tau_SNOC] >>
+gs[]
+QED
+
+
+
+(* L-folding using init_from_tau preserves the IDs as the first
+ * list elements *)
+(* TODO: Generalise *)
+Theorem FOLDL_init_from_tau_identifiers[local]:
+!t random_oracle h0 q r xl vl r'.
+ LENGTH xl = LENGTH vl ==>
+ FOLDL
+  (λ(x_v_l,i') (x,tau).
+       (λ(v,i''). ((x,v)::x_v_l,i''))
+         (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t =
+   (ZIP (xl,vl),r') ==>
+xl = REVERSE (h0::MAP FST t)
+Proof
+Induct >> (
+ gs[] >>
+ rpt strip_tac
+) >- (
+ Cases_on ‘xl’ >> Cases_on ‘vl’ >>  gs[ZIP_EQ_NIL]
+) >>
+PairCases_on ‘h’ >>
+gs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >>
+gs[] >>
+‘xl = [] ⇔ vl = []’ by (Cases_on ‘xl’ >> Cases_on ‘vl’ >> gs[]) >>
+FULL_SIMP_TAC bool_ss [GSYM SNOC] >>
+‘FST $ FOLDL
+          (λ(x_v_l,i') (x,tau).
+               (λ(v,i''). ((x,v)::x_v_l,i''))
+                 (init_from_tau random_oracle i' tau))
+          (SNOC (h0,q) (SNOC (h0',q') []),r'') t = ZIP (xl,vl)’ by gs[] >>
+FULL_SIMP_TAC bool_ss [Once FOLDL_init_from_tau_SNOC_tup] >>
+‘LAST xl = h0 /\ FRONT xl = REVERSE (MAP FST t) ⧺ [h0']’ suffices_by (
+ rpt strip_tac >>
+ ‘xl = (FRONT xl) ++ [LAST xl]’ by (
+  Cases_on ‘xl’ >> Cases_on ‘vl’ >> gs[] >>
+  ‘h::t' = SNOC (LAST (h::t')) (FRONT (h::t'))’ by gs[GSYM SNOC_LAST_FRONT] >>
+  gs[]
+ ) >>
+ gs[]
+) >>
+strip_tac >- (     
+ imp_res_tac ZIP_LAST >>
+ LAST_ASSUM irule >>
+ qexistsl_tac [‘q’, ‘FST
+          (FOLDL
+             (λ(x_v_l,i') (x,tau).
+                  (λ(v,i''). ((x,v)::x_v_l,i''))
+                    (init_from_tau random_oracle i' tau)) ([(h0',q')],r'') t)’] >>
+ gs[]
+) >>
+gs[] >>
+qpat_x_assum ‘!random_oracle. _’ irule >>
+Cases_on ‘FOLDL
+            (λ(x_v_l,i') (x,tau).
+                 (λ(v,i''). ((x,v)::x_v_l,i''))
+                   (init_from_tau random_oracle i' tau)) ([(h0',q')],r'') t’ >>
+qexistsl_tac [‘q'’, ‘r''’, ‘r'''’, ‘random_oracle’, ‘FRONT vl’] >>
+gs[] >>
+Cases_on ‘xl’ >> Cases_on ‘vl’ >> gs[] >>
+‘FRONT (q'' ⧺ [(h0,q)]) = FRONT ((h,h')::ZIP (t',t''))’ by gs[] >>
+FULL_SIMP_TAC bool_ss [GSYM SNOC_APPEND, FRONT_SNOC] >>
+gs[FRONT_CONS] >>
+REWRITE_TAC[GSYM ZIP_def] >>
+gs[ZIP_FRONT]
+QED
+
+
+Theorem init_from_tau_is_typed:
+!(ty:'a itself).
+ (∀t. init_from_tau_typed t ty ) ∧
+ (∀l. init_stl_from_tau_typed l ty) ∧
+ (∀(st:(string#tau)). init_st_tup_from_tau_typed st ty)  
+Proof
+strip_tac >>
+Mutual.MUTUAL_INDUCT_TAC tau_mutual_induction >~ [‘∀s. init_from_tau_typed (tau_xtl s l) ty’] >- (
+ strip_tac >>
+ gvs[init_from_tau_typed_def] >>
+ rpt strip_tac >>
  Cases_on ‘s’ >>
  Cases_on ‘l’ >>
- gvs[arb_from_tau_def, Once v_typ_cases, clause_name_def] >| [
-        (* struct case *)         
+ gvs[init_from_tau_def, Once v_typ_cases, clause_name_def] >| [
+  (* struct case *)
 
-   Q.EXISTS_TAC ‘ZIP(MAP(\(x,tau). x) (h::t),
-                ZIP ((MAP (\ (x,tau). arb_from_tau tau) (h::t)) ,
-                       MAP (\ (x,tau). tau) (h::t)))’ >>
+  (* Step 1: The witness is the original list of IDs, zipped with the values from init_from_tau,
+   * and the original taus.
+
+     First subgoal is exact agreement of init function applied to struct, with FOLDR'd init function on struct content. This needs to take into account the i's.
+
+     Second subgoal should just be lambda and tuple technicalities.
+
+     Third subgoal states well-typedness of all the individual elements. This needs to make use of the IH.
+   * *)
+
+   qexists_tac ‘ZIP(MAP(λ(x,tau). x) (h::t),
+                ZIP (REVERSE $ FST (FOLDL (λ(l,i') (x:string,tau). (λ(v,i''). (v::l,i''))
+                         (init_from_tau random_oracle i' tau)) ([],i) (h::t)) ,
+                       MAP (λ(x,tau). tau) (h::t)))’ >>
          
    gvs[] >>
    PairCases_on ‘h’ >> gvs[] >>
-   gvs[map_distrub] >>             
    rw[] >| [
 
-     gvs[arb_from_tau_def] >>
-                          
-     subgoal ‘∀ (l:(string#tau)list) .  MAP (λ(x,t). (x,arb_from_tau t)) l =
-             ZIP (MAP (λ(x,tau). x) l,MAP (λ(x,tau). arb_from_tau tau) l) ’  >-      
-     (Induct >> gvs[] >> REPEAT STRIP_TAC >> PairCases_on ‘h’ >> gvs[]) >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+    
+     Cases_on ‘(FOLDL
+                (λ(x_v_l,i') (x,tau).
+                     (λ(v,i''). ((x,v)::x_v_l,i''))
+                       (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t)’ >>
+
+     rw[] >>
+     (* Preconditions of map_distrub *)
+     ‘LENGTH (h0::MAP (λ(x,tau). x) t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau)) ([q],r)
+                         t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     ‘LENGTH (REVERSE
+              (FST
+                 (FOLDL
+                    (λ(l,i') (x,tau).
+                         (λ(v,i''). (v::l,i''))
+                           (init_from_tau random_oracle i' tau)) ([q],r)
+                    t))) = LENGTH (h1::MAP (λ(x,tau). tau) t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     gs[map_distrub] >>
+
+     ‘(FST
+       (FOLDL
+          (λ(l,i') (x,tau).
+               (λ(v,i''). (v::l,i''))
+                 (init_from_tau random_oracle i' tau)) ([q],r) t)) =
+      MAP SND $ FST $
+       FOLDL
+          (λ(x_v_l,i') (x,tau).
+               (λ(v,i''). ((x,v)::x_v_l,i''))
+                 (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t’ by gs[FOLDL_init_from_tau_MAP_SND] >>
+     gs[lambda_FST] >>
+     ‘?xl vl. q' = ZIP(xl,vl) /\ LENGTH xl = LENGTH vl’ by (
+      qexistsl_tac [‘MAP FST q'’, ‘MAP SND q'’] >>
+      gs[ZIP_MAP_FST_SND]
+     ) >>
+     (* A bit clumsy, make better? *)
+     imp_res_tac FOLDL_init_from_tau_identifiers >>     
+     gs[MAP_ZIP, REVERSE_ZIP] >>
+     ‘REVERSE xl = h0::MAP FST t’ suffices_by gs[] >>
+     res_tac >>
      gvs[]
      ,
      
-     SIMP_TAC list_ss [lambda_FST, lambda_SND] >>
-     fs[ZIP_MAP_FST_SND] 
+     gs[lambda_FST, lambda_SND] >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+     (* Preconditions of map_distrub *)
+     ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     ‘LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t))) = LENGTH (h1::MAP SND t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     gs[map_distrub] >>
+     fs[ZIP_MAP_FST_SND]
      ,
-     gvs[arb_stl_from_tau_typed_def] >>
-     fs[Once EL_compute] >> Cases_on ‘i=0’ >> gvs[EL_CONS] >| [
+
+     gvs[init_stl_from_tau_typed_def] >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gvs[] >>
+     (* The special case of i'=0 is a bit easier *)
+     fs[Once EL_compute] >> Cases_on ‘i'=0’ >> gvs[EL_CONS] >| [
        FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`(h0,h1)`])) >>
-       gvs[arb_from_tau_typed_def]
+       gvs[init_from_tau_typed_def] >>
+       gs[lambda_FST, lambda_SND] >>
+       (* use map_distrub, then grab the heads *)
+       ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                     (FST
+                        (FOLDL
+                           (λ(l,i') (x,tau).
+                                (λ(v,i''). (v::l,i''))
+                                  (init_from_tau random_oracle i' tau))
+                           ((λ(v,i''). ([v],i''))
+                              (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+    ‘LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t))) = LENGTH (h1::MAP SND t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+       gs[map_distrub] >>
+       gs[FOLDL_init_from_tau_APPEND, REVERSE_APPEND] >>
+       qpat_x_assum ‘!random_oracle. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘i’] thm) >>
+       gs[]
        ,
        
-       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`EL (PRE i) t`])) >>
-       subgoal ‘PRE i < LENGTH t’ >- rfs[] >>
-       subgoal ‘MEM (EL (PRE i) t) t’ >- gvs[EL_MEM] >>
-       gvs[] >>
-       gvs[arb_from_tau_typed_def] >>
-       gvs[lambda_SND] >>
-       
-       ASSUME_TAC (INST_TYPE [``:'a`` |-> ``:(string)``] arb_EL_lemma) >>
-       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`PRE i`,`t`])) >>
-       gvs[]
+       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`EL (PRE i') t`])) >>
+       subgoal ‘PRE i' < LENGTH t’ >- rfs[] >>
+       subgoal ‘MEM (EL (PRE i') t) t’ >- gvs[EL_MEM] >>
+       gvs[init_from_tau_typed_def] >>
+       Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+       (* First, obtain that q is the first element, then grab the tail of the resulting
+        * list. Then, obtain that the i'-1th value must be init_from_tau random_oracle i (SND (EL (PRE i') t)) for some i. Specialise the assumption with this i, and you're done. *)
+     ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+       gs[map_distrub] >>
+       gs[FOLDL_init_from_tau_APPEND, REVERSE_APPEND] >>
+       gvs[lambda_SND, EL_CONS] >>
+       ‘(SND (EL (PRE i') t)) = (EL (PRE i') (MAP SND t))’ by gs[MAP_SND_EL] >>
+       gs[] >>
+       ‘?i''. FST (init_from_tau random_oracle i'' (EL (PRE i') (MAP SND t))) = EL (PRE i')
+             (REVERSE
+                (FST
+                   (FOLDL
+                      (λ(l,i') (x,tau).
+                           (λ(v,i''). (v::l,i''))
+                             (init_from_tau random_oracle i' tau)) ([],r) t)))’ suffices_by (
+        rpt strip_tac >>
+        qpat_x_assum ‘!random_oracle. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘i''’] thm) >>
+        gs[]
+       ) >>
+       metis_tac[FOLDL_init_from_tau_oracle_index]
      ]                              
    ]
    ,
 
-   (* header's bool*)
+   (* validity bit *)
    gvs[Once v_typ_cases, clause_name_def]
    ,
+   
    (* headers case *)
-   Q.EXISTS_TAC ‘ZIP(MAP(\(x,tau). x) (h::t),
-                 ZIP ((MAP (\ (x,tau). arb_from_tau tau) (h::t)) ,
-                       MAP (\ (x,tau). tau) (h::t)))’ >>
-   Q.EXISTS_TAC ‘ARB’ >>               
+   qexists_tac ‘ZIP(MAP(λ(x,tau). x) (h::t),
+                ZIP (REVERSE $ FST (FOLDL (λ(l,i') (x:string,tau). (λ(v,i''). (v::l,i''))
+                         (init_from_tau random_oracle i' tau)) ([],i) (h::t)) ,
+                       MAP (λ(x,tau). tau) (h::t)))’ >>
+   qexists_tac ‘F’ >>               
    gvs[] >>
    PairCases_on ‘h’ >> gvs[] >>
-   gvs[map_distrub] >>             
    rw[] >| [
-     gvs[arb_from_tau_def] >>
-                          
-     subgoal ‘∀ (l:(string#tau)list) .  MAP (λ(x,t). (x,arb_from_tau t)) l =
-               ZIP (MAP (λ(x,tau). x) l,MAP (λ(x,tau). arb_from_tau tau) l) ’  >-      
-     (Induct >> gvs[] >> REPEAT STRIP_TAC >> PairCases_on ‘h’ >> gvs[]) >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+     Cases_on ‘(FOLDL
+                (λ(x_v_l,i') (x,tau).
+                     (λ(v,i''). ((x,v)::x_v_l,i''))
+                       (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t)’ >>
+     rw[] >>
+     (* Preconditions of map_distrub *)
+     ‘LENGTH (h0::MAP (λ(x,tau). x) t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau)) ([q],r)
+                         t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     ‘LENGTH (REVERSE
+              (FST
+                 (FOLDL
+                    (λ(l,i') (x,tau).
+                         (λ(v,i''). (v::l,i''))
+                           (init_from_tau random_oracle i' tau)) ([q],r)
+                    t))) = LENGTH (h1::MAP (λ(x,tau). tau) t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     gs[map_distrub] >>
+     ‘(FST
+       (FOLDL
+          (λ(l,i') (x,tau).
+               (λ(v,i''). (v::l,i''))
+                 (init_from_tau random_oracle i' tau)) ([q],r) t)) =
+      MAP SND $ FST $
+       FOLDL
+          (λ(x_v_l,i') (x,tau).
+               (λ(v,i''). ((x,v)::x_v_l,i''))
+                 (init_from_tau random_oracle i' tau)) ([(h0,q)],r) t’ by gs[FOLDL_init_from_tau_MAP_SND] >>
+     gs[lambda_FST] >>
+     ‘?xl vl. q' = ZIP(xl,vl) /\ LENGTH xl = LENGTH vl’ by (
+      qexistsl_tac [‘MAP FST q'’, ‘MAP SND q'’] >>
+      gs[ZIP_MAP_FST_SND]
+     ) >>
+     (* A bit clumsy, make better? *)
+     imp_res_tac FOLDL_init_from_tau_identifiers >>
+     gs[MAP_ZIP, REVERSE_ZIP] >>
+     ‘REVERSE xl = h0::MAP FST t’ suffices_by gs[] >>
+     res_tac >>
      gvs[]
-     ,  
-     SIMP_TAC list_ss [lambda_FST, lambda_SND] >>
-     fs[ZIP_MAP_FST_SND] 
      ,
+     
+     gs[lambda_FST, lambda_SND] >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+     (* Preconditions of map_distrub *)
+     ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     ‘LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t))) = LENGTH (h1::MAP SND t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+     gs[map_distrub] >>
+     fs[ZIP_MAP_FST_SND]
+     ,
+     
      gvs[Once v_typ_cases, clause_name_def]
-     ,        
-     gvs[arb_stl_from_tau_typed_def] >>
-     fs[Once EL_compute] >> Cases_on ‘i=0’ >> gvs[EL_CONS] >| [
-         FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`(h0,h1)`])) >>
-         gvs[arb_from_tau_typed_def]
-         ,
+     ,
+     
+     gvs[init_stl_from_tau_typed_def] >>
+     Cases_on ‘init_from_tau random_oracle i h1’ >> gvs[] >>     
+     fs[Once EL_compute] >> Cases_on ‘i'=0’ >> gvs[EL_CONS] >| [
+       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`(h0,h1)`])) >>
+       gvs[init_from_tau_typed_def, lambda_FST, lambda_SND] >>
+       (* use map_distrub, then grab the heads *)
+       ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                     (FST
+                        (FOLDL
+                           (λ(l,i') (x,tau).
+                                (λ(v,i''). (v::l,i''))
+                                  (init_from_tau random_oracle i' tau))
+                           ((λ(v,i''). ([v],i''))
+                              (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+    ‘LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t))) = LENGTH (h1::MAP SND t)’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+       gs[map_distrub, FOLDL_init_from_tau_APPEND, REVERSE_APPEND] >>
+       qpat_x_assum ‘!random_oracle. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘i’] thm) >>
+       gs[]
+       ,
                 
-         FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`EL (PRE i) t`])) >>
-         subgoal ‘PRE i < LENGTH t’ >- rfs[] >>
-         subgoal ‘MEM (EL (PRE i) t) t’ >- gvs[EL_MEM] >>
-         gvs[] >>
-         gvs[arb_from_tau_typed_def] >>
-         gvs[lambda_SND] >> 
-
-         ASSUME_TAC (INST_TYPE [``:'a`` |-> ``:(string)``] arb_EL_lemma) >>
-         FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`PRE i`,`t`])) >>
-         gvs[]
+       FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`EL (PRE i') t`])) >>
+       subgoal ‘PRE i' < LENGTH t’ >- rfs[] >>
+       subgoal ‘MEM (EL (PRE i') t) t’ >- gvs[EL_MEM] >>
+       gvs[init_from_tau_typed_def] >>
+       Cases_on ‘init_from_tau random_oracle i h1’ >> gs[] >>
+       (* First, obtain that q is the first element, then grab the tail of the resulting
+        * list. Then, obtain that the i'-1th value must be init_from_tau random_oracle i (SND (EL (PRE i') t)) for some i. Specialise the assumption with this i, and you're done. *)
+     ‘LENGTH (h0::MAP FST t) = LENGTH (REVERSE
+                   (FST
+                      (FOLDL
+                         (λ(l,i') (x,tau).
+                              (λ(v,i''). (v::l,i''))
+                                (init_from_tau random_oracle i' tau))
+                         ((λ(v,i''). ([v],i''))
+                            (init_from_tau random_oracle i h1)) t)))’ by gs[LENGTH_REVERSE, FOLDL_init_from_tau_LENGTH] >>
+       gs[map_distrub] >>
+       gs[FOLDL_init_from_tau_APPEND, REVERSE_APPEND] >>
+       gvs[lambda_SND, EL_CONS] >>
+       ‘(SND (EL (PRE i') t)) = (EL (PRE i') (MAP SND t))’ by gs[MAP_SND_EL] >>
+       gs[] >>
+       ‘?i''. FST (init_from_tau random_oracle i'' (EL (PRE i') (MAP SND t))) = EL (PRE i')
+             (REVERSE
+                (FST
+                   (FOLDL
+                      (λ(l,i') (x,tau).
+                           (λ(v,i''). (v::l,i''))
+                             (init_from_tau random_oracle i' tau)) ([],r) t)))’ suffices_by (
+        rpt strip_tac >>
+        qpat_x_assum ‘!random_oracle. _’ (fn thm => assume_tac $ Q.SPECL [‘random_oracle’, ‘i''’] thm) >>
+        gs[]
+       ) >>
+       metis_tac[FOLDL_init_from_tau_oracle_index]
        ]                              
    ]
  ] ) >> (
-
  TRY (
-   gvs[arb_stl_from_tau_typed_def, arb_st_tup_from_tau_typed_def] >>
+   gvs[init_stl_from_tau_typed_def, init_st_tup_from_tau_typed_def] >>
    REPEAT STRIP_TAC >> gvs[] ) >>
 
- gvs[arb_from_tau_typed_def] >>
- gvs[arb_from_tau_def, Once v_typ_cases, clause_name_def] >>
+ gvs[init_from_tau_typed_def] >>
+ gvs[init_from_tau_def, Once v_typ_cases, clause_name_def] >>
  gvs[bs_width_def] >>
  gvs[Once v_typ_cases, clause_name_def]
 )
@@ -3559,19 +3918,31 @@ QED
                                                  
 
 Theorem declare_similar:
-  ∀l.   lvalop_not_none l ⇒
-        similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) (declare_list_in_fresh_scope l) l
+  ∀l i random_oracle.   lvalop_not_none l ⇒
+        similar (λ(v,lop1) (t,lop2). v_typ v (t_tau t) F ∧ lop1 = lop2) (FST $ declare_list_in_fresh_scope (l, i, random_oracle)) l
 Proof              
-Induct >>
-gvs[declare_list_in_fresh_scope_def, similar_def] >>
-REPEAT STRIP_TAC >>
+Induct >> (
+ REPEAT STRIP_TAC >>
+ gvs[declare_list_in_fresh_scope_def, declare_list_in_scope_def, similar_def]
+) >>
+qpat_x_assum ‘!i. _’ (assume_tac o Q.SPECL [‘i’, ‘random_oracle’]) >>
+gvs[lvalop_not_none_def] >>
 PairCases_on ‘h’ >> gvs[] >>
-   
-ASSUME_TAC arb_from_tau_is_typed >>
+assume_tac init_from_tau_is_typed >>
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty` ])) >>
 LAST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`h1` ])) >>
-fs[arb_from_tau_typed_def] >>
-gvs[lvalop_not_none_def]
+fs[init_from_tau_typed_def] >>
+Cases_on ‘(FOLDR
+                   (λ(x,t,lvalop) (f,i').
+                        (λ(v',i''). ((x,v',NONE:lval option)::f,i''))
+                          (init_from_tau random_oracle i' t)) ([],i) l)’ >>
+gs[] >>
+qexists_tac ‘(h0,(FST (init_from_tau random_oracle r h1), NONE))’ >>
+gvs[FOLDR] >>
+qexists_tac ‘q’ >>
+gs[] >>
+Cases_on ‘init_from_tau random_oracle r h1’ >>
+gs[]
 QED
 
 
@@ -3579,34 +3950,88 @@ QED
         
         
 Theorem declare_typed:
-  ∀ l . lvalop_not_none l ⇒
-        type_scopes_list [declare_list_in_fresh_scope l] [l]
+  ∀ l i random_oracle. lvalop_not_none l ⇒
+        type_scopes_list [FST $ declare_list_in_fresh_scope (l, i, random_oracle)] [l]
 Proof
 gvs[type_scopes_list_def] >>
 gvs[similarl_def] >>
 gvs[declare_similar]
 QED
 
+Theorem ALOOKUP_keys_identical:
+ !k l1 l2.
+ MAP FST l1 = MAP FST l2 ==>
+ ALOOKUP l1 k = NONE ==>
+ ALOOKUP l2 k = NONE
+Proof
+rpt strip_tac >>
+gs[ALOOKUP_NONE]
+QED
 
-val v_decl_lookup_lemma = prove (“
-∀ l varn .
-ALOOKUP l varn = NONE ⇒
-ALOOKUP (MAP (λ(x,t,lvalop). (x,arb_from_tau t,NONE)) l) varn = NONE ”,
+Theorem ALOOKUP_AUPDATE:
+!l k1 k2 v2.
+ALOOKUP l k1 = NONE ==>
+k1 <> k2 ==>
+ALOOKUP (AUPDATE l (k2,v2)) k1 = NONE
+Proof
+Induct >> (
+ gs[AUPDATE_def]
+) >>
+rpt strip_tac >>
+PairCases_on ‘h’ >>
+gs[ALOOKUP_def] >>
+res_tac >>
+Cases_on ‘h0 = k2’ >> gs[ALOOKUP_def, AFUPDKEY_def] >>
+res_tac >>
+Cases_on ‘ALOOKUP l k2’ >> gs[]
+QED
+
+Theorem v_decl_lookup_lemma[local]:
+!l i random_oracle varn:varn.
+ALOOKUP l varn = NONE ==>
+ALOOKUP
+  (FST
+   (FOLDR
+      (λ(x,t,lvalop:lval option) (f,i').
+           (λ(v',i''). (x,v',NONE:lval option)::f,i'')
+             (init_from_tau random_oracle i' t)) ([],i) l)) varn = NONE
+Proof
 Induct >> gvs[] >>
 REPEAT STRIP_TAC >>
 PairCases_on ‘h’ >> gvs[] >>
-Cases_on ‘h0 = varn ’ >> gvs[]
-);
-
+res_tac >>
+qpat_x_assum ‘!random_oracle i. _’ (assume_tac o Q.SPECL [‘random_oracle’, ‘i’]) >>
+Cases_on ‘(FOLDR
+                (λ(x,t,lvalop) (f,i').
+                     (λ(v',i''). (x,v',NONE:lval option)::f,i'')
+                       (init_from_tau random_oracle i' t)) ([],i) l)’ >>
+gs[] >>
+‘ALOOKUP
+          (FST
+             ((AUPDATE q (h0,FST $ init_from_tau random_oracle r h1,NONE),i''))
+) varn =
+        NONE’ suffices_by (
+ strip_tac >>
+ Cases_on ‘init_from_tau random_oracle r h1’ >>
+ gs[]
+) >>
+gs[ALOOKUP_AUPDATE]
+QED
 
 Theorem star_not_in_decl_ts:                       
-∀ l . 
+∀ l i random_oracle. 
 star_not_in_ts l ⇒
-star_not_in_sl [declare_list_in_fresh_scope l]
+star_not_in_sl [FST $ declare_list_in_fresh_scope (l, i, random_oracle)]
 Proof
-gvs[star_not_in_ts_def, star_not_in_sl_def, star_not_in_s_def, declare_list_in_fresh_scope_def] >>
+gvs[star_not_in_ts_def, star_not_in_sl_def, star_not_in_s_def, declare_list_in_fresh_scope_def, declare_list_in_scope_def] >>
 REPEAT STRIP_TAC >>
-FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘f’])) >>
+qpat_x_assum ‘!f ._’ (assume_tac o Q.SPECL [‘f’]) >>
+imp_res_tac v_decl_lookup_lemma >>
+qpat_x_assum ‘!random_oracle ._’ (assume_tac o Q.SPECL [‘random_oracle’, ‘i’]) >>
+Cases_on ‘(FOLDR
+                   ( \ (x,t,lvalop) (f,i').
+                        ( \ (v',i''). ((x,v',NONE:lval option)::f,i''))
+                          (init_from_tau random_oracle i' t)) ([],i) l)’ >>
 gvs[v_decl_lookup_lemma]
 QED
 
@@ -3614,25 +4039,25 @@ QED
 
 
 
-val extract_tri_LAST = prove (“                     
+Theorem extract_tri_LAST[local]:
 ∀ t_scope_list l.
 LENGTH t_scope_list ≥ 1 ⇒
-(extract_elem_tri (LAST (l::t_scope_list)) = extract_elem_tri (LAST (t_scope_list)))”,
-
+(extract_elem_tri (LAST (l::t_scope_list)) = extract_elem_tri (LAST (t_scope_list)))
+Proof
 REPEAT STRIP_TAC >>
 gvs[extract_elem_tri_def] >>
 Cases_on ‘t_scope_list’ >> gvs[]
-);
+QED
 
 
 
         
-val  sig_tsc_consist_LAST1 = prove (“       
+Theorem sig_tsc_consist_LAST1[local]:
 ∀ f delta_g delta_b delta_x t_scope_list l.
 LENGTH t_scope_list ≥ 1 ∧  
 sig_tscope_consistent f delta_g delta_b delta_x t_scope_list ⇒
-sig_tscope_consistent f delta_g delta_b delta_x (l::t_scope_list)”,
-
+sig_tscope_consistent f delta_g delta_b delta_x (l::t_scope_list)
+Proof
 gvs[sig_tscope_consistent_def] >>
 REPEAT GEN_TAC >> STRIP_TAC >>
 REPEAT GEN_TAC >> STRIP_TAC >>
@@ -3640,16 +4065,16 @@ STRIP_TAC >>
 IMP_RES_TAC extract_tri_LAST >>
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [ ‘l’ ])) >>
 METIS_TAC []
-);
+QED
 
 
 
-val  sig_tsc_consist_LAST2 = prove (“       
+Theorem sig_tsc_consist_LAST2[local]:
 ∀ f delta_g delta_b delta_x t_scope_list l.
 LENGTH t_scope_list ≥ 1 ⇒
 sig_tscope_consistent f delta_g delta_b delta_x (l::t_scope_list) ⇒
-sig_tscope_consistent f delta_g delta_b delta_x (t_scope_list)”,
-
+sig_tscope_consistent f delta_g delta_b delta_x (t_scope_list)
+Proof
 gvs[sig_tscope_consistent_def] >>
 REPEAT GEN_TAC >> STRIP_TAC >>
 REPEAT GEN_TAC >> STRIP_TAC >>
@@ -3657,7 +4082,7 @@ STRIP_TAC >>
 IMP_RES_TAC extract_tri_LAST >>
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [ ‘l’ ])) >>
 METIS_TAC []
-);                               
+QED
                    
 
         
@@ -3701,9 +4126,9 @@ fun STMT_STMT_SR_TAC stmt_term =
 (************************************)        
 (************************************)  
 
-val SR_single_block = prove (“
-∀ ty stmt . sr_stmt stmt ty ”,
-                     
+Theorem SR_single_block[local]:
+∀ ty stmt . sr_stmt stmt ty
+Proof
 STRIP_TAC >>
 Induct >>
 rw[sr_stmt_def] >>
@@ -3773,21 +4198,22 @@ gvs[] >| [
    fs[type_frame_tsl_def] >>
    rw[] >| [
      IMP_RES_TAC sig_tsc_consist_LAST1 >>
-     METIS_TAC []            
+     METIS_TAC []
      ,   
-     Cases_on ‘t_scope_list’ >> gvs[]                         
+     Cases_on ‘t_scope_list’ >> gvs[]
      ,
      SIMP_TAC list_ss [Once star_not_in_sl_normalization] >>     
-     gvs[star_Err_not_in_ts_def, star_not_in_decl_ts] 
+     gvs[star_Err_not_in_ts_def] >>
+     metis_tac[FST, star_not_in_decl_ts]
      ,
      SIMP_TAC list_ss [Once type_scopes_list_normalize] >>
-     gvs[declare_typed]
+     metis_tac[FST, declare_typed]
      ,
      SIMP_TAC list_ss [Once star_not_in_sl_normalization] >>
-     gvs[star_Err_not_in_ts_def, star_not_in_decl_ts]
+     metis_tac[FST, star_Err_not_in_ts_def, star_not_in_decl_ts]
      ,
      ‘i=0 ∨ i=1’ by fs[] >>
-     gvs[] >> SIMP_TAC list_ss [Once stmt_typ_cases] >> gvs[clause_name_def]       
+     gvs[] >> SIMP_TAC list_ss [Once stmt_typ_cases] >> gvs[clause_name_def]
                                                            
      ]            
    ,  
@@ -3903,7 +4329,7 @@ gvs[] >| [
    gvs[] 
    ,  
    STMT_STMT_SR_TAC ‘stmt_app s l’
- ]                                
+ ]
 ,
 
 (*****************************)
@@ -3918,18 +4344,18 @@ gvs[] >| [
    STMT_STMT_SR_TAC ‘stmt_ext’
  ]
 ]
-);
+QED
 
 
 
         
 
 
-val sr_stmtl_def = Define `
- sr_stmtl (stmtl) (ty:'a itself) =
-∀ stmtl' ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n  n apply_table_f ext_map func_map b_func_map pars_map tbl_map.
+Definition sr_stmtl_def:
+sr_stmtl (stmtl) (ty:'a itself) =
+∀ stmtl' ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n  n apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle.
       
-       (c = ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ) ∧                               
+       (c = ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ) ∧                               
        (WT_c c order t_scope_list_g delta_g delta_b delta_x delta_t Prs_n ) ∧
        (T_e = (order, f, (delta_g, delta_b, delta_x, delta_t))) ∧
             
@@ -3948,8 +4374,8 @@ val sr_stmtl_def = Define `
        LENGTH stmtl > LENGTH stmtl' ⇒
        n = (LENGTH stmtl - LENGTH stmtl') ⇒
         frame_typ  ( t_scope_list_g  ,  (DROP n t_scope_list) ) T_e Prs_n  gscope' scopest' stmtl'
-       )                    
-`;
+       )
+End
 
 
 
@@ -3963,19 +4389,19 @@ QED
 
 
 
-val clause_name_stmtl_red_exec_enter = prove (“
- ∀ ascope ascope' gscope gscope' status status' framel scopest scopest' f h h' t t'  c.
+Theorem clause_name_stmtl_red_exec_enter[local]:
+∀ ascope ascope' gscope gscope' status status' framel scopest scopest' f h h' t t'  c.
 
 LENGTH t ≤ LENGTH t' ∧
 stmt_red c (ascope,gscope,[(f,h::t,scopest)],status)
           (ascope',gscope',framel ⧺ [(f,h'::t',scopest')],status') ⇒
 (∀ x . (clause_name x = clause_name "stmt_block_exec") ∧ t=t' ∨
-       clause_name x = clause_name "stmt_block_enter" ∧ ~(t=t') ) ”,
-
+       clause_name x = clause_name "stmt_block_enter" ∧ ~(t=t') )
+Proof
 REPEAT STRIP_TAC >>
 gvs[Once stmt_sem_cases] >>
 gvs[clause_name_def]
-);
+QED
 
 
 
@@ -4011,38 +4437,38 @@ QED
 
 
 
-val EL_2_lemma = prove (
-“∀ l i h h' .
+Theorem EL_2_lemma[local]:
+∀ l i h h' .
 i>1 ⇒
-EL (i) (h::h'::l) = (EL (i − 2) l) ”,
-
+EL (i) (h::h'::l) = (EL (i − 2) l)
+Proof
 REPEAT STRIP_TAC >>
 ‘i>=2’ by gvs[] >>
 fs[Once EL_compute] >> gvs[PRE_SUB1] >>
 fs[Once EL_compute] >> gvs[PRE_SUB1]
-);
+QED
 
 
-val EL_3_lemma = prove (
-“∀ l i h h' .
+Theorem EL_3_lemma[local]:
+∀ l i h h' .
 i>2 ⇒
-EL (i − 1) (h::h'::l) = (EL (i − 3) l) ”,
-
+EL (i − 1) (h::h'::l) = (EL (i − 3) l)
+Proof
 REPEAT STRIP_TAC >>
 ‘i>=3’ by gvs[] >>
 fs[Once EL_compute] >> gvs[PRE_SUB1] >>
 fs[Once EL_compute] >> gvs[PRE_SUB1]
-);
+QED
 
         
                                 
 
-val frame_type_seq_in_sr1 = prove (“
+Theorem frame_type_seq_in_sr1[local]:
 ∀ t_scope_list_g  t_scope_list ts T_e Prs_n   gscope' scopest' gscope scopest s1 h h' t'  .                        
 frame_typ (t_scope_list_g,t_scope_list) T_e  Prs_n  gscope' scopest' [s1] ∧
 frame_typ (t_scope_list_g,t_scope_list) T_e  Prs_n  gscope  scopest (h::h'::t') ⇒
-frame_typ (t_scope_list_g,t_scope_list) T_e  Prs_n  gscope' scopest' (s1::h'::t') ”,
-
+frame_typ (t_scope_list_g,t_scope_list) T_e  Prs_n  gscope' scopest' (s1::h'::t')
+Proof
 REPEAT STRIP_TAC >>                                       
 fs[Once frame_typ_cases] >>
 qexistsl_tac [‘tau_x_d_list’,‘tau’] >>
@@ -4069,20 +4495,19 @@ Cases_on ‘PRE i = 0’ >> gvs[] >| [
   gvs[] >>
   ‘i>1’ by gvs[] >> gvs[EL_2_lemma]
 ]
-
-);
-
+QED
 
 
-        
 
         
-val frame_type_seq_in_sr2 = prove (“
+
+        
+Theorem frame_type_seq_in_sr2[local]:
 ∀ t_scope_list_g  t_scope_list ts T_e Prs_n   gscope' scopest' gscope scopest s1 s2 h h' t'  .                        
 frame_typ (t_scope_list_g,ts::t_scope_list) T_e  Prs_n  gscope' scopest' [s1; s2] ∧
 frame_typ (t_scope_list_g,t_scope_list)     T_e  Prs_n  gscope  scopest (h::h'::t') ⇒
-frame_typ (t_scope_list_g,ts::t_scope_list) T_e  Prs_n  gscope' scopest' (s1::s2::h'::t')”,
-        
+frame_typ (t_scope_list_g,ts::t_scope_list) T_e  Prs_n  gscope' scopest' (s1::s2::h'::t')
+Proof
 REPEAT STRIP_TAC >>                                       
 fs[Once frame_typ_cases] >>
 qexistsl_tac [‘tau_x_d_list’,‘tau’] >>
@@ -4133,7 +4558,7 @@ Cases_on ‘i=0’ >> gvs[]   >|  [
     ]
   ]                                   
 ]
-);
+QED
 
 
 
@@ -4142,12 +4567,12 @@ Cases_on ‘i=0’ >> gvs[]   >|  [
                       
         
 
-val frame_type_block_exit_in_sr = prove (“
+Theorem frame_type_block_exit_in_sr[local]:
 ∀ t_scope_list_g  t_scope_list ts T_e Prs_n   gscope scopest stmt stmtl  .
   stmtl ≠ [] ∧
 frame_typ (t_scope_list_g,t_scope_list) T_e Prs_n  gscope scopest (stmt::stmtl) ⇒
-frame_typ (t_scope_list_g,DROP 1 t_scope_list) T_e  Prs_n  gscope (TL scopest) stmtl”,
-
+frame_typ (t_scope_list_g,DROP 1 t_scope_list) T_e  Prs_n  gscope (TL scopest) stmtl
+Proof
 REPEAT STRIP_TAC >>
 
 REPEAT STRIP_TAC >>                                       
@@ -4188,7 +4613,7 @@ srw_tac [boolSimps.DNF_ss][] >| [
  gvs[ADD1] >>
  gvs[Once EL_compute] >> gvs[PRE_SUB1]                         
 ]
-);
+QED
 
 
 
@@ -4198,18 +4623,18 @@ srw_tac [boolSimps.DNF_ss][] >| [
 
 
 (* here we know that also the frame we create and trying to type, the is empty*)
-val SR_stmtl_newframe = prove (“
-∀ stmtl stmtl' ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n apply_table_f ext_map func_map b_func_map pars_map tbl_map.
+Theorem SR_stmtl_newframe[local]:
+∀ stmtl stmtl' ascope ascope' gscope gscope' (scopest:scope list) scopest' framel status status' t_scope_list t_scope_list_g T_e (c:'a ctx) order delta_g delta_b delta_t delta_x f Prs_n apply_table_f ext_map func_map b_func_map pars_map tbl_map get_oracle_index set_oracle_index random_oracle.
        
-       (c = ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) ) ∧        
+       (c = ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) ) ∧        
        (WT_c c order t_scope_list_g delta_g delta_b delta_x delta_t Prs_n) ∧
        (T_e = (order, f, (delta_g, delta_b, delta_x, delta_t))) ∧   
        (frame_typ  ( t_scope_list_g  ,  t_scope_list ) T_e Prs_n  gscope scopest (stmtl) ) ∧
        (stmt_red c ( ascope ,  gscope  ,           [ (f, stmtl, scopest )] , status)
                    ( ascope',  gscope' , framel ++ [ (f, stmtl' , scopest')] , status')) ⇒
        (∃ t_scope_list'.
-         res_frame_typ (order, f,(delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list' gscope framel func_map b_func_map t_scope_list) ”,
-
+         res_frame_typ (order, f,(delta_g, delta_b, delta_x, delta_t)) Prs_n t_scope_list_g t_scope_list' gscope framel func_map b_func_map t_scope_list)
+Proof
 STRIP_TAC >>
 Cases_on ‘stmtl’ >| [
 
@@ -4221,33 +4646,21 @@ Cases_on ‘stmtl’ >| [
  REPEAT GEN_TAC >>
  STRIP_TAC >>
  Cases_on ‘t’ >> gvs[] >| [
-          
+ 
    ASSUME_TAC SR_stmt_newframe >> 
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [
-                ‘h’,  `stmtl'`,‘ascope’,‘ascope'’, ‘gscope’,‘gscope'’, ‘scopest’,‘scopest'’,‘framel’,‘status’,‘status'’,
-                ‘t_scope_list’, ‘t_scope_list_g’, ‘(order,f,delta_g,delta_b,delta_x,delta_t)’,
-                ‘(apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’,‘order’, ‘delta_g’,
-                ‘delta_b’, ‘delta_t’, ‘delta_x’,‘f’, ‘Prs_n’])) >> gvs[] >>                
-   srw_tac [SatisfySimps.SATISFY_ss][]
+   metis_tac[]
    ,
    gvs[Once stmt_sem_cases] >| [
 
-     ASSUME_TAC SR_stmt_newframe >>      
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [
-            ‘h’, `stmt_stack'`,‘ascope’,‘ascope'’, ‘gscope’,‘gscope'’, ‘scopest’,‘scopest'’,‘framel’,‘status’,‘status'’,
-            ‘t_scope_list’,‘t_scope_list_g’, ‘(order,f,delta_g,delta_b,delta_x,delta_t)’,
-            ‘(apply_table_f,ext_map,func_map,b_func_map,pars_map,tbl_map)’,
-            ‘order’, ‘delta_g’, ‘delta_b’, ‘delta_t’, ‘delta_x’, ‘f’, ‘Prs_n’])) >> gvs[] >>
-
-                                          
+     ASSUME_TAC SR_stmt_newframe >>
      IMP_RES_TAC frame_typ_head_of_stmtl >> gvs[] >>
-     srw_tac [SatisfySimps.SATISFY_ss][] 
+     metis_tac[]
      ,
      gvs[Once res_frame_typ_def]
      ]
    ]                               
 ]
-);
+QED
         
 
 
@@ -4272,9 +4685,9 @@ Cases_on ‘stmtl’ >| [
  gvs[sr_stmtl_def] >>
  REPEAT GEN_TAC >>
  STRIP_TAC >>
- CONJ_TAC  >| [
+ CONJ_TAC >| [
    (* first show that the resulted frames are WT*)
-   srw_tac [SatisfySimps.SATISFY_ss][SR_stmtl_newframe]              
+   srw_tac [SatisfySimps.SATISFY_ss][SR_stmtl_newframe]
    ,
 
    CONJ_TAC >| [
@@ -4287,13 +4700,7 @@ Cases_on ‘stmtl’ >| [
      ASSUME_TAC SR_single_block >> 
      FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`,‘h’])) >>
      fs[sr_stmt_def] >> gvs[] >>
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [
-                      `stmtl'`,‘ascope’,‘ascope'’, ‘gscope’,‘gscope'’, ‘scopest’,‘scopest'’,‘framel’,‘status’,‘status'’,
-                      ‘t_scope_list’,‘t_scope_list_g’,‘order’, ‘delta_g’, ‘delta_b’, ‘delta_t’, ‘delta_x’, ‘f’, ‘Prs_n’])) >>
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
-
-     gvs[] >>
-     srw_tac [SatisfySimps.SATISFY_ss][]
+     metis_tac[]
      ,
      
      gvs[Once stmt_sem_cases] >>
@@ -4302,12 +4709,13 @@ Cases_on ‘stmtl’ >| [
      
      ASSUME_TAC SR_single_block >> 
      FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`,‘h’])) >>
+     (* TODO: Clean up below, fix tbl_map in sr_stmt_def *)
      fs[sr_stmt_def] >> gvs[] >>
      FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [
                    `stmt_stack'`,‘ascope’,‘ascope'’, ‘gscope’,‘gscope'’, ‘scopest’,‘scopest'’,‘framel’,‘status’,‘status'’,
                    ‘t_scope_list’,‘t_scope_list_g’,‘order’,
                    ‘delta_g’, ‘delta_b’, ‘delta_t’, ‘delta_x’, ‘f’, ‘Prs_n’])) >>
-     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
+     FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘(tbl_map,get_oracle_index,set_oracle_index,random_oracle)’])) >> gvs[] >>
 
      gvs[] >>
      
@@ -4340,13 +4748,6 @@ Cases_on ‘stmtl’ >| [
    ASSUME_TAC SR_single_block >> 
    FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [`ty`,‘h’])) >>
    fs[sr_stmt_def] >> gvs[] >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [
-             `stmt_stack'`,‘ascope’,‘ascope'’, ‘gscope’,‘gscope'’, ‘scopest’,‘scopest'’,‘framel’,‘status’,‘status'’,
-             ‘t_scope_list’,‘t_scope_list_g’,‘order’,
-             ‘delta_g’, ‘delta_b’, ‘delta_t’, ‘delta_x’, ‘f’, ‘Prs_n’])) >> gvs[] >>
-   FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘apply_table_f’, ‘ext_map’, ‘func_map’, ‘b_func_map’, ‘pars_map’, ‘tbl_map’])) >> gvs[] >>
-
-
    IMP_RES_TAC frame_typ_head_of_stmtl >> gvs[] >>
    IMP_RES_TAC stmtl_len_from_in_frame_theorem >> gvs[] >>   
    fs[]
@@ -4357,15 +4758,3 @@ Cases_on ‘stmtl’ >| [
  ]
 ]]
 QED
-
-      
-
-
-
-                                        
-        
-        
-
-val _ = export_theory ();
-
-

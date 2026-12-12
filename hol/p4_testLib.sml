@@ -1,10 +1,13 @@
 structure p4_testLib :> p4_testLib = struct
 
 open HolKernel boolLib liteLib simpLib Parse bossLib;
+(* wordsLib is loaded for its side effect of adding word arithmetic to the EVAL compset *)
+local open wordsLib in end;
 
 open pairSyntax optionSyntax wordsSyntax bitstringSyntax listSyntax numSyntax;
 
-open p4Syntax p4_auxTheory p4_exec_semSyntax testLib evalwrapLib p4_vssTheory p4_ebpfTheory;
+open p4Syntax p4_auxTheory p4_exec_semSyntax testLib evalwrapLib;
+local open p4_vssTheory p4_ebpfTheory in end;
 
 open p4_exec_semTheory;
 
@@ -161,10 +164,9 @@ fun mk_eth_frame_ok data =
     val dst = fixedwidth_of_int (0, 48);
     (* EtherType - 0x0800 (2048) signifies IP payload *)
     val ty = fixedwidth_of_int (2048, 16);
-    (* CRC Checksum - TODO *)
-    val crc = fixedwidth_of_int (0, 32);
   in
-    rhs $ concl $ EVAL $ list_mk_append [src, dst, ty, data, crc]
+    (* No CRC trailer: the VSS arbiter removes it *)
+    rhs $ concl $ EVAL $ list_mk_append [src, dst, ty, data]
   end
 ;
 
@@ -225,7 +227,7 @@ fun the_final_state_hyp_imp_n step_thm =
  let
   val (hyp, step_tm) = dest_imp $ concl step_thm
   val (exec, final_state) = dest_eq step_tm
-  val steps = #4 $ dest_arch_multi_exec exec
+  val steps = #3 $ dest_arch_multi_exec exec
  in
   (hyp, optionSyntax.dest_some final_state, steps)
  end
@@ -235,7 +237,7 @@ fun get_actx step_thm =
  let
   val step_thm_tm = concl step_thm
  in
-  #2 $ dest_arch_multi_exec $ fst $ dest_eq $ 
+  #1 $ dest_arch_multi_exec $ fst $ dest_eq $ 
    (if is_imp step_thm_tm
     then snd $ dest_imp $ step_thm_tm
     else step_thm_tm)
@@ -307,126 +309,119 @@ fun final_state_is_none step_thm = optionSyntax.is_none $ rhs $ concl step_thm
 
 (* Stepwise evaluation *)
 local
+(* One step. Only the input block reads the input list (its head), and the output and next_copy
+ * blocks only append to the output list, so their tail and whole are variables during evaluation *)
+fun eval_one actx astate =
+ let
+  val (aenv, g_scope_list, arch_frame_list, status) = dest_astate astate
+  val (i, inl, outl, ascope) = dest_aenv aenv
+  val (inl', inl_inst) =
+   if is_cons inl andalso is_cons (snd $ dest_cons inl)
+   then let val (h, t) = dest_cons inl val v = genvar (type_of t) in (mk_cons (h, v), [v |-> t]) end
+   else (inl, [])
+  val (outl', outl_inst) =
+   if is_cons outl
+   then let val v = genvar (type_of outl) in (v, [v |-> outl]) end
+   else (outl, [])
+  val step_thm = INST (inl_inst @ outl_inst) $ EVAL $ mk_arch_multi_exec (actx, mk_astate (mk_aenv (i, inl', outl', ascope), g_scope_list, arch_frame_list, status), 1)
+  val res = rhs $ concl step_thm
+ in
+  (* An output was appended to the restored output list *)
+  if is_some res andalso is_append (#3 $ dest_aenv $ #1 $ dest_astate $ dest_some res)
+  then CONV_RULE (RAND_CONV (RAND_CONV (LAND_CONV (RAND_CONV (RAND_CONV (LAND_CONV listLib.APPEND_CONV)))))) step_thm
+  else step_thm
+ end
+
+(* From the theorems for n steps and for one more step, the theorem for n+1 steps *)
+fun compose comp_thm step_thm step_thm2 =
+ let
+  fun split4 s = let val (a, r) = dest_pair s val (g, r') = dest_pair r val (f, st) = dest_pair r' in [a, g, f, st] end
+  val (_, [actx, s0, n]) = strip_comb $ lhs $ concl step_thm
+  val s1 = dest_some $ rhs $ concl step_thm
+  val m = rand $ lhs $ concl step_thm2
+  val s2 = dest_some $ rhs $ concl step_thm2
+  val assl = el 4 $ fst $ strip_forall $ concl comp_thm
+ in
+  CONV_RULE (LAND_CONV (RAND_CONV reduceLib.REDUCE_CONV))
+   (MP (MP (SPECL ([n, m, actx, assl] @ split4 s0 @ split4 s1 @ split4 s2) comp_thm) step_thm) step_thm2)
+ end
+
 fun eval_step' actx comp_thm step_thm 0 = step_thm
   | eval_step' actx comp_thm step_thm fuel =
  let
-  val curr_state = the_final_state step_thm
-  val step_thm2 =
-   EVAL “^(mk_arch_multi_exec_arb (actx, curr_state, 1))”;
+  val step_thm2 = eval_one actx (the_final_state step_thm)
  in
   if final_state_is_none step_thm2
   then step_thm
-  else
-   let
-    val comp_step_thm =
-     SIMP_RULE simple_arith_ss []
-      (MATCH_MP (MATCH_MP comp_thm step_thm) step_thm2);
-   in
-    eval_step' actx comp_thm comp_step_thm (fuel-1)
-   end
+  else eval_step' actx comp_thm (compose comp_thm step_thm step_thm2) (fuel-1)
  end
 in
 fun eval_step_fuel ascope_ty actx astate fuel =
  let
-  val step_thm =
-   EVAL “^(mk_arch_multi_exec_arb (actx, astate, 1))”;
+  val step_thm = eval_one actx astate
   val comp_thm = INST_TYPE [Type.alpha |-> ascope_ty] arch_multi_exec_comp_n_tl;
  in
   if fuel = 1
   then step_thm
   else eval_step' actx comp_thm step_thm (fuel-1)
  end
-end;
 
 (* WARNING: Not guaranteed to terminate! *)
-local
-fun eval_step' actx comp_thm step_thm =
- let
-  val curr_state = the_final_state step_thm
-  val step_thm2 =
-   EVAL “^(mk_arch_multi_exec_arb (actx, curr_state, 1))”;
- in
-  if final_state_is_none step_thm2
-  then step_thm
-  else
-   let
-    val comp_step_thm =
-     SIMP_RULE simple_arith_ss []
-      (MATCH_MP (MATCH_MP comp_thm step_thm) step_thm2);
-   in
-    eval_step' actx comp_thm comp_step_thm
-   end
- end
-in
 fun eval_step ascope_ty actx astate =
  let
-  val step_thm =
-   EVAL “^(mk_arch_multi_exec_arb (actx, astate, 1))”;
+  val step_thm = eval_one actx astate
   val comp_thm = INST_TYPE [Type.alpha |-> ascope_ty] arch_multi_exec_comp_n_tl;
+  fun loop step_thm =
+   let
+    val step_thm2 = eval_one actx (the_final_state step_thm)
+   in
+    if final_state_is_none step_thm2
+    then step_thm
+    else loop (compose comp_thm step_thm step_thm2)
+   end
  in
   if final_state_is_none step_thm
   then raise UNCHANGED
-  else eval_step' actx comp_thm step_thm
+  else loop step_thm
  end
 end;
 
-(* TODO: Move to syntax file *)
-(* TODO: This happens to work with all current architectures *)
-fun dest_ascope ascope =
+(* Proves the test theorem of an STF file, whose arch_multi_exec conjuncts are consecutive runs *)
+fun p4_eval_test_tac ascope_ty (asl, goal) =
  let
-  val (counter, ascope') = dest_pair ascope
-  val (ext_obj_map, ascope'') = dest_pair ascope'
-  val (v_map, ctrl) = dest_pair ascope''
+  val (vars, body) = strip_exists goal
+  fun is_exec c =
+   is_eq c andalso
+   (case strip_comb (lhs c) of
+      (f, [_, _, _]) => is_const f andalso fst (dest_const f) = "arch_multi_exec"
+    | _ => false)
+  fun phase (c, (theta, thms)) =
+   let
+    val c' = subst theta c
+    val (_, [actx, astate, n]) = strip_comb (lhs c')
+    val (astate', upd_thms) =
+     if is_the astate
+     then
+      let
+       val upd_thm = EVAL astate
+      in
+       (rhs $ concl upd_thm, [upd_thm])
+      end
+     else (astate, [])
+    val step_thm = eval_step ascope_ty actx astate'
+    val steps = rand $ lhs $ concl step_thm
+    val (theta', _) = match_term (dest_some $ rhs c') (the_final_state step_thm)
+   in
+    (theta @ [n |-> steps] @ theta', thms @ upd_thms @ [step_thm])
+   end
+  val (theta, thms) = foldl phase ([], []) (List.filter is_exec $ strip_conj body)
+  val witnesses = List.mapPartial (fn v => subst_assoc (term_eq v) theta) vars
  in
-  (counter, ext_obj_map, v_map, ctrl)
+  ((foldr (fn (a, b) => a >> b) ALL_TAC (map exists_tac witnesses))
+   >> PURE_REWRITE_TAC thms
+   >> fs []) (asl, goal)
  end
 ;
-
-(* TODO: Move to syntax file *)
-(* TODO: This happens to work with all current architectures *)
-fun dest_actx actx =
- let
-  val (ab_list, actx') = dest_pair actx
-  val (pblock_map, actx'') = dest_pair actx'
-  val (ffblock_map, actx''') = dest_pair actx''
-  val (input_f, actx'''') = dest_pair actx'''
-  val (output_f, actx''''') = dest_pair actx''''
-  val (copyin_pbl, actx'''''') = dest_pair actx'''''
-  val (copyout_pbl, actx''''''') = dest_pair actx''''''
-  val (apply_table_f, actx'''''''') = dest_pair actx'''''''
-  val (ext_map, func_map) = dest_pair actx''''''''
- in
-  (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map)
- end
-;
-
-(* This tactic is used in the automatic tests derived from the .stf files of the P4 examples *)
-local
-fun get_existentials eval_thm =
- let
-  val final_state = the_final_state eval_thm
-  val steps = last $ snd $ strip_comb $ lhs $ concl eval_thm
-  val (aenv', g_scope_list', arch_frame_list', status') = dest_astate final_state
-  (* TODO: Below line might not generalise well in future if the aenv type changes *)
-  val (ab_index', _, _, ascope') = dest_aenv aenv'
- in
-  [steps, ab_index', ascope', g_scope_list', arch_frame_list', status']
- end
-in
-fun p4_eval_test_tac aenv_ty actx astate =
- let
-  (* eval_steps repeatedly evaluates until NONE is reached *)
-  val step_thm = eval_step aenv_ty actx astate
-  val [n, ab_index', ascope', g_scope_list', arch_frame_list', status'] =
-   get_existentials step_thm
- in
-  (* Perform consecutive exists_tac on all existentially quantified variables in the
-   * theorem *)
-  (foldr (fn (a, b) => a >> b) ALL_TAC
-   (map exists_tac [n, ab_index', ascope', g_scope_list', arch_frame_list', status']))
-  >> fs [step_thm, p4_replace_input_def]
- end
-end;
 
 (* TODO: Still presupposes VSS? *)
 fun debug_arch_from_step arch actx astate nsteps =
@@ -435,7 +430,7 @@ fun debug_arch_from_step arch actx astate nsteps =
   val (aenv, g_scope_list, arch_frame_list, status) = dest_astate astate'
 (* Use the below to debug, e.g. using the executable semantics in p4_exec_semScript.sml: *)
 (*  val (i, in_out_list, in_out_list', scope) = dest_aenv aenv *)
-(*  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map) = dest_actx actx *)
+(*  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle) = dest_actx actx *)
  in
   (dest_actx actx, (dest_aenv aenv, g_scope_list, arch_frame_list, status))
  end
@@ -448,7 +443,7 @@ fun debug_arch_from_step_alt arch actx astate nsteps =
   val (aenv, g_scope_list, arch_frame_list, status) = dest_astate astate'
 (* Use the below to debug, e.g. using the executable semantics in p4_exec_semScript.sml: *)
 (*  val (i, in_out_list, in_out_list', scope) = dest_aenv aenv *)
-(*  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map) = dest_actx actx *)
+(*  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle) = dest_actx actx *)
  in
   (actx, list_mk_pair [aenv, g_scope_list, arch_frame_list, status])
  end
@@ -461,12 +456,12 @@ fun debug_frames_from_step arch actx astate nsteps =
   val astate' = eval_and_print_result arch actx astate nsteps
   val (aenv, g_scope_list, arch_frame_list, status) = dest_astate astate'
   val (i, in_out_list, in_out_list', scope) = dest_aenv aenv
-  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map) = dest_actx actx
+  val (ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle) = dest_actx actx
   val (pbl_x, pbl_el) = dest_arch_block_pbl $ rhs $ concl $ EVAL ``EL (^i) (^ab_list)``
   val (pbl_type, params, b_func_map, decl_list, pars_map, tbl_map) = dest_pblock $ optionSyntax.dest_some $ rhs $ concl $ EVAL ``ALOOKUP (^pblock_map) (^pbl_x)``
   val frame_list = dest_arch_frame_list_regular arch_frame_list
  in
-  ((apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map), (scope, g_scope_list, frame_list, status))
+  ((apply_table_f, ext_map, func_map, b_func_map, pars_map, tbl_map, get_oracle_index, set_oracle_index, random_oracle), (scope, g_scope_list, frame_list, status))
  end
 ;
 
@@ -497,26 +492,53 @@ fun replace_ext_impl ctx_tm ext_name method_name method_tm =
  end
 ;
 
+fun replace_ext_impl ctx_tm ext_name method_name method_tm =
+ let
+  val actx_list = spine_pair ctx_tm;
+
+  val actx_list_8first = List.take (actx_list, 8);
+
+  val ext_map = el 9 actx_list;
+
+  val ext_map' =
+   let
+    val ext_name_tm = stringLib.fromMLstring ext_name
+    val method_name_tm = stringLib.fromMLstring method_name
+    val res_opt = rhs $ concl $ EVAL ``ext_map_replace_impl ^ext_map ^ext_name_tm ^method_name_tm ^method_tm``;
+   in
+    if is_some res_opt
+    then dest_some res_opt
+    else raise (mk_HOL_ERR "p4_testLib" "replace_ext_impl" ("extern name "^ext_name^" and/or method name "^method_name^" could not be found in ext_map"))
+   end;
+
+  val actx_list_rest = List.drop (actx_list, 9);
+  val actx_list' = (actx_list_8first@[ext_map'])@actx_list_rest;
+  val actx' = list_mk_pair actx_list';
+ in
+  actx'
+ end
+;
+
+(* Adds new_entry first in the table table_name of the control plane configuration of astate.
+ * Assumes that the control plane configuration is a table map (as for VSS and eBPF) *)
 fun update_table astate table_name new_entry =
  let
   val (aenv, g_scope_list, arch_frame_list, status) = dest_astate astate
-  (* TODO: Danger: not generic *)
   val (i, in_out_list, in_out_list', scope) = dest_aenv aenv
-  val (counter, ext_obj_map, v_map, ctrl) = dest_ascope scope
-  (* TODO: Handle error *)  
+  val (counter, ext_obj_map, v_map, ctrl, oracle_index) = dest_ascope scope
+  (* TODO: Handle error *)
   val table_config = dest_some $ rhs $ concl $ EVAL “ALOOKUP ^ctrl ^table_name”
   (* Simply put the new entry in the front *)
   val table_config' = rhs $ concl $ EVAL “CONS ^new_entry ^table_config”
   (* Update the table *)
   val ctrl' = dest_some $ rhs $ concl $ EVAL “AUPDATE ^ctrl (^table_name, ^table_config')”
 
-  val ascope' = list_mk_pair [counter, ext_obj_map, v_map, ctrl']
+  val ascope' = list_mk_pair [counter, ext_obj_map, v_map, ctrl', oracle_index]
   val aenv' = mk_aenv (i, in_out_list, in_out_list', ascope')
   val astate' = mk_astate (aenv', g_scope_list, arch_frame_list, status)
  in
   astate'
  end
 ;
-
 
 end

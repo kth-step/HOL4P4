@@ -2,10 +2,6 @@ signature p4Syntax =
 sig
   include Abbrev
 
-val clause_name_tm : term
-val dest_clause_name : term -> term
-val is_clause_name : term -> bool
-val mk_clause_name : term -> term
 
 val dest_varn_name : term -> term
 val is_varn_name : term -> bool
@@ -29,6 +25,11 @@ val v_bit_tm : term
 
 val mk_v_bitii : int * int -> term
 val mk_v_biti_arb : int -> term
+
+val dest_v_varbit : term -> term * term
+val is_v_varbit : term -> bool
+val mk_v_varbit : term * term -> term
+val v_varbit_tm : term
 
 val dest_v_bool : term -> term
 val is_v_bool : term -> bool
@@ -192,6 +193,11 @@ val e_header_tm : term
 val is_e_header : term -> bool
 val mk_e_header : term * term -> term
 
+val dest_e_saved : term -> term * term
+val e_saved_tm : term
+val is_e_saved : term -> bool
+val mk_e_saved : term * term -> term
+
 val dest_s_sing : term -> term
 val is_s_sing : term -> bool
 val mk_s_sing : term -> term
@@ -296,9 +302,18 @@ val dest_arch_frame_list_regular : term -> term
 val is_arch_frame_list_regular : term -> bool
 val mk_arch_frame_list_regular : term -> term
 
+val dest_quinop : term -> exn -> term -> term * term * term * term * term
+val mk_quinop : term -> term * term * term * term * term -> term
+val syntax_fns5 :
+   string -> string ->
+     term * (term * term * term * term * term -> term) *
+     (term -> term * term * term * term * term) * (term -> bool)
+
+val dest_ascope : term -> term * term * term * term * term
+val random_oracle_tm : term
 val dest_actx :
    term ->
-     term * term * term * term * term * term * term * term * term * term
+     term * term * term * term * term * term * term * term * term * term * term * term * term
 val dest_astate : term -> term * term * term * term
 val mk_astate : term * term * term * term -> term
 val dest_aenv : term -> term * term * term * term
@@ -328,6 +343,11 @@ val is_tau_bit : term -> bool
 val mk_tau_bit : int -> term
 val tau_bit_tm : term
 
+val dest_tau_varbit : term -> int
+val is_tau_varbit : term -> bool
+val mk_tau_varbit : int -> term
+val tau_varbit_tm : term
+
 val dest_tau_xtl : term -> term * term
 val is_tau_xtl : term -> bool
 val tau_xtl_tm : term
@@ -344,6 +364,11 @@ val dest_is_e_lval : term -> term
 val is_e_lval_tm : term
 val is_is_e_lval : term -> bool
 val mk_is_e_lval : term -> term
+
+val dest_save_arg : term -> term * term * term
+val is_save_arg : term -> bool
+val mk_save_arg : term * term * term -> term
+val save_arg_tm : term
 
 val dest_lookup_lval : term -> term * term
 val is_lookup_lval : term -> bool

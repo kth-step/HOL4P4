@@ -157,7 +157,13 @@ Type pblock' = “:(pbl_type # ((identifier # d) list) # b_func_map' # t_scope' 
 
 Type pblock_map' = “:((identifier, pblock') alist)”
 
-Type ffblock_map' = “:((identifier, 'a ffblock) alist)”
+(* The fixed-function blocks of the CakeML-adjusted semantics operate on the
+ * architectural scope only *)
+Datatype:
+ ffblock' = ffblock'_ff ('a -> 'a option)
+End
+
+Type ffblock_map' = “:((identifier, 'a ffblock') alist)”
 
 Type pblock_list' = “:(pblock' list)”
 
@@ -349,6 +355,10 @@ End
 
 val v'_size_def = DB.fetch "-" "v'_size_def";
 
+(* Datatype no longer generates numbered size functions for nested types: these
+ * overloads name the corresponding list_size/pair_size terms *)
+Overload v'1_size = “list_size (pair_size w2n v'_size)”
+
 Theorem v'1_size_append:
  !v_l1 v_l2. v'1_size (v_l1 ++ v_l2) = (v'1_size v_l1 + v'1_size v_l2)
 Proof
@@ -383,7 +393,7 @@ Termination
  ‘v'_size v' < v'1_size t’ suffices_by (
   gs[]
  ) \\
- metis_tac[v1_size_mem]
+ metis_tac[v'1_size_mem]
 End
 
 (* Note: this uses two ' since lookup_lval' already exists *)
@@ -1326,6 +1336,10 @@ Definition e_state_size'_def:
 End
 
 val e'_size_def = DB.fetch "-" "e'_size_def";
+
+Overload e'3_size = “list_size e'_size”
+Overload e'2_size = “pair_size w2n e'_size”
+Overload e'1_size = “list_size (pair_size w2n e'_size)”
 (*
 Theorem unred_arg_index'_in_range:
  !d_l e_l i. unred_arg_index' d_l e_l = SOME i ==> i < LENGTH e_l
@@ -1954,7 +1968,7 @@ Definition arch_exec'_def:
    (* ffbl *)
    | SOME (arch_block'_ffbl x) =>
     (case ALOOKUP ffblock_map x of
-     | SOME (ffblock_ff ff) =>
+     | SOME (ffblock'_ff ff) =>
       (case ff scope of
        | SOME scope' =>
         SOME ((i+1, in_out_list, in_out_list', scope'), g_scope_list, arch_frame_list'_empty, status'_running)

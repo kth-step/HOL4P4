@@ -1,9 +1,8 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-open p4_testLib;
-
-open p4_symb_execLib;
-
-val _ = new_theory "basic";
+Theory basic
+Ancestors
+  p4_symb_exec[qualified]
+Libs
+  liteLib p4_testLib p4_symb_execLib
 
 (* IPsec example
  * Mid-size example based on https://github.com/didriklundberg/p4-ipsec
@@ -171,13 +170,14 @@ val basic_actx = ``([arch_block_inp;
   arch_block_pbl "MyIngress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
+  arch_block_ffbl "traffic_manager";
   arch_block_pbl "MyEgress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
   arch_block_pbl "MyComputeChecksum"
     [e_var (varn_name "hdr"); e_var (varn_name "meta")];
   arch_block_pbl "MyDeparser"
-    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_out],
+    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_ffbl "next_copy"; arch_block_out],
  [("MyParser",pbl_type_parser,
    [("packet",d_none); ("hdr",d_out); ("meta",d_inout);
     ("standard_metadata",d_inout)],
@@ -242,25 +242,8 @@ val basic_actx = ``([arch_block_inp;
              (stmt_seq
                 (stmt_seq
                    (stmt_seq
-                      (stmt_ass lval_null
-                         (e_call (funn_inst "ipsec_crypt")
-                            [e_var (varn_name "ipsecCrypt")]))
-                      (stmt_ass lval_null
-                         (e_call (funn_inst "register")
-                            [e_var (varn_name "counters");
-                            (* TODO: The below value should be 1024 - currently it is shrunk*)
-                             e_v
-                               (v_bit
-                                  ([F; F; F; F; F; F; F; F; F; F; F; F; F; F;
-                                    F; F; F; F; F; F; F; F; F; F; F; F; F; F;
-                                    F; F; F; T],32));
-                             e_v
-                               (v_bit
-                                  ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                                    ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                                    ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                                    ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],
-                                   32))])))
+                      (stmt_ass (lval_varname (varn_name "ipsecCrypt")) (e_v (v_ext_ref 0)))
+                      (stmt_ass (lval_varname (varn_name "counters")) (e_v (v_ext_ref 1))))
                    (stmt_ass (lval_varname (varn_name "notify_soft"))
                       (e_v (v_bool F))))
                 (stmt_ass (lval_varname (varn_name "notify_hard"))
@@ -336,7 +319,7 @@ val basic_actx = ``([arch_block_inp;
                    (stmt_seq
                       (stmt_ass lval_null
                          (e_call (funn_name "send_to_controller")
-                            [e_v (v_bool F); e_v (v_bool ARB);
+                            [e_v (v_bool F); e_v (v_bool F);
                              e_v
                                (v_bit
                                   ([F; F; F; F; F; F; F; F; F; F; F; F; F; F;
@@ -346,7 +329,7 @@ val basic_actx = ``([arch_block_inp;
                       (stmt_seq
                          (stmt_ass lval_null
                             (e_call (funn_name "send_to_controller")
-                               [e_v (v_bool F); e_v (v_bool ARB);
+                               [e_v (v_bool F); e_v (v_bool F);
                                 e_v
                                   (v_bit
                                      ([F; F; F; F; F; F; F; F; F; F; F; F; F;
@@ -1113,121 +1096,123 @@ val basic_actx = ``([arch_block_inp;
                    (e_call (funn_ext "packet_out" "emit")
                       [e_var (varn_name "packet");
                        e_acc (e_var (varn_name "hdr")) "esp"]))))),[])],[],
-   [],[])],[("postparser",ffblock_ff v1model_postparser)],
- v1model_input_f
+   [],[])],[("postparser",ffblock_ff v1model_postparser);
+  ("traffic_manager",ffblock_ff (v1model_traffic_manager random_oracle (\(i:num) (l:(num # num) list). l)));
+  ("next_copy",ffblock_ff (v1model_next_copy random_oracle))],
+ v1model_input_f random_oracle 2
    (v_struct
       [("cpu_header",
-        v_header ARB
+        v_header F
           [("zeros",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],64));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],64));
            ("reason",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16));
            ("port",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16));
            ("timestamp",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F],
                48))]);
        ("ethernet",
-        v_header ARB
+        v_header F
           [("dstAddr",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F],
                48));
            ("srcAddr",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F],
                48));
            ("etherType",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16))]);
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16))]);
        ("ipv4",
-        v_header ARB
-          [("version",v_bit ([ARB; ARB; ARB; ARB],4));
-           ("ihl",v_bit ([ARB; ARB; ARB; ARB],4));
-           ("diffserv",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
+        v_header F
+          [("version",v_bit ([F; F; F; F],4));
+           ("ihl",v_bit ([F; F; F; F],4));
+           ("diffserv",v_bit ([F; F; F; F; F; F; F; F],8));
            ("totalLen",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16));
            ("identification",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16));
-           ("flags",v_bit ([ARB; ARB; ARB],3));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16));
+           ("flags",v_bit ([F; F; F],3));
            ("fragOffset",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB],13));
-           ("ttl",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
-           ("protocol",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F],13));
+           ("ttl",v_bit ([F; F; F; F; F; F; F; F],8));
+           ("protocol",v_bit ([F; F; F; F; F; F; F; F],8));
            ("hdrChecksum",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16));
            ("srcAddr",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],32));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F],32));
            ("dstAddr",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],32))]);
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F],32))]);
        ("esp",
-        v_header ARB
+        v_header F
           [("spi",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],32));
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F],32));
            ("sequenceNumber",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],32))])],
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F],32))])],
     v_struct
       [("intrinsic_metadata",
         v_struct
           [("ingress_global_timestamp",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F; F; F; F; F; F; F; F; F],
                48))]);
        ("user_metadata",
         v_struct
-          [("spd_mark",v_bit ([ARB; ARB; ARB; ARB],4));
-           ("bypass",v_bool ARB)]);
+          [("spd_mark",v_bit ([F; F; F; F],4));
+           ("bypass",v_bool F)]);
        ("esp_meta",
         v_struct
           [("payloadLength",
             v_bit
-              ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                ARB; ARB; ARB; ARB],16))])]),v1model_output_f,
- v1model_copyin_pbl,v1model_copyout_pbl,v1model_apply_table_f,
+              ([F; F; F; F; F; F; F; F; F; F; F; F;
+                F; F; F; F],16))])]),v1model_output_f,
+ v1model_copyin_pbl,v1model_copyout_pbl,v1model_apply_table_f v1model_api_tdi,
  [("header",NONE,
    [("isValid",[("this",d_in)],header_is_valid);
     ("setValid",[("this",d_inout)],header_set_valid);
@@ -1250,21 +1235,21 @@ val basic_actx = ``([arch_block_inp;
    [("emit",[("this",d_in); ("data",d_in)],v1model_packet_out_emit)]);
   ("register",
    SOME
-     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct),
-   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read);
+     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct random_oracle),
+   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read random_oracle);
     ("write",[("this",d_in); ("index",d_in); ("value",d_in)],register_write)]);
   ("ipsec_crypt",SOME ([("this",d_out)],ipsec_crypt_construct),
    [("decrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("standard_metadata",d_inout);
-      ("key",d_in); ("key_hmac",d_in)],ipsec_crypt_decrypt_aes_ctr);
+      ("key",d_in); ("key_hmac",d_in)],ipsec_crypt_decrypt_aes_ctr random_oracle);
     ("encrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("key",d_in); ("key_hmac",d_in)],
-     ipsec_crypt_encrypt_aes_ctr);
+     ipsec_crypt_encrypt_aes_ctr random_oracle);
     ("encrypt_null",[("this",d_in); ("ipv4",d_inout); ("esp",d_inout)],
-     ipsec_crypt_encrypt_null);
+     ipsec_crypt_encrypt_null random_oracle);
     ("decrypt_null",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("standard_metadata",d_inout)],
-     ipsec_crypt_decrypt_null)])],
+     ipsec_crypt_decrypt_null random_oracle)])],
  [("NoAction",
    stmt_seq
      (stmt_cond (e_var (varn_name "from_table"))
@@ -1278,29 +1263,29 @@ val basic_actx = ``([arch_block_inp;
                      ([F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
                        F; F; F; F; F; F; F; F; F; F; F; F; F; F],32)))]))
         stmt_empty) (stmt_seq stmt_empty (stmt_ret (e_v v_bot))),
-   [("from_table",d_in); ("hit",d_in)])]):v1model_ascope actx``;
+   [("from_table",d_in); ("hit",d_in)])],v1model_get_oracle_index,
+ v1model_set_oracle_index,random_oracle):v1model_ascope actx``;
 
-val basic_astate = ``((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
-  [("spd",spd_tbl); ("forward",forward_tbl); ("sad_decrypt",sad_decrypt_tbl); ("sad_encrypt",sad_encrypt_tbl)]),
+val basic_astate = ``((0,[],[],2,[(0,INR v1model_v_ext_ipsec_crypt); (1,INR (v1model_v_ext_register (v1model_register_construct_inner 1024 32 0 random_oracle)))],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
+  ([("spd",tbl_regular spd_tbl); ("forward",tbl_regular forward_tbl); ("sad_decrypt",tbl_regular sad_decrypt_tbl); ("sad_encrypt",tbl_regular sad_encrypt_tbl)],[]),32768),
  [[(varn_name "gen_apply_result",
     v_struct
-      [("hit",v_bool ARB); ("miss",v_bool ARB);
-       ("action_run",v_bit (REPLICATE 32 ARB,32))],NONE)]],
+      [("hit",v_bool F); ("miss",v_bool T);
+       ("action_run",v_bit (REPLICATE 32 F,32))],NONE)]],
  arch_frame_list_empty,status_running):v1model_ascope astate``;
 
 (********************)
 (* MANUAL ADDITIONS *)
 
-(* Setting up the input packet. Note that this implicitly assumes the input has a certain length *)
-val eth_input = mk_symb_packet_prefix "eth" 112;
-val ipv4_input = mk_symb_packet_prefix "ip" 160;
-val esp_input = mk_symb_packet_prefix "esp" 64;
-val input = rhs $ concl $ EVAL “^eth_input ++ (^ipv4_input ++ ^esp_input)”;
+val p = “p:bool list”;
 
-val basic_astate_symb = rhs $ concl $ EVAL “p4_append_input_list [(^input,0)] ^basic_astate”;
+val basic_astate_symb = rhs $ concl $ computeLib.RESTR_EVAL_CONV [“v1model_register_construct_inner”] “p4_append_input_list [(^p,0)] ^basic_astate”;
 
 val ctx = basic_actx;
-val ctx_def = hd $ Defn.eqns_of $ Defn.mk_defn "basic_ctx" (mk_eq(mk_var("basic_ctx", type_of ctx), ctx));
+val ctx_name = "basic_ctx"
+val ctx_def = hd $ Defn.eqns_of $ Defn.mk_defn ctx_name (mk_eq(mk_comb (mk_var (ctx_name, mk_fun_ty “:random_oracle” (type_of ctx)), “random_oracle:random_oracle”), ctx))
+val ctx_data = def_thm ctx_def
+
 
 
 (* Additional parts of the context relevant only to symbolic execution *)
@@ -1331,24 +1316,24 @@ val const_actions_tables = [];
 val arch_ty = p4_v1modelLib.v1model_arch_ty
 val path_cond_defs = [symb_exec_ty_ctx_def, symb_exec_pblock_map_def]
 val init_astate = basic_astate_symb
-val stop_consts_rewr = [“v1model_is_drop_port”, “v1model_register_construct_inner”, “v1model_register_read_inner”, “v1model_register_write_inner”, “v1model_update_checksum_inner”]
-val stop_consts_never = []
+val stop_consts_rewr = [“v1model_is_drop_port”, “v1model_register_read_inner”, “v1model_register_write_inner”, “v1model_update_checksum_inner”]
+val stop_consts_never = [“v1model_register_construct_inner”]
 val thms_to_add = []
-val path_cond = ASSUME “^basic_wf_sad_encrypt_tbl_tm /\
+val path_cond = ASSUME “336 <= LENGTH ^p /\
+                        ^basic_wf_sad_encrypt_tbl_tm /\
                         ^basic_wf_sad_decrypt_tbl_tm /\
                         ^basic_wf_forward_tbl_tm /\
                         ^basic_wf_spd_tbl_tm”
 val n_max = 300;
 val debug_flag = true;
-val p4_is_finished_alt_opt = NONE;
+val end_point = “p4_finished:v1model_ascope astate -> bool”;
 
 
 (* Defining the postcondition *)
-(* Pick the bits at the right positions according to the input packet definition above *)
-val etherType = “[eth96; eth97; eth98; eth99; eth100;
-                  eth101; eth102; eth103; eth104; eth105; eth106; eth107; eth108; eth109;
-                  eth110; eth111]:bool list”;
-val protocol = “[ip72; ip73; ip74; ip75; ip76; ip77; ip78; ip79]:bool list”
+(* The fields of the input packet at their positions: etherType is bits 96 to 111 of the
+ * ethernet header, protocol is bits 72 to 79 of the IPv4 header, which starts at bit 112 *)
+val etherType = “packet_slice 96 16 ^p”;
+val protocol = “packet_slice 184 8 ^p”;
 
 val IPv4 = “[F; F; F; F; T; F; F; F; F; F; F; F; F; F; F; F]”
 val ESP = “[F; F; T; T; F; F; T; F]”
@@ -1359,17 +1344,19 @@ val postcond =
        (* or, if it's not, *)
        (?bit_list. get_packet s = SOME bit_list /\
         (* if etherType isn't IPv4, then packet length stays the same; *)
-        ((^etherType <> ^IPv4 /\ LENGTH bit_list = 336) \/
+        ((^etherType <> ^IPv4 /\ LENGTH bit_list = LENGTH ^p) \/
          (* if packet length increased, then ethertype must have been IPv4
           * and protocol can't have been ESP; *)
-         ((LENGTH bit_list = 336 \/ LENGTH bit_list = 400 \/ LENGTH bit_list = 480 \/ LENGTH bit_list = 544) /\
+         ((LENGTH bit_list = LENGTH ^p \/ LENGTH bit_list = LENGTH ^p + 64 \/ LENGTH bit_list = LENGTH ^p + 144 \/ LENGTH bit_list = LENGTH ^p + 208) /\
           (^etherType = ^IPv4 /\ ^protocol <> ^ESP)) \/
          (* if packet length decreased, then ethertype must have been IPv4
           * and protocol must have been ESP. *)
-         ((LENGTH bit_list = 336 \/ LENGTH bit_list = 272) /\
+         ((LENGTH bit_list = LENGTH ^p \/ LENGTH bit_list = LENGTH ^p - 64) /\
           (^etherType = ^IPv4 /\ ^protocol = ^ESP)))))):v1model_ascope astate -> bool”;
 
-val postcond_rewr_thms = [p4_symb_execTheory.packet_has_port_def, p4_symb_execTheory.get_packet_def, p4_symb_execTheory.packet_dropped_def, p4_v1modelTheory.v1model_is_drop_port_def];
+val postcond_rewr_thms = [p4_symb_execTheory.packet_has_port_def, p4_symb_execTheory.get_packet_def, p4_symb_execTheory.packet_dropped_def, p4_v1modelTheory.v1model_is_drop_port_def, p4_symb_execTheory.packet_slice_def];
+
+val postcond_simpset = srw_ss()++numSimps.ARITH_ss
 
 val time_start = Time.now();
 
@@ -1382,9 +1369,7 @@ Single thread yields
   Finished rewriting step theorems to contract format in 0s, trying to unify contracts...
   Finished unification of all contracts in 170s." (19m, 11s)
 *)
-val contract_thm = p4_symb_exec_prove_contract debug_flag arch_ty (def_term ctx) (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never thms_to_add path_cond p4_is_finished_alt_opt n_max postcond postcond_rewr_thms;
+val contract_thm = p4_symb_exec_prove_contract debug_flag arch_ty ctx_data (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never thms_to_add path_cond end_point n_max postcond postcond_rewr_thms postcond_simpset;
 val _ = print (String.concat ["Total time consumption: ",
                               (LargeInt.toString $ Time.toMilliseconds ((Time.now()) - time_start)),
                               " ms\n"]);
-
-val _ = export_theory ();

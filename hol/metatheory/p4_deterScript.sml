@@ -1,21 +1,8 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-open arithmeticTheory stringTheory containerTheory pred_setTheory
-     listTheory finite_mapTheory;
-
-open p4Lib;
-open blastLib bitstringLib;
-open p4Theory p4_auxTheory ottTheory;
-open p4_exec_semTheory;
-open bitstringTheory;
-open wordsTheory;
-open optionTheory;
-open sumTheory;
-open stringTheory;
-open ottTheory;
-open pairTheory;
-open rich_listTheory;
-
-val _ = new_theory "p4_deter";
+Theory p4_deter
+Ancestors
+  list p4 p4_aux ott option pair rich_list
+Libs
+  simpLib
 
 (*Tactics*)
 
@@ -25,50 +12,48 @@ fun OPEN_EXP_RED_TAC exp_term =
 fun OPEN_STMT_RED_TAC stm_term =
 (Q.PAT_X_ASSUM `stmt_red ct (ab, gsl,[(fun,[^stm_term],gam)],st) stat` (fn thm => ASSUME_TAC (SIMP_RULE (srw_ss()) [Once stmt_sem_cases] thm)))
 
-
-
 (*********** SAME SATE DEF *****************)
 
-val same_state_def = Define `
- same_state (st:'a state) st'  =
+Definition same_state_def:
+same_state (st:'a state) st'  =
 (st = st')
-`;
+End
 
 
 (******** STMT DETERMINISIM DEF ************)
 
 
-val det_stmt_def = Define `
- det_stmt (stm) (ty:'a itself) = ! (c: 'a ctx) ascope sl s' s'' g_scope_list f status .
+Definition det_stmt_def:
+det_stmt (stm) (ty:'a itself) = ! (c: 'a ctx) ascope sl s' s'' g_scope_list f status .
 (stmt_red c ( ascope, g_scope_list, ([(f,[stm],sl)]), status) (s'))
 /\
 (stmt_red c ( ascope, g_scope_list, ([(f,[stm],sl)]), status) (s''))
 ==>
 ( same_state s' s'')
-`;
+End
 
 
 
 (********* SAME FRAME and EXP DEF *************)
 
-val same_frame_exp_def = Define `
- same_frame_exp (frame:frame_list) frame' (e:e) e'  =
-((frame = frame') /\ (e = e'))
-`;
+Definition same_frame_exp_def:
+same_frame_exp (frame:frame_list, i_opt) (frame', i_opt') (e:e) e'  =
+((frame = frame') /\ (e = e') /\ (i_opt = i_opt'))
+End
 
 
 (********** EXPRESSION DETER DEF *************)
 (* Based on the e_induction definition, this is P0
 wich shows that each exression reduction is determ.*)
 
-val det_exp_def = Define `
- det_exp e (ty:'a itself) = ! (c: 'a ctx) scope scopest e' e'' frame frame'.
-(e_red (c: 'a ctx) scope scopest e e' frame )
+Definition det_exp_def:
+det_exp e (ty:'a itself) = ! (c: 'a ectx) scope scopest e' e'' frame i_opt frame' i_opt'.
+(e_red (c: 'a ectx) scope scopest e e' (frame, i_opt) )
 /\
-(e_red (c: 'a ctx)  scope scopest e e'' frame' ) 
+(e_red (c: 'a ectx)  scope scopest e e'' (frame', i_opt') ) 
 ==>
-(same_frame_exp frame frame' e' e'')
-`;
+(same_frame_exp (frame, i_opt) (frame', i_opt') e' e'')
+End
 
 
 (********** EXPRESSION List P3 ***************)
@@ -77,9 +62,9 @@ every expression element of the list is deterministic
 for clarification, check the definition of e_induction
 in P4 theory, it is basically P3 *)
 
-val det_exp_list_def = Define `
-   det_exp_list (l : e list) (ty:'a itself)  = !(x : e). MEM x l ==> det_exp (x) (ty:'a itself)
-`;
+Definition det_exp_list_def:
+det_exp_list (l : e list) (ty:'a itself)  = !(x : e). MEM x l ==> det_exp (x) (ty:'a itself)
+End
 
 
 (********** STR EXPRESSION List P1 ***************)
@@ -88,10 +73,10 @@ every expression element of the list of tuples of expression
 and strings is deterministic for clarification, check
 the definition of e_induction in P4 theory, it is P1 *)
 
-val det_strexp_list_def = Define `
-   det_strexp_list (l : (string#e) list) (ty:'a itself)
+Definition det_strexp_list_def:
+det_strexp_list (l : (string#e) list) (ty:'a itself)
       = !  (e:e) . MEM e (SND (UNZIP l)) ==> det_exp(e) (ty:'a itself)
-`;
+End
 
 
 (********** STR EXPRESSION tuple P2 ***************)
@@ -99,60 +84,127 @@ val det_strexp_list_def = Define `
 A tuple of (expression, string) in the struct or header 
 is deterministic. Based on e_induction this is P2 *)
 
-val det_strexp_tuple_def = Define ` 
-   det_strexp_tup (tup : (string#e)) (ty:'a itself)
+Definition det_strexp_tup_def:
+det_strexp_tup (tup : (string#e)) (ty:'a itself)
       =  det_exp (SND(tup)) (ty:'a itself)
-`;
+End
 
 
 (******** stmt list DETERMINISIM DEF *******)
-val det_stmtl_def = Define `
- det_stmtl stmtl (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list) status (ss:scope list) (f:funn) ascope.
+Definition det_stmtl_def:
+det_stmtl stmtl (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list) status (ss:scope list) (f:funn) ascope.
 (stmt_red c ( ascope, g_scope_list , ([(f,stmtl,ss)]) , status) (s'))
 /\
 (stmt_red c ( ascope, g_scope_list , ([(f,stmtl,ss)]) , status) (s''))
 ==>
 ( same_state s' s'')
-`;
+End
 
 (******** Single frame DETERMINISIM DEF *******)
-val det_frame_def = Define `
- det_frame frame (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list) status ascope.
+Definition det_frame_def:
+det_frame frame (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list) status ascope.
 (frames_red c ( ascope, g_scope_list , [frame] , status) (s'))
 /\
 (frames_red c ( ascope, g_scope_list , [frame] , status) (s''))
 ==>
 ( same_state s' s'')
-`;
+End
 
 
 (******** Frame list DETERMINISIM DEF *******)
-val det_framel_def = Define `
- det_framel framel (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list)  status ascope.
+Definition det_framel_def:
+det_framel framel (ty:'a itself) = ! (c:'a ctx) (s':'a state) s'' (g_scope_list:scope list)  status ascope.
 (frames_red c ( ascope, g_scope_list , framel, status) (s'))
 /\
 (frames_red c ( ascope, g_scope_list , framel, status) (s''))
 ==>
 ( same_state s' s'')
-`;
+End
 
 (*lemmas and thms*)
 
 (********* lookup_funn_sig_body eq ************)
 
-val fun_body_map_EQ =
-prove(`` ! funn func_map b_func_map ext_map stmt (sdl') (sdl: (string # d) list).
+Theorem fun_body_map_EQ[local]:
+! funn func_map b_func_map ext_map stmt (sdl') (sdl: (string # d) list).
 lookup_funn_sig_body funn func_map b_func_map ext_map = SOME (stmt, sdl ) /\
 lookup_funn_sig      funn func_map b_func_map ext_map = SOME (sdl') ==>
 (sdl = sdl')
-``,
+Proof
 REPEAT STRIP_TAC >>
-rfs [lookup_funn_sig_def] 
-);
+rfs [lookup_funn_sig_def]
+QED
 
 
 
 (*determinism proof of expressions*)
+
+val det_call_newframe_tac =
+` (stmt',MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list') =
+ (stmt,MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list)
+` by METIS_TAC [SOME_EL,SOME_11] >>
+
+` (MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list') =
+ (MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list)
+` by METIS_TAC [CLOSED_PAIR_EQ] >>
+
+IMP_RES_TAC lemma_MAP3>>
+REV_FULL_SIMP_TAC (list_ss) [rich_listTheory.MAP_FST_funs, same_frame_exp_def, option_case_def] >>
+REV_FULL_SIMP_TAC (std_ss++optionSimps.OPTION_ss) [option_case_def] >>
+` SOME (scope',i_opt') =  SOME (scope'',i_opt)
+` by METIS_TAC [SOME_EL,SOME_11] >>
+REV_FULL_SIMP_TAC (std_ss++optionSimps.OPTION_ss) [option_case_def];
+
+(* A frame is created only when no argument is left to reduce *)
+val det_call_newframe_other_tac =
+REV_FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >>
+ASSUME_TAC fun_body_map_EQ >>
+Q.PAT_X_ASSUM `∀funn func_map ext_map stmt sdl' sdl. _`
+( STRIP_ASSUME_TAC o (Q.SPECL [
+`f`,
+`func_map`,
+`b_func_map`,
+`ext_map` ,
+`stmt` ,
+`MAP (λ(e_,e'_,x_,d_). (x_,d_)) (e_e'_x_d_list:(e#e#string#d)list)`,
+`MAP (λ(e_,x_,d_). (x_,d_)) (e_x_d_list:(e#string#d)list)` ])) >>
+rfs [] >>
+
+IMP_RES_TAC lemma_MAP1>>
+RES_TAC >>	
+IMP_RES_TAC lemma_args >>
+METIS_TAC[];
+
+val det_call_args_tac =
+`SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list) =
+SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list') ` by METIS_TAC [SOME_EL,SOME_11] >> rw[] >>
+(*REV_FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >> *)
+
+(**first show that the d is the same in both lists, thus the i = i'*)
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+IMP_RES_TAC lemma_MAP2 >>
+`i = i''` by METIS_TAC [ option_case_def]>> rw[] >> rfs[] >>
+
+(*Now try to show that the EL i l is deterministic*)
+REV_FULL_SIMP_TAC (srw_ss()) [det_exp_list_def] >>
+PAT_ASSUM `` ∀x._``
+( STRIP_ASSUME_TAC o (Q.SPECL [`(EL i (MAP (λ(e_,e'_,x_,d_). e_) (e_e'_x_d_list:(e#e#string#d)list)))` ])) >>
+rw[]>>
+IMP_RES_TAC unred_arg_index_in_range >>
+IMP_RES_TAC EL_MEM >> rfs[]>>
+FULL_SIMP_TAC list_ss [det_exp_def]  >>
+RES_TAC >> rw[] >>
+FULL_SIMP_TAC list_ss [same_frame_exp_def]>> rfs[] >>
+rw[] >> rw[];
+
+(* Both reductions are at the same argument, so out-direction and save_arg agree *)
+val det_call_same_index_tac =
+`SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list) =
+SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list') ` by METIS_TAC [SOME_EL,SOME_11] >> rw[] >>
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+IMP_RES_TAC lemma_MAP2 >>
+`i = i''` by METIS_TAC [ option_case_def]>> rw[] >> rfs[] >>
+gvs[same_frame_exp_def];
 
 Theorem P4_exp_det:
  ! (ty:'a itself) .
@@ -163,7 +215,7 @@ Theorem P4_exp_det:
 Proof
 
 STRIP_TAC >>
-Induct >|[
+Mutual.MUTUAL_INDUCT_TAC e_mutual_induction >|[
 
 (*****************************)
 (*       e_v case            *)
@@ -312,93 +364,30 @@ OPEN_EXP_RED_TAC ``(e_call s l)`` >>
 REV_FULL_SIMP_TAC (srw_ss()) [] >>
 RW_TAC (srw_ss()) []  >| [
 
-(*first subgoal*)
+(* e'' by call_newframe *)
 OPEN_EXP_RED_TAC ``(e_call s l)`` >>
 RW_TAC (srw_ss()) [] >| [
-
-` (stmt',MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list') =
- (stmt,MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list)
-` by METIS_TAC [SOME_EL,SOME_11] >>
-
-` (MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list') =
- (MAP (λ(e_,x_,d_). (x_,d_)) e_x_d_list)
-` by METIS_TAC [CLOSED_PAIR_EQ] >>
-
-IMP_RES_TAC lemma_MAP3>>
-REV_FULL_SIMP_TAC (list_ss) [rich_listTheory.MAP_FST_funs, same_frame_exp_def, option_case_def] >>
-REV_FULL_SIMP_TAC (std_ss++optionSimps.OPTION_ss) [option_case_def] >>
-` SOME scope' =  SOME scope''
-` by METIS_TAC [SOME_EL,SOME_11] >>
-REV_FULL_SIMP_TAC (std_ss++optionSimps.OPTION_ss) [option_case_def]
-,
-
-REV_FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >>
-ASSUME_TAC fun_body_map_EQ >>
-Q.PAT_X_ASSUM `∀funn func_map ext_map stmt sdl' sdl. _`
-( STRIP_ASSUME_TAC o (Q.SPECL [
-`f`,
-`func_map`,
-`b_func_map`,
-`ext_map` ,
-`stmt` ,
-`MAP (λ(e_,e'_,x_,d_). (x_,d_)) (e_e'_x_d_list:(e#e#string#d)list)`,
-`MAP (λ(e_,x_,d_). (x_,d_)) (e_x_d_list:(e#string#d)list)` ])) >>
-rfs [] >>
-
-IMP_RES_TAC lemma_MAP1>>
-RES_TAC >>	
-IMP_RES_TAC lemma_args >>
-METIS_TAC[]
+ det_call_newframe_tac,
+ det_call_newframe_other_tac,
+ det_call_newframe_other_tac
 ]
-
 ,
-(*second subgoal*)
-
+(* e'' by call_args *)
 OPEN_EXP_RED_TAC ``(e_call s l)`` >>
-RW_TAC (srw_ss()) [] >|[
-
-REV_FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >>
-ASSUME_TAC fun_body_map_EQ >>
-
-Q.PAT_X_ASSUM `∀funn func_map ext_map stmt sdl' sdl. _`
-( STRIP_ASSUME_TAC o (Q.SPECL [
-`f`,
-`func_map`,
-`b_func_map`,
-`ext_map` ,
-`stmt` ,
-`MAP (λ(e_,e'_,x_,d_). (x_,d_)) (e_e'_x_d_list:(e#e#string#d)list)`,
-`MAP (λ(e_,x_,d_). (x_,d_)) (e_x_d_list:(e#string#d)list)` ])) >>
-rfs [] >>
-
-IMP_RES_TAC lemma_MAP1>>
-RES_TAC >>	
-IMP_RES_TAC lemma_args >>
-METIS_TAC[]
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_args_tac,
+ det_call_same_index_tac
+]
 ,
-
-(*start the forth sub poof here*)
-`SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list) =
-SOME (MAP (λ(e_,e'_,x_,d_). (x_,d_)) e_e'_x_d_list') ` by METIS_TAC [SOME_EL,SOME_11] >> rw[] >>
-(*REV_FULL_SIMP_TAC (srw_ss()) [same_frame_exp_def] >> *)
-
-(**first show that the d is the same in both lists, thus the i = i'*)
-REV_FULL_SIMP_TAC (srw_ss()) [] >>
-IMP_RES_TAC lemma_MAP2 >>
-`i = i'` by METIS_TAC [ option_case_def]>> rw[] >> rfs[] >>
-
-(*Now try to show that the EL i l is deterministic*)
-REV_FULL_SIMP_TAC (srw_ss()) [det_exp_list_def] >>
-PAT_ASSUM `` ∀x._``
-( STRIP_ASSUME_TAC o (Q.SPECL [`(EL i (MAP (λ(e_,e'_,x_,d_). e_) (e_e'_x_d_list:(e#e#string#d)list)))` ])) >>
-rw[]>>
-IMP_RES_TAC unred_arg_index_in_range >>
-IMP_RES_TAC EL_MEM >> rfs[]>>
-FULL_SIMP_TAC list_ss [det_exp_def]  >>
-RES_TAC >> rw[] >>
-FULL_SIMP_TAC list_ss [same_frame_exp_def]>> rfs[] >>
-rw[] >> rw[]
-]  ]
+(* e'' by call_save *)
+OPEN_EXP_RED_TAC ``(e_call s l)`` >>
+RW_TAC (srw_ss()) [] >| [
+ det_call_newframe_other_tac,
+ det_call_same_index_tac,
+ det_call_same_index_tac
+]
+]
 ,
 
 (*****************************)
@@ -520,61 +509,17 @@ FULL_SIMP_TAC list_ss [] >>
  MAP (λ(f_,e_,v_). v_) f_e_v_list'
 ` by METIS_TAC [SOME_EL,SOME_11] >>
 IMP_RES_TAC lemma_MAP6 >>
-fs[same_frame_exp_def] 
+fs[same_frame_exp_def]
 ]
 ,
 
 (*****************************)
-(*   strexcp   []            *)
+(*   e_saved                 *)
 (*****************************)
-FULL_SIMP_TAC list_ss [det_strexp_list_def]
-,
-
-(*****************************)
-(*   strexcp   l             *)
-(*****************************)
-Cases_on `tup` >>
-FULL_SIMP_TAC list_ss [det_strexp_tuple_def ] >>
-FULL_SIMP_TAC list_ss [det_strexp_list_def] >>
-FULL_SIMP_TAC list_ss [det_exp_def ] >>
-NTAC 2 STRIP_TAC >|[
-
-(*first case*)
-REPEAT STRIP_TAC >>
-rw [] >>
-PAT_ASSUM `` ∀c scope scopest e' e'' frame frame'.
-          e_red c scope scopest e e' frame ∧
-          e_red c scope scopest e e'' frame' ⇒
-          same_frame_exp frame frame' e' e''``
-( STRIP_ASSUME_TAC o (Q.SPECL [`c`, `scope`, `scopest`, `e'`, `e''`, `frame`, `frame'`])) >>
-FULL_SIMP_TAC list_ss [same_frame_exp_def]
-,
-
-(*second case*)
-REPEAT STRIP_TAC >>
-rw [] >>
-
-PAT_ASSUM `` ∀e. MEM e (SND (UNZIP l2)) ⇒
-            ∀c scope scopest e' e'' frame frame'.
-              e_red c scope scopest e e' frame ∧
-              e_red c scope scopest e e'' frame' ⇒
-              same_frame_exp frame frame' e' e''``
-( STRIP_ASSUME_TAC o (Q.SPECL [`e`])) >>
-REV_FULL_SIMP_TAC (srw_ss()) [] >>
-PAT_ASSUM `` ∀c scope scopest e' e'' frame frame'.
-          e_red c scope scopest e e' frame ∧
-          e_red c scope scopest e e'' frame' ⇒
-          same_frame_exp frame frame' e' e''``
-( STRIP_ASSUME_TAC o (Q.SPECL [`c`, `scope`, `scopest`, `e'`, `e''`, `frame`, `frame'`])) >>
-FULL_SIMP_TAC list_ss [same_frame_exp_def]
-
-]
-,
-
-(*****************************)
-(*   str_exp_tup             *)
-(*****************************)
-FULL_SIMP_TAC list_ss [det_strexp_tuple_def ]
+SIMP_TAC (srw_ss()) [det_exp_def] >>
+rpt strip_tac >>
+gvs[Once e_sem_cases] >>
+gvs[Once e_sem_cases, same_frame_exp_def]
 ,
 
 (*****************************)
@@ -589,6 +534,52 @@ FULL_SIMP_TAC list_ss [det_exp_list_def]
 FULL_SIMP_TAC list_ss [det_exp_list_def] >>
 REPEAT STRIP_TAC >>
 rw []
+,
+
+(*****************************)
+(*   strexcp   []            *)
+(*****************************)
+FULL_SIMP_TAC list_ss [det_strexp_list_def]
+,
+
+(*****************************)
+(*   strexcp   l             *)
+(*****************************)
+Cases_on `tup` >>
+FULL_SIMP_TAC list_ss [det_strexp_tup_def ] >>
+FULL_SIMP_TAC list_ss [det_strexp_list_def] >>
+FULL_SIMP_TAC list_ss [det_exp_def ] >>
+NTAC 2 STRIP_TAC >|[
+
+(*first case*)
+REPEAT STRIP_TAC >>
+rw [] >>
+PAT_ASSUM `` ∀c scope. _``
+( STRIP_ASSUME_TAC o (Q.SPECL [`c`, `scope`, `scopest`, `e'`, `e''`, `frame`, ‘i_opt’, `frame'`, ‘i_opt'’])) >>
+FULL_SIMP_TAC list_ss [same_frame_exp_def]
+,
+
+(*second case*)
+REPEAT STRIP_TAC >>
+rw [] >>
+
+PAT_ASSUM `` ∀e. MEM e (SND (UNZIP l2)) ⇒ _``
+( STRIP_ASSUME_TAC o (Q.SPECL [`e`])) >>
+REV_FULL_SIMP_TAC (srw_ss()) [] >>
+PAT_ASSUM `` ∀c scope scopest e' e'' frame i_opt frame' i_opt'.
+          e_red c scope scopest e e' (frame,i_opt) ∧
+          e_red c scope scopest e e'' (frame',i_opt') ⇒
+          same_frame_exp (frame,i_opt) (frame',i_opt') e' e''``
+( STRIP_ASSUME_TAC o (Q.SPECL [`c`, `scope`, `scopest`, `e'`, `e''`, `frame`, ‘i_opt’, `frame'`, ‘i_opt'’])) >>
+FULL_SIMP_TAC list_ss [same_frame_exp_def]
+
+]
+,
+
+(*****************************)
+(*   str_exp_tup             *)
+(*****************************)
+FULL_SIMP_TAC list_ss [det_strexp_tup_def ]
 ]
 QED
 
@@ -603,7 +594,6 @@ QED
 Theorem P4_stmt_det:
  !stmt ty. det_stmt stmt ty
 Proof 
-
 
 Induct >|[
 
@@ -626,7 +616,10 @@ REV_FULL_SIMP_TAC (srw_ss()) [] >>
 (*first + second + third subgoal*)
 RW_TAC (srw_ss()) [assign_def, same_state_def]>>
 IMP_RES_TAC lemma_v_red_forall >>
-TRY (`SOME scopes_list' = SOME scopes_list''` by METIS_TAC [CLOSED_PAIR_EQ] >>
+TRY (`SOME scope_list' = SOME scope_list''''` by METIS_TAC [CLOSED_PAIR_EQ] >>
+fs []) >>
+rw[] >>
+TRY (`(SOME g_scope_list'³',SOME scope_list'³') = (SOME g_scope_list'',SOME scope_list'')` by METIS_TAC [CLOSED_PAIR_EQ] >>
 fs []) >>
 rw[] >> rfs[] >>
 
@@ -670,8 +663,9 @@ NTAC 2 (SIMP_TAC (srw_ss()) [det_stmt_def] >>
 REPEAT STRIP_TAC >>
 OPEN_STMT_RED_TAC ``stmt_block l stm`` >>
 REV_FULL_SIMP_TAC (srw_ss()) []) >> 
-FULL_SIMP_TAC (srw_ss()) [Once same_state_def]
- 
+FULL_SIMP_TAC (srw_ss()) [Once same_state_def] >>
+‘(scope,i_opt) = (scope',i_opt')’ by metis_tac[] >>
+gvs[]
 ,
 
 (*****************************)
@@ -708,24 +702,6 @@ FULL_SIMP_TAC (srw_ss()) [Once same_state_def, Once same_frame_exp_def ] >>
 OPEN_STMT_RED_TAC ``stmt_empty`` >>
 REV_FULL_SIMP_TAC (srw_ss()) []
 ,
-
-(*****************************)
-(*   stmt_verify             *)
-(*****************************)
-(*(NTAC 2 (SIMP_TAC (srw_ss()) [det_stmt_def] >>
-REPEAT STRIP_TAC >>
-OPEN_STMT_RED_TAC ``(stmt_verify e e')`` >>
-REV_FULL_SIMP_TAC (srw_ss()) []) >> 
-FULL_SIMP_TAC (srw_ss()) [Once same_state_def]) >>
-IMP_RES_TAC lemma_v_red_forall>>
-FULL_SIMP_TAC (srw_ss()) [det_exp_def,lemma_v_red_forall] >>
-RES_TAC>>
-FULL_SIMP_TAC (srw_ss()) [Once same_frame_exp_def]>>
-ASSUME_TAC P4_exp_det >>
-fs [det_exp_def]  >>
-RES_TAC >>
-fs [same_frame_exp_def]
-,*)
 
 (*****************************)
 (*   stmt_trans              *)
@@ -767,8 +743,6 @@ ASSUME_TAC P4_exp_det >>
 fs [det_exp_def]  >>
 RES_TAC >>
 fs [same_frame_exp_def]
-
-
 ,
 
 (*****************************)
@@ -778,13 +752,13 @@ fs [same_frame_exp_def]
 (NTAC 2 (SIMP_TAC (srw_ss()) [det_stmt_def] >>
 REPEAT STRIP_TAC >>
 OPEN_STMT_RED_TAC ``(stmt_ext)`` >>
-REV_FULL_SIMP_TAC (srw_ss()) []) >> 
+REV_FULL_SIMP_TAC (srw_ss()) []) >>
 FULL_SIMP_TAC (srw_ss()) [Once same_state_def] ) >>
 rw[] >>
 Cases_on `lookup_ext_fun f ext_map` >>
 rw[] >>
 Cases_on `ext_fun (ascope,g_scope_list,sl)`>>
-rw[] 
+rw[]
 ]
 QED
 
@@ -840,131 +814,90 @@ QED
 
 
 
-val ret_lemma1a =
-prove(``
+Theorem ret_lemma1a[local]:
 ! e v c g_scope_list funn scopes_stack ctrl stmt' ascope.
 stmt_red c
           (ascope, g_scope_list,[(funn,[stmt_ret e],scopes_stack)],
            status_running)
-          (ascope, g_scope_list,[(funn,[stmt'],scopes_stack)],status_returnv v) ==> (e = e_v v) ``,
+          (ascope, g_scope_list,[(funn,[stmt'],scopes_stack)],status_returnv v) ==> (e = e_v v)
+Proof
+FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases]
+QED
 
-FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] 
 
-);
-
-
-val ret_lemma1b =
-prove(``
+Theorem ret_lemma1b[local]:
 ! e v c g_scope_list funn scopes_stack scopes_stack' stmt' ascope.
 stmt_red c
           (ascope, g_scope_list,[(funn,[stmt_ret e],scopes_stack)],
            status_running)
-          (ascope, g_scope_list,[(funn,[stmt'],scopes_stack')],status_returnv v) ==> (e = e_v v /\ scopes_stack = scopes_stack')  ``,
+          (ascope, g_scope_list,[(funn,[stmt'],scopes_stack')],status_returnv v) ==> (e = e_v v /\ scopes_stack = scopes_stack')
+Proof
+FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases]
+QED
 
-FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] 
-);
 
 
-
-val ret_lemma1c =
-prove(``
+Theorem ret_lemma1c[local]:
 ! e v c g_scope_list g_scope_list' funn scopes_stack scopes_stack' stmt' ascope.
 stmt_red c
           (ascope, g_scope_list,[(funn,[stmt_ret e],scopes_stack)],
            status_running)
-          (ascope, g_scope_list',[(funn,[stmt'],scopes_stack')],status_returnv v) ==> (e = e_v v /\ scopes_stack = scopes_stack' /\ g_scope_list = g_scope_list')  ``,
-
-FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] 
-);
-
-
-
-
-val ret_lemma1d =
-prove(``
-! e v c g_scope_list g_scope_list' funn scopes_stack scopes_stack' stmt' ascope.
-stmt_red c
-          (ascope, g_scope_list,[(funn,[stmt_ret e],scopes_stack)],
-           status_running)
-          (ascope, g_scope_list',[(funn,[stmt'],scopes_stack')],status_returnv v) ==> (e = e_v v /\ scopes_stack = scopes_stack' /\ g_scope_list = g_scope_list')  ``,
-
-FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] 
-);
+          (ascope, g_scope_list',[(funn,[stmt'],scopes_stack')],status_returnv v) ==> (e = e_v v /\ scopes_stack = scopes_stack' /\ g_scope_list = g_scope_list')
+Proof
+FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases]
+QED
 
 
 
-val not_ret_status  =
-prove(``
+
+
+
+Theorem not_ret_status[local]:
 ! c g_scope_list g_scope_list' f stmt stmt' ss frame_list  ctrl  ctrl' v ascope.
 ~ stmt_red c
           (ascope, g_scope_list,[(f,[stmt_ret (e_v v)],ss)], status_running)
-          (ascope, g_scope_list', frame_list,status_running)``
-,
+          (ascope, g_scope_list', frame_list,status_running)
+Proof
 FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] >>
 rw[] >>
 rfs[lemma_v_red_forall]
-);
+QED
 
 
-val is_ret_status  =
-prove(``
+Theorem is_ret_status[local]:
 ! c g_scope_list g_scope_list' f stmt stmt' ss frame_list  ctrl  ctrl' v status ascope.
 stmt_red c
           (ascope, g_scope_list,[(f,[stmt_ret (e_v v)],ss)], status_running)
-          (ascope, g_scope_list', frame_list,status) ==>  (status = status_returnv v)``
-,
+          (ascope, g_scope_list', frame_list,status) ==>  (status = status_returnv v)
+Proof
 FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] >>
 rw[] >>
 rfs[lemma_v_red_forall]
-);
+QED
 
 
 
 
-val not_trans_status  =
-prove(``
+Theorem not_trans_status[local]:
 ! c g_scope_list g_scope_list' f stmt stmt' ss frame_list v v' ascope.
 ~ stmt_red c
           (ascope, g_scope_list,[(f,[stmt_trans (e_v (v_str v'))],ss)], status_running)
           (ascope, g_scope_list', frame_list,status_returnv v)
-``
-,
+Proof
 FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] >>
 rw[] >>
 rfs[lemma_v_red_forall]
-);
+QED
 
 
 
-(*
-We can never reach the status error... shall we remove it?
-*)
-
-
-val not_trans_status  =
-prove(``
-! c g_scope_list g_scope_list' f stmt stmt' ss frame_list  v v' ascope.
-~ stmt_red c
-          (ascope, g_scope_list,[(f,[stmt_trans (e_v (v_str v'))],ss)], status_running)
-          (ascope, g_scope_list', frame_list,status_returnv v)
-``
-,
-FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases] >>
-rw[] >>
-rfs[lemma_v_red_forall]
-);
-
-
-
-
-val not_ret_run_is_trans_or_error  =
-prove(``
+Theorem not_ret_run_is_trans_or_error[local]:
 ! status.
-status ≠ status_running /\ notret status ==> ((?v. status = status_trans v)) ``
-,
+status ≠ status_running /\ notret status ==> ((?v. status = status_trans v))
+Proof
 Cases_on `status` >>
-rw [notret_def] 
-);
+rw [notret_def]
+QED
 
 
 
@@ -974,8 +907,9 @@ rw [notret_def]
 (**************************************************)
 (**************************************************)
 
-val P4_frame_det =
-prove ( `` ! frame ty. det_frame frame ty ``,
+Theorem P4_frame_det[local]:
+! frame ty. det_frame frame ty
+Proof
 Cases_on `frame` >>
 Cases_on `r`>>
 Cases_on `q'` >| [
@@ -1000,8 +934,7 @@ FULL_SIMP_TAC (srw_ss()) [Once stmt_sem_cases, same_state_def]
      fs []  >>
    ` g_scope_list''' =  g_scope_list'⁵'` by METIS_TAC [SOME_EL,SOME_11]
 ]
-
-);
+QED
 
 
 
@@ -1126,8 +1059,3 @@ Cases_on `t` >| [
   ]
 ]]
 QED
-
-
-
-val _ = export_theory ();
-

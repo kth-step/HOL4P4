@@ -1,25 +1,25 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
+Theory p4_arch_aux
+Ancestors
+  p4 p4_core p4_ebpf p4_v1model p4_vss
 
-val _ = new_theory "p4_arch_aux";
-
-open p4Theory;
-
-(* This file contains all architecture-specific definitions that are used for importing to HOL4P4.
- * None of these should be found in imported Script files or used by the semantics *)
-
+(* Architecture-specific control-plane updates used by the import and by imported Script files *)
 
 (* Adding entries to tables *)
 
 Definition add_ctrl_gen_def:
- add_ctrl_gen (((i, in_out_list, in_out_list', (counter:num, ext_obj_map:(num, (core_v_ext, 'a) sum) alist, v_map:(string, v) alist, ctrl:(string, tbl) alist)), g_scope_list, scope_list, status)) table_name keys action_name args =
+ add_ctrl_gen (((i, in_out_list, in_out_list', (counter:num, ext_obj_map:(num, (core_v_ext, 'a) sum) alist, v_map:(string, v) alist, ctrl:(string, tbl) alist, oracle_index:num)), g_scope_list:scope list, scope_list:arch_frame_list, status:status)) table_name keys action_name args =
   case ALOOKUP ctrl table_name of
   (* TODO: Note that this does not have any capability of removing old keys, only supersede them *)
-  | SOME table =>
-   (case table of
-    tbl_regular tbl =>
-     SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, AUPDATE ctrl (table_name, tbl_regular ((keys, (action_name, args))::tbl) ))), g_scope_list, scope_list, status)
-   | tbl_impl f => NONE)
-  | NONE => NONE
+  | SOME (tbl_regular table) => SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, AUPDATE ctrl (table_name, tbl_regular ((keys, (action_name, args))::table)), oracle_index)), g_scope_list, scope_list, status)
+  | _ => NONE
+End
+
+Definition add_ctrl_list_gen_def:
+ (add_ctrl_list_gen astate [] = SOME astate) /\
+ (add_ctrl_list_gen astate ((table_name, keys, action_name, args)::t) =
+  case add_ctrl_gen astate table_name keys action_name args of
+  | SOME astate' => add_ctrl_list_gen astate' t
+  | NONE => NONE)
 End
 
 Definition ebpf_add_ctrl_def:
@@ -33,21 +33,56 @@ Definition vss_add_ctrl_def:
 End
 
 Definition v1model_add_ctrl_def:
- v1model_add_ctrl (astate:v1model_ascope astate) =
-  add_ctrl_gen astate
-End
-
-(* Replaces the default action of a table. Used when parsing STF specifications *)
-Definition p4_replace_tbl_default_def:
- p4_replace_tbl_default ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map):'a actx) block_name table_name action_name args =
-  case ALOOKUP pblock_map block_name of
-  | SOME (pbl_type_control, params, b_func_map, decl_list, ([]:pars_map), tbl_map) =>
-   (case ALOOKUP tbl_map table_name of
-    | SOME (mk_l, (old_action_name, old_args)) =>
-     SOME (ab_list, AUPDATE pblock_map (block_name, (pbl_type_control, params, b_func_map, decl_list, ([]:pars_map), (AUPDATE tbl_map (table_name, (mk_l, (action_name, args)))))),
-             ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map)
-    | NONE => NONE)
+ v1model_add_ctrl (((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, groups), oracle_index)), g_scope_list, scope_list, status):v1model_ascope astate) table_name keys action_name args =
+  case ALOOKUP tables table_name of
+  | SOME (tbl_regular table) => SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (AUPDATE tables (table_name, tbl_regular ((keys, (action_name, args))::table)), groups), oracle_index)), g_scope_list, scope_list, status)
   | _ => NONE
 End
 
-val _ = export_theory ();
+Definition v1model_add_ctrl_list_def:
+ (v1model_add_ctrl_list astate [] = SOME astate) /\
+ (v1model_add_ctrl_list astate ((table_name, keys, action_name, args)::t) =
+  case v1model_add_ctrl astate table_name keys action_name args of
+  | SOME astate' => v1model_add_ctrl_list astate' t
+  | NONE => NONE)
+End
+
+(* Multicast groups *)
+
+Definition v1model_mc_mgrp_create_def:
+ v1model_mc_mgrp_create (((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, groups), oracle_index)), g_scope_list, scope_list, status):v1model_ascope astate) g =
+  case ALOOKUP groups g of
+  | SOME _ => SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, groups), oracle_index)), g_scope_list, scope_list, status)
+  | NONE => SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, AUPDATE groups (g, [])), oracle_index)), g_scope_list, scope_list, status)
+End
+
+Definition v1model_mc_associate_def:
+ v1model_mc_associate (((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, groups), oracle_index)), g_scope_list, scope_list, status):v1model_ascope astate) g copies =
+  case ALOOKUP groups g of
+  | SOME copies' => SOME ((i, in_out_list, in_out_list', (counter, ext_obj_map, v_map, (tables, AUPDATE groups (g, copies'++copies)), oracle_index)), g_scope_list, scope_list, status)
+  | NONE => NONE
+End
+
+(* Multicast updates of a later STF phase *)
+Datatype:
+ v1model_mc_upd = v1model_mc_create num | v1model_mc_assoc num ((num # num) list)
+End
+
+Definition v1model_mc_upd_list_def:
+ (v1model_mc_upd_list astate [] = SOME astate) /\
+ (v1model_mc_upd_list astate ((v1model_mc_create g)::t) =
+  case v1model_mc_mgrp_create astate g of
+  | SOME astate' => v1model_mc_upd_list astate' t
+  | NONE => NONE) /\
+ (v1model_mc_upd_list astate ((v1model_mc_assoc g copies)::t) =
+  case v1model_mc_associate astate g copies of
+  | SOME astate' => v1model_mc_upd_list astate' t
+  | NONE => NONE)
+End
+
+Definition v1model_stf_upds_def:
+ v1model_stf_upds astate adds mc_upds =
+  case v1model_add_ctrl_list astate adds of
+  | SOME astate' => v1model_mc_upd_list astate' mc_upds
+  | NONE => NONE
+End

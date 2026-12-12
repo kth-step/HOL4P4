@@ -250,17 +250,17 @@ val google_fbr_actx = “([arch_block_inp;
   arch_block_ffbl "postparser";
   arch_block_pbl "verify_ipv4_checksum"
     [e_var (varn_name "hdr"); e_var (varn_name "meta")];
-  arch_block_ffbl "preingress";
   arch_block_pbl "ingress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
+  arch_block_ffbl "traffic_manager";
   arch_block_pbl "egress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
   arch_block_pbl "compute_ipv4_checksum"
     [e_var (varn_name "hdr"); e_var (varn_name "meta")];
   arch_block_pbl "packet_deparser"
-    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_out],
+    [e_var (varn_name "b"); e_var (varn_name "hdr")]; arch_block_ffbl "next_copy"; arch_block_out],
  [("packet_parser",pbl_type_parser,
    [("packet",d_none); ("headers",d_out); ("local_metadata",d_inout);
     ("standard_metadata",d_inout)],
@@ -11030,8 +11030,10 @@ val google_fbr_actx = “([arch_block_inp;
       mk_optional],"NoAction",[e_v (v_bool T); e_v (v_bool F)]);
     ("packet_rewrites.multicast_rewrites.multicast_router_interface_table",
      [mk_exact; mk_exact],"NoAction",[e_v (v_bool T); e_v (v_bool F)])])],
- [("postparser",ffblock_ff v1model_postparser); ("preingress",ffblock_ff v1model_preingress)],
- v1model_input_f
+ [("postparser",ffblock_ff v1model_postparser);
+  ("traffic_manager",ffblock_ff (v1model_traffic_manager random_oracle (\i l. l)));
+  ("next_copy",ffblock_ff (v1model_next_copy random_oracle))],
+ v1model_input_f random_oracle 0
    (v_struct
       [("packet_out_header",
         v_header F
@@ -11693,7 +11695,7 @@ val google_fbr_actx = “([arch_block_inp;
         v_bit ([F; F; F; F; F; F; F; F; F; F],10));
        ("ipmc_table_hit",v_bool F); ("acl_drop",v_bool F)]),
  v1model_output_f,v1model_copyin_pbl,v1model_copyout_pbl,
- v1model_apply_table_f,
+ v1model_apply_table_f v1model_api_tdi,
  [("header",NONE,
    [("isValid",[("this",d_in)],header_is_valid);
     ("setValid",[("this",d_inout)],header_set_valid);
@@ -11720,22 +11722,22 @@ val google_fbr_actx = “([arch_block_inp;
   ("action_selector", (SOME ([("this", d_out); ("algorithm", d_none); ("size", d_none); ("outputWidth", d_none)], v1model_action_selector_construct), []))(* ;
   ("register",
    SOME
-     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct),
-   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read);
+     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct random_oracle),
+   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read random_oracle);
     ("write",[("this",d_in); ("index",d_in); ("value",d_in)],register_write)]);
   ("ipsec_crypt",SOME ([("this",d_out)],ipsec_crypt_construct),
    [("decrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
       ("standard_metadata",d_inout); ("key",d_in); ("key_hmac",d_in)],
-     ipsec_crypt_decrypt_aes_ctr);
+     ipsec_crypt_decrypt_aes_ctr random_oracle);
     ("encrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("key",d_in);
-      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr);
+      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr random_oracle);
     ("encrypt_null",[("this",d_in); ("ipv4",d_inout); ("esp",d_inout)],
-     ipsec_crypt_encrypt_null);
+     ipsec_crypt_encrypt_null random_oracle);
     ("decrypt_null",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
-      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null)])
+      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null random_oracle)])
       *)],
  [("NoAction",
    stmt_seq
@@ -11806,7 +11808,8 @@ val google_fbr_actx = “([arch_block_inp;
         (stmt_ass
            (lval_field (lval_varname (varn_name "local_metadata")) "acl_drop")
            (e_v (v_bool T))) (stmt_ret (e_v v_bot))),
-   [("from_table",d_in); ("hit",d_in); ("local_metadata",d_inout)])]):v1model_ascope actx”;
+   [("from_table",d_in); ("hit",d_in); ("local_metadata",d_inout)])],v1model_get_oracle_index,v1model_set_oracle_index,random_oracle):v1model_ascope actx”;
+val google_fbr_actx = subst [mk_var ("random_oracle", “:num -> bool”) |-> “K F:num -> bool”] google_fbr_actx;
 
 (*
 [mk_ternary; mk_optional]
@@ -12007,7 +12010,7 @@ val neighbor_tbl =
    ]):(string # tbl)”;
 
 (* TODO: Apart from the table and extern configurations, this seems close to a generic P4 initial state *)
-val google_fbr_astate = “((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
+val google_fbr_astate = “((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],(
   [("ingress_cloning.ingress_clone_table",tbl_regular []);
    ("mirror_session_lookup.mirror_session_table",tbl_regular []);
    ^neighbor_tbl;
@@ -12033,7 +12036,7 @@ val google_fbr_astate = “((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v
    ("vlan_untag.disable_vlan_checks_table",tbl_regular []);
    ("acl_egress.acl_egress_table",tbl_regular []);
    ("acl_egress.acl_egress_dhcp_to_host_table",tbl_regular []);
-   ("packet_rewrites.multicast_rewrites.multicast_router_interface_table",tbl_regular [])]),
+   ("packet_rewrites.multicast_rewrites.multicast_router_interface_table",tbl_regular [])],[]),0),
  [[(varn_name "gen_apply_result",
     v_struct
       [("hit",v_bool F); ("miss",v_bool F);

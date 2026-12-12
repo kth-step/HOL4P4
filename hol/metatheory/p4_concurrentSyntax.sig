@@ -1,4 +1,4 @@
-signature p4_concurrentLib =
+signature p4_concurrentSyntax =
 sig
   include Abbrev
 
@@ -7,7 +7,7 @@ val is_trace_path : term -> bool
 val mk_trace_path : term * term * term * term -> term
 val trace_path_tm : term
 
-val get_trace_thread_n : string -> term -> term -> int -> int -> thm
-val get_trace_thread_next_n : string -> term -> thm -> int -> int -> thm
+val arch_state_from_conc_state : term -> int -> term
+val thread_state_from_conc_state : term -> int -> term
 
 end

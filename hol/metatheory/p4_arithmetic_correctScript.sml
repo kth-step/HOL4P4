@@ -1586,8 +1586,8 @@ QED
 
 (* e_bin_and1 *)
 Theorem binop_bin_and1_correct:
-!uninit e_ctx g_scope_list scope_list e.
-e_exec uninit e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool F) binop_bin_and e) = SOME (e_v (v_bool F), [])
+!e_ctx g_scope_list scope_list e.
+e_exec e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool F) binop_bin_and e) = SOME (e_v (v_bool F), ([], NONE))
 Proof
 rpt strip_tac >>
 gs[e_exec_def, is_short_circuitable_def, e_exec_short_circuit_def]
@@ -1595,8 +1595,8 @@ QED
 
 (* e_bin_and2 *)
 Theorem binop_bin_and2_correct:
-!uninit e_ctx g_scope_list scope_list e.
-e_exec uninit e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool T) binop_bin_and e) = SOME (e, [])
+!e_ctx g_scope_list scope_list e.
+e_exec e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool T) binop_bin_and e) = SOME (e, ([], NONE))
 Proof
 rpt strip_tac >>
 gs[e_exec_def, is_short_circuitable_def, e_exec_short_circuit_def]
@@ -1604,8 +1604,8 @@ QED
 
 (* e_bin_or1 *)
 Theorem binop_bin_or1_correct:
-!uninit e_ctx g_scope_list scope_list e.
-e_exec uninit e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool T) binop_bin_or e) = SOME (e_v (v_bool T), [])
+!e_ctx g_scope_list scope_list e.
+e_exec e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool T) binop_bin_or e) = SOME (e_v (v_bool T), ([], NONE))
 Proof
 rpt strip_tac >>
 gs[e_exec_def, is_short_circuitable_def, e_exec_short_circuit_def]
@@ -1613,8 +1613,8 @@ QED
 
 (* e_bin_or2 *)
 Theorem binop_bin_or2_correct:
-!uninit e_ctx g_scope_list scope_list e.
-e_exec uninit e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool F) binop_bin_or e) = SOME (e, [])
+!e_ctx g_scope_list scope_list e.
+e_exec e_ctx g_scope_list scope_list (e_binop (e_v $ v_bool F) binop_bin_or e) = SOME (e, ([], NONE))
 Proof
 rpt strip_tac >>
 gs[e_exec_def, is_short_circuitable_def, e_exec_short_circuit_def]

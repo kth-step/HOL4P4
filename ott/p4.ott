@@ -108,6 +108,8 @@ v :: v_ ::=
   {{ com boolean value }}
 | bitv :: :: bit
   {{ com bit-string }}
+| varbit bitv w :: :: varbit
+  {{ com variable-width bit-string of maximum width w }}
 | x :: :: str
   {{ com string literal }} 
 | struct { x1 = v1 ; ... ; xn = vn } :: :: struct
@@ -369,7 +371,9 @@ e :: e_ ::=
 | eStruct { x1 = e1 ; ... ; xn = en } :: :: struct
   {{ com struct }}
 | eHeader boolv { x1 = e1 ; ... ; xn = en } :: :: header
-  {{ com header }}  
+  {{ com header }}
+| saved ( e , v ) :: :: saved
+  {{ com out- or inout-directed argument with its value saved }}
 | ( e ) :: S :: paren
   {{ hol ([[e]]) }}
 
@@ -419,6 +423,13 @@ lval :: lval_ ::=
   {{ com slice array }}  
 | ( lval ) :: X :: paren
   {{ hol ([[lval]]) }}
+
+i_opt :: i_opt_ ::=
+{{ hol (num option) }}
+| none :: M :: none
+  {{ hol (NONE:num option) }}
+| i :: M :: some
+  {{ hol (SOME [[i]]) }}  
 
 
 embed
@@ -533,10 +544,6 @@ d {{ tex d }} :: d_ ::=
 | none :: :: none
   {{ tex \circ }}
 
-%The "fixed function" of a fixed-function block
-ff {{ tex { \mathit{ff} } }} :: ff_ ::=
-{{ hol (ascope_ty -> ascope_ty option) }}
-
 d_list :: d_list_ ::=
 {{ com list of directions }}
 {{ hol (d list) }}
@@ -583,6 +590,8 @@ tau {{ tex \tau }} :: tau_ ::=
 | bs num_exp :: :: bit
   {{ com bit-string }}
   {{ tex { { \mathbf{bs} }^{[[num_exp]]} } }}   
+| varbit num_exp :: :: varbit
+  {{ com variable-width bit-string }}
 | bot :: :: bot
   {{ com no value }}
   {{ tex \bot}}
@@ -713,6 +722,12 @@ ext_fun_map {{ tex X_{ \mathrm{obj} } }} :: ext_fun_map_ ::=
 {{ com extern function map }}
 {{ hol ((string, ((string # d) list # ext_fun)) alist) }}
 
+in_out :: in_out_ ::=
+{{ com input and output }}
+{{ hol (bl # num) }}
+| packet bl i :: M :: packet
+  {{ hol ( [[bl]] , [[i]] ) }}
+
 %Fence between ext_fun_map and ext_map
 embed
 {{ hol
@@ -734,21 +749,32 @@ tbl_map {{ tex { \mathit{Tb} } }} :: tbl_map_ ::=
 | ( tbl_map ) :: S :: paren
   {{ hol ([[tbl_map]]) }}
 
-
 pars_map {{ tex P }} :: pars_map_ ::=
 {{ com parser state map }}
 {{ hol ((string, stmt) alist) }}
 
-in_out :: in_out_ ::=
-{{ com input and output }}
-{{ hol (bl # num) }}
-| packet bl i :: M :: packet
-  {{ hol ( [[bl]] , [[i]] ) }}
+in_out_list {{ tex \overline{ \mathit{io} } }} :: in_out_list_ ::=
+{{ com list of input and output }}
+{{ hol (in_out list) }}
 
 pbl_type :: pbl_type_ ::=
 {{ com programmable block type }}
 | parser :: :: parser
 | control :: :: control
+
+aenv {{ tex { \mathit{env}_\mathit{A} } }} :: aenv_ ::=
+{{ com architectural environment }}
+{{ hol (num # in_out_list # in_out_list # ascope_ty) }}
+| empty :: M :: empty
+  {{ com empty architectural environment }}
+  {{ hol (0, [], [], []) }}
+| ( num_exp , in_out_list , in_out_list' , ascope ) :: M :: tup
+  {{ com tuple }}
+  {{ hol ([[num_exp]], [[in_out_list]], [[in_out_list']], [[ascope]]) }}
+%TODO: Allow set_oracle index here or in ascope definition?
+| ( num_exp , in_out_list , in_out_list' , set_oracle_index i_opt ascope ) :: M :: set_oracle_index
+  {{ com tuple }}
+  {{ hol ([[num_exp]], [[in_out_list]], [[in_out_list']], [[set_oracle_index]] [[i_opt]] [[ascope]]) }}
 
 %Fence between pbl_type and pblock
 embed
@@ -756,6 +782,10 @@ embed
 
 }}
 grammar
+
+%The "fixed function" of a fixed-function block
+ff {{ tex { \mathit{ff} } }} :: ff_ ::=
+{{ hol (aenv -> aenv option) }}
 
 pblock {{ tex { \mathit{pblock} } }} :: pblock_ ::=
 {{ com programmable block }}
@@ -792,9 +822,11 @@ ffblock_map {{ tex B_{ \mathrm{ff} } }} :: ffblock_map_ ::=
 {{ com fixed-function block map }}
 {{ hol ((string, ffblock) alist) }}
 
-in_out_list {{ tex \overline{ \mathit{io} } }} :: in_out_list_ ::=
-{{ com list of input and output }}
-{{ hol (in_out list) }}
+%This function takes an index and returns a Boolean
+%Effectively, each call with a new index yields a new random bit
+random_oracle {{ tex { \mathit{set\_oracle\_index} } }} :: random_oracle_ ::=
+{{ com random oracle }}
+{{ hol (num -> bool) }}
 
 %Fence between in_out_list and input_f
 embed
@@ -821,7 +853,7 @@ output_f {{ tex { \mathit{out}_A } }} :: output_f_ ::=
 %This function is used to copy things from the architecture when a programmable block begins
 copyin_pbl {{ tex { \mathit{in}_p } }} :: copyin_pbl_ ::=
 {{ com copy-in to programmable blocks function }}
-{{ hol ((x list # d list # e list # ascope_ty) -> scope option) }}
+{{ hol ((x list # d list # e list # ascope_ty # random_oracle) -> (scope # num option) option) }}
 
 %This function is used to copy out things to the architecture after a programmable block is finished
 copyout_pbl {{ tex { \mathit{out}_p } }} :: copyout_pbl_ ::=
@@ -833,6 +865,16 @@ apply_table_f {{ tex { \mathit{apply\_table} } }} :: apply_table_f_ ::=
 {{ com apply table function }}
 {{ hol ((x # e_list # mk_list # (x # e_list) # ascope_ty) -> (x # e_list) option) }}
 
+%This function takes an ascope and returns an oracle index
+get_oracle_index {{ tex { \mathit{get\_oracle\_index} } }} :: get_oracle_index_ ::=
+{{ com oracle index getter }}
+{{ hol (ascope_ty -> num) }}
+
+%This function takes an ascope and sets the oracle index
+set_oracle_index {{ tex { \mathit{set\_oracle\_index} } }} :: set_oracle_index_ ::=
+{{ com oracle index setter }}
+{{ hol (num option -> ascope_ty -> ascope_ty) }}
+
 %Fence between ab_list and actx
 embed
 {{ hol
@@ -843,15 +885,23 @@ grammar
 %The architectural context stores everything that's needed for, but stays invariant over, architecture-level reductions
 actx {{ tex { \mathit{ctx}_A } }} :: actx_ ::=
 {{ com architectural context }}
-{{ hol (ab_list # pblock_map # ffblock_map # input_f # output_f # copyin_pbl # copyout_pbl # apply_table_f # ext_map # func_map) }}
-| ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map ) :: M :: tup
+{{ hol (ab_list # pblock_map # ffblock_map # input_f # output_f # copyin_pbl # copyout_pbl # apply_table_f # ext_map # func_map # get_oracle_index # set_oracle_index # random_oracle) }}
+| ( ab_list , pblock_map , ffblock_map , input_f , output_f , copyin_pbl , copyout_pbl , apply_table_f , ext_map , func_map , get_oracle_index , set_oracle_index , random_oracle ) :: M :: tup
   {{ com tuple }}
-  {{ hol ([[ab_list]], [[pblock_map]], [[ffblock_map]], [[input_f]], [[output_f]], [[copyin_pbl]], [[copyout_pbl]], [[apply_table_f]], [[ext_map]], [[func_map]]) }}
+  {{ hol ([[ab_list]], [[pblock_map]], [[ffblock_map]], [[input_f]], [[output_f]], [[copyin_pbl]], [[copyout_pbl]], [[apply_table_f]], [[ext_map]], [[func_map]], [[get_oracle_index]] , [[set_oracle_index]] , [[random_oracle]]) }}
 
 %The context stores everything that's needed for, but stays invariant over, statement reductions
 ctx {{ tex \mathit{ctx} }} :: ctx_ ::=
 {{ com context }}
-{{ hol (apply_table_f # ext_map # func_map # b_func_map # pars_map # tbl_map) }}
-| ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map ) :: M :: tup
+{{ hol (apply_table_f # ext_map # func_map # b_func_map # pars_map # tbl_map # get_oracle_index # set_oracle_index # random_oracle) }}
+| ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , get_oracle_index , set_oracle_index , random_oracle ) :: M :: tup
   {{ com tuple }}
-  {{ hol ([[apply_table_f]], [[ext_map]], [[func_map]], [[b_func_map]] , [[pars_map]], [[tbl_map]]) }}
+  {{ hol ([[apply_table_f]], [[ext_map]], [[func_map]], [[b_func_map]] , [[pars_map]], [[tbl_map]], [[get_oracle_index]] , [[set_oracle_index]] , [[random_oracle]]) }}
+
+%The expression context may become smaller than ctx, but is for now kept the same with an additional oracle index
+ectx {{ tex \mathit{ectx} }} :: ectx_ ::=
+{{ com expression context }}
+{{ hol (apply_table_f # ext_map # func_map # b_func_map # pars_map # tbl_map # i # random_oracle) }}
+| ( apply_table_f , ext_map , func_map , b_func_map , pars_map , tbl_map , i , random_oracle ) :: M :: tup
+  {{ com tuple }}
+  {{ hol ([[apply_table_f]], [[ext_map]], [[func_map]], [[b_func_map]] , [[pars_map]], [[tbl_map]], [[i]], [[random_oracle]]) }}

@@ -88,6 +88,7 @@ Definition add_varnames_v_def:
    (case x_v_list of
     | ((x,v')::t) => add_varnames_v (add_string x $ add_varnames_v dict v') (v_header boolv t)
     | [] => dict)
+  | v_varbit bitv w => dict
   | v_ext_ref i => dict
   | v_bot => dict
 End
@@ -150,6 +151,8 @@ Definition add_varnames_e_def:
     | ((x,e)::t) =>
      add_varnames_e (add_string x $ add_varnames_e dict e) (e_header validity t)
     | [] => dict)
+  | e_saved e v =>
+   add_varnames_v (add_varnames_e dict e) v
 End
 
 Definition add_varnames_arch_block_def:
@@ -204,6 +207,7 @@ Definition add_varnames_tau_def:
     | ((x,tau')::t) => 
      add_varnames_tau (add_varnames_tau (add_string x dict) tau') (tau_xtl struct_ty t)
     | [] => dict)
+  | tau_varbit num_exp => dict
   | tau_ext => dict
 End
 
@@ -301,7 +305,7 @@ Definition add_varnames_ffblock_map_def:
 End
 
 Definition add_varnames_actx_def:
- add_varnames_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map):'a actx) =
+ add_varnames_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):'a actx) =
   add_varnames_ab_list ab_list $
   add_varnames_pblock_map pblock_map $
   add_varnames_ffblock_map ffblock_map $
@@ -392,6 +396,8 @@ Definition transform_v_def:
        | SOME $ v'_struct t' => SOME $ v'_header boolv ((w, v'')::t')
        | _ => NONE)
     | [] => SOME $ v'_header boolv [])
+  (* Variable-width bit-strings are not supported by the CakeML-adjusted semantics *)
+  | v_varbit bitv w => NONE
   | v_ext_ref i => SOME $ v'_ext_ref i
   | v_bot => SOME $ v'_bot)
 End
@@ -529,7 +535,9 @@ Definition transform_e_def:
       (case e'' of
          e'_header validity' t' => SOME $ e'_header validity' ((x', e')::t')
        | _ => NONE)
-    | [] => SOME $ e'_header validity []))
+    | [] => SOME $ e'_header validity [])
+  (* Saved arguments only arise during execution *)
+  | e_saved e v => NONE)
 End
 
 (* TODO: Is this the best way of handling lists of e in other dataytypes than e? *)
@@ -601,6 +609,7 @@ Definition transform_tau_def:
          SOME $ tau'_xtl struct_ty' ((x', tau'')::t')
        | _ => NONE)
     | [] => SOME $ tau'_xtl struct_ty [])
+   | tau_varbit num_exp => NONE
    | tau_ext => SOME $ tau'_ext)
 End
 
@@ -728,7 +737,7 @@ End
 
 Definition transform_ffblock_map_def:
  (transform_ffblock_map dict (ffblock_map:'a ffblock_map) =
-  (oFOLDR (transform_ffblock dict) ffblock_map):'a ffblock_map' option)
+  (oFOLDR (transform_ffblock dict) ffblock_map):(identifier, 'a ffblock) alist option)
 End
 
 Definition transform_ext_map_def:
@@ -845,14 +854,14 @@ End
 (* TODO: Do this better now *)
 Definition transform_ctrl_empty_def:
  transform_ctrl_empty dict (ctrl:v1model_ctrl) =
-  ((oFOLDR (\(x, tbl). ALOOKUP dict x >>= \w. SOME (w, (tbl'_regular []):tbl')) ctrl):v1model_ctrl' option)
+  ((oFOLDR (\(x, tbl). ALOOKUP dict x >>= \w. SOME (w, (tbl'_regular []):tbl')) (FST ctrl)):v1model_ctrl' option)
 (*
   (oFOLDR (\(x, v). case ALOOKUP dict x of SOME w => SOME (w, []:(((e_list' -> bool) # num), string # e_list') alist) | NONE => NONE) ctrl)
 *)
 End
 
 Definition transform_ascope_def:
- transform_ascope dict (counter, ext_obj_map, v_map, ctrl) ctrl' =
+ transform_ascope dict (counter, ext_obj_map, v_map, ctrl, oracle_index:num) ctrl' =
   transform_ext_obj_map ext_obj_map >>=
   \ext_obj_map'. transform_v_map dict v_map >>=
   \v_map'.
@@ -864,7 +873,7 @@ End
 (* Given an alist of translations from strings to identifier, transforms an actx to an actx'. *)
 (* TODO: Change the architectural representation so you can translate input_f and apply_table_f properly also *)
 Definition transform_actx_def:
- transform_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map):v1model_ascope actx) =
+ transform_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):v1model_ascope actx) =
   transform_ab_list dict ab_list >>=
   \ab_list'. transform_pblock_map dict pblock_map >>=
   \pblock_map'. transform_ffblock_map dict ffblock_map >>=
@@ -968,7 +977,7 @@ Definition transform_ebpf_ext_map_def:
 End
 
 Definition transform_ebpf_actx_def:
- transform_ebpf_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map):ebpf_ascope actx) =
+ transform_ebpf_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):ebpf_ascope actx) =
   transform_ab_list dict ab_list >>=
   \ab_list'. transform_pblock_map dict pblock_map >>=
   \pblock_map'. transform_ffblock_map dict ffblock_map >>=

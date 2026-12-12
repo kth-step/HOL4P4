@@ -9,9 +9,9 @@ Then, build and run the Docker image (in the root directory of this repo contain
 	docker build -t hol4p4 .
 	docker run -it hol4p4
 
-# Manual Installation for Ubuntu 22.04
+# Manual Installation for Ubuntu 24.04
 
-This guide assumes a fresh install of Ubuntu 22.04.
+This guide assumes a fresh install of Ubuntu 24.04.
 
 ## Dependencies
 
@@ -48,11 +48,11 @@ First, navigate to the directory where you want to put the source code of Poly/M
 		sudo make install
 		cd ..
 
-3. Install HOL4 Trindemossen-2
+3. Install HOL4 Trindemossen-2 (tag `trindemossen-2-v10`)
 
 		git clone https://github.com/HOL-Theorem-Prover/HOL.git
 		cd HOL
-		git checkout trindemossen-2
+		git checkout trindemossen-2-v10
 		poly < tools/smart-configure.sml
 		bin/build
 		cd ..
@@ -74,8 +74,9 @@ First, navigate to the directory where you want to put the source code of Poly/M
 4. Install OPAM
 
 		sudo apt-get install opam
-		opam init
+		opam init --compiler=4.13.1
 	
+	Version 4.13.1 of the OCaml compiler is used to enable compilation of petr4.
 	When prompted, make a choice whether to let OPAM set environment variables or not. Then run
 
 		eval $(opam env --switch=default)
@@ -97,10 +98,10 @@ First, navigate to the directory where you want to put the source code of Poly/M
 	
 	Finally, do
 	
-		cd ..
-		make hol
+		cd ../hol
+		Holmake
 		
-	This will build the HOL4 theories and associated libraries.
+	This will build the core HOL4 theories and associated libraries. The theories in the `hol/metatheory`, `hol/p4_from_json` and `hol/symb_exec` subdirectories are built by running `Holmake` in each of them.
 	
 6. Clone and compile CakeML
 
@@ -108,7 +109,7 @@ First, navigate to the directory where you want to put the source code of Poly/M
 	
         git clone https://github.com/CakeML/cakeml
         cd cakeml
-        git checkout vHOL-Trindemossen-2
+        git checkout v3671
         Holmake
 	
 7. (Optional) Install Python 3 and the latest version of Ott
@@ -117,7 +118,7 @@ First, navigate to the directory where you want to put the source code of Poly/M
 		opam repo add coq-extra-dev https://coq.inria.fr/opam/extra-dev
 		opam pin add ott dev -k version
 		
-	This will allow you to re-export the HOL4 definitions in `hol/p4Script.sml` as well as the documentation in `docs/semantics/p4_defs.tex` from the Ott files in the `ott` directory.
+	This will allow you to re-export the HOL4 definitions in `hol/p4Script.sml` as well as the documentation in `docs/semantics/p4_defs.tex` from the Ott files in the `ott` directory using `make hol`.
 
 You may need to repeat `eval $(opam env)` depending on your choice in step 4 in order to use `ott` in the terminal.
 
@@ -131,7 +132,7 @@ You can also use `make docs/semantics/main.pdf` to build the documentation of th
 
 The same tools used to edit HOL4 theories and run the HOL4 REPL can also be used for this project. Specifically, we recommend Emacs - a full guide for using HOL4 with Emacs can be found [here](https://hol-theorem-prover.org/HOL-interaction.pdf).
 
-# Automatic installation scripts for Ubuntu 22.04
+# Automatic installation scripts for Ubuntu 24.04
 
 The `scripts` directory contains installation scripts. These may be run when installing HOL4P4 e.g. on a fresh virtual machine by
 

@@ -1,10 +1,6 @@
-open HolKernel boolLib Parse bossLib;
-
-val _ = new_theory "p4_aux";
-
-open listTheory rich_listTheory;
-open pairTheory optionTheory arithmeticTheory;
-open p4Theory;
+Theory p4_aux
+Ancestors
+  list rich_list pair option arithmetic p4
 
 (* OPTION_BIND as infix *)
 Definition app_opt_def[simp]:
@@ -205,6 +201,9 @@ QED
  * e1_size: size of a (string # e) list
  * e2_size: size of a string # e
  * e3_size: size of an e list *)
+Overload e1_size = “list_size (pair_size (list_size char_size) e_size)”
+Overload e2_size = “pair_size (list_size char_size) e_size”
+Overload e3_size = “list_size e_size”
 
 Theorem EL_pair_list:
 !i l.
@@ -262,6 +261,11 @@ Proof
  REPEAT STRIP_TAC >>
  fs [listTheory.MEM_SPLIT, e3_size_append, e_size_def]
 QED
+
+(* Induction principles with a predicate for each list and pair type nested in the datatype *)
+Theorem e_mutual_induction = legacyInduction.mutual_ind_from_ops e_induction
+Theorem v_mutual_induction = legacyInduction.mutual_ind_from_ops v_induction
+Theorem tau_mutual_induction = legacyInduction.mutual_ind_from_ops tau_induction
 
 Theorem index_find_length:
  !l i f j e. (INDEX_FIND i f l = SOME (j, e)) ==> (j - i < LENGTH l)
@@ -641,6 +645,29 @@ IMP_RES_TAC index_find_length >>
 fs [LENGTH_ZIP_MIN]
 QED
 
+Theorem is_d_out_eq:
+!d. is_d_out d <=> (d = d_out \/ d = d_inout)
+Proof
+Cases_on ‘d’ >> (
+ simp[is_d_out_def]
+)
+QED
+
+Theorem save_arg_SOME:
+!gsl ss e e'.
+save_arg gsl ss e = SOME e' ==>
+?v. e' = e_saved e v
+Proof
+rpt strip_tac >>
+gvs[save_arg_def, AllCaseEqs()]
+QED
+
+Theorem save_arg_APPEND:
+!gsl ss e. save_arg gsl ss e = save_arg (ss ++ gsl) [] e
+Proof
+simp[save_arg_def]
+QED
+
 Theorem index_not_const_NONE:
 !el.
 index_not_const el = NONE ==>
@@ -790,23 +817,26 @@ QED
 
 (********* lval and is_const lemmas ************)
 
-val lemma_const_notlval =
-prove (``!e. is_const e ==> ~ is_e_lval e``,
+Theorem lemma_const_notlval[local]:
+!e. is_const e ==> ~ is_e_lval e
+Proof
 Cases_on `e` >>
 EVAL_TAC
-);
+QED
 
-val lemma_lval_notconst =
-prove (``!e. is_e_lval e ==> ~ is_const e``,
+Theorem lemma_lval_notconst[local]:
+!e. is_e_lval e ==> ~ is_const e
+Proof
 Cases_on `e` >>
 EVAL_TAC
-);
+QED
 
-val lemma_dir_EQ =
-prove (``!d. (¬is_d_out d = is_d_none_in d) /\ (is_d_out d = ¬is_d_none_in d) ``,
+Theorem lemma_dir_EQ[local]:
+!d. (¬is_d_out d = is_d_none_in d) /\ (is_d_out d = ¬is_d_none_in d)
+Proof
 Cases_on `d` >>
 EVAL_TAC
-);
+QED
 
 
 
@@ -818,49 +848,49 @@ Q is ((is_d_none_in d ⇒ is_const e) ∧ (¬is_d_none_in d ⇒ is_e_lval e))
 show that P ==> not Q
 **************************)
 
-val dir_const_imp1 =
-prove(`` ! d e.(is_d_none_in d ∧ ¬is_const e)
-	     ==> ~((is_d_none_in d ⇒ is_const e) ∧ (¬is_d_none_in d ⇒ is_e_lval e)) ``,
+Theorem dir_const_imp1[local]:
+! d e.(is_d_none_in d ∧ ¬is_const e)
+	     ==> ~((is_d_none_in d ⇒ is_const e) ∧ (¬is_d_none_in d ⇒ is_e_lval e))
+Proof
 NTAC 3 STRIP_TAC >>
 SIMP_TAC std_ss [] >>
 DISJ1_TAC>>
 METIS_TAC[]
-);
+QED
 
 
-val dir_const_imp2 =
-prove(``
+Theorem dir_const_imp2[local]:
 (∀y. (λ(d,e). is_d_none_in (d) ∧ ¬is_const (e)) y ⇒
              ($¬ ∘
               (λ(d,e).
                    (is_d_none_in (d) ⇒ is_const (e)) ∧
-                   (¬is_d_none_in (d) ⇒ is_e_lval (e)))) y)``,
-
+                   (¬is_d_none_in (d) ⇒ is_e_lval (e)))) y)
+Proof
 STRIP_TAC>>
 Cases_on `y`>>
-FULL_SIMP_TAC std_ss [dir_const_imp1] 
-);
+FULL_SIMP_TAC std_ss [dir_const_imp1]
+QED
 
 
 
-val dir_const_imp3 =
-prove(`` ! d e. ((is_d_none_in d ⇒ is_const e) ∧ (¬is_d_none_in d ⇒ is_e_lval e))
-                     ==> ~(is_d_none_in d ∧ ¬is_const e) ``,
+Theorem dir_const_imp3[local]:
+! d e. ((is_d_none_in d ⇒ is_const e) ∧ (¬is_d_none_in d ⇒ is_e_lval e))
+                     ==> ~(is_d_none_in d ∧ ¬is_const e)
+Proof
 NTAC 3 STRIP_TAC >>
 SIMP_TAC std_ss [] >>
 METIS_TAC[]
-);
+QED
 
 
-val dir_const_imp4 =
-prove(``
+Theorem dir_const_imp4[local]:
 (∀y. (λ(d,e). ¬is_arg_red d e) y ⇒
-             ¬(λ(d,e). is_arg_red d e) y)``,
-
+             ¬(λ(d,e). is_arg_red d e) y)
+Proof
 STRIP_TAC>>
 Cases_on `y`>>
 FULL_SIMP_TAC std_ss [dir_const_imp1, is_arg_red_def, lemma_dir_EQ]
-);
+QED
 
 
 (***************************
@@ -868,9 +898,10 @@ Show that
 INDEX_FIND 0 P l = SOME x ==> P(x)
 ****************************)
 
-val index_some1 =
-prove(``!l n. ((INDEX_FIND n (λ(d,e). is_d_none_in d ∧ ¬is_const e) l) = SOME x)  ==> 
-               (λ(d,e). is_d_none_in d ∧ ¬is_const e) (SND x) ``,
+Theorem index_some1[local]:
+!l n. ((INDEX_FIND n (λ(d,e). is_d_none_in d ∧ ¬is_const e) l) = SOME x)  ==> 
+               (λ(d,e). is_d_none_in d ∧ ¬is_const e) (SND x)
+Proof
 Induct >| [
 FULL_SIMP_TAC list_ss [INDEX_FIND_def]
 ,
@@ -883,7 +914,7 @@ Q.PAT_X_ASSUM `∀n. _`
 FULL_SIMP_TAC list_ss [INDEX_FIND_def]>>
 RW_TAC (list_ss) [] 
 ]
-);
+QED
 
 
 (***************************
@@ -891,9 +922,10 @@ Show that
 (INDEX_FIND n P l = NONE) = ~ EXISTS P l
 ****************************)
 
-val index_some2 =
-prove(``! l n. (( INDEX_FIND n (λ(d,e). is_d_none_in d ∧ ¬is_const e) l) = NONE) =
-       ~(EXISTS (λ(d,e). is_d_none_in d ∧ ¬is_const e) l)``,
+Theorem index_some2[local]:
+! l n. (( INDEX_FIND n (λ(d,e). is_d_none_in d ∧ ¬is_const e) l) = NONE) =
+       ~(EXISTS (λ(d,e). is_d_none_in d ∧ ¬is_const e) l)
+Proof
 Induct >|[
 FULL_SIMP_TAC list_ss [INDEX_FIND_def]
 ,
@@ -904,7 +936,7 @@ FULL_SIMP_TAC list_ss [SND]
 FULL_SIMP_TAC list_ss [INDEX_FIND_def]
 ]
 ]
-);
+QED
 
 
 (***************************
@@ -912,8 +944,9 @@ Show that for a generic P (Lemma T4)
 (INDEX_FIND n P l = NONE) = ~ EXISTS P
 ****************************)
 
-val index_none_not_exist =
-prove(``! l  n P. (( INDEX_FIND n P l) = NONE) = ~(EXISTS (P) l)``,
+Theorem index_none_not_exist[local]:
+! l  n P. (( INDEX_FIND n P l) = NONE) = ~(EXISTS (P) l)
+Proof
 Induct >|[
 FULL_SIMP_TAC list_ss [INDEX_FIND_def]
 ,
@@ -922,7 +955,7 @@ REPEAT STRIP_TAC >>
 Cases_on `P h` >>
 FULL_SIMP_TAC list_ss []
 ]
-);
+QED
 
 
 (***************************
@@ -1013,12 +1046,13 @@ Show Lemma T2.1
 ****************************)
 
 
-val P_Q_mono1 =
-prove (``! P Q l. ((! (x) . (P x ==>  Q x) ) ==>
+Theorem P_Q_mono1[local]:
+! P Q l. ((! (x) . (P x ==>  Q x) ) ==>
 ((EXISTS P l) ==>
-(EXISTS Q l)))``,
+(EXISTS Q l)))
+Proof
 metis_tac[MONO_EXISTS, EXISTS_MEM]
-);
+QED
 
 
 Theorem P_Q_mono2:
@@ -1110,20 +1144,22 @@ QED
 
 
 (*******list of const and const thms  **************)
-val not_exist_every =
-prove(``  ! el . ~(EXISTS (\e. ~(is_const e)) el) = (EVERY (\e. is_const e ) el) ``,
+Theorem not_exist_every[local]:
+! el . ~(EXISTS (\e. ~(is_const e)) el) = (EVERY (\e. is_const e ) el)
+Proof
 STRIP_TAC >>
 EQ_TAC >>
 REWRITE_TAC[EVERY_NOT_EXISTS]>>
 fs[]
-);
+QED
 
 
-val lconst_every =
-prove(``  ! el . is_consts el = (EVERY (\e. is_const e ) el) ``,
+Theorem lconst_every[local]:
+! el . is_consts el = (EVERY (\e. is_const e ) el)
+Proof
 REWRITE_TAC[is_consts_def]>>
 fs[not_exist_every]
-);
+QED
 
 
 
@@ -1192,28 +1228,28 @@ Induct >>
 RW_TAC list_ss [MAP]
 QED
 
-val map_fst_snd_EQ =
-prove(``
-!l. MAP (λx. FST (SND x)) l = (MAP SND (MAP (λx. (FST x,FST (SND x))) l)) ``,
+Theorem map_fst_snd_EQ[local]:
+!l. MAP (λx. FST (SND x)) l = (MAP SND (MAP (λx. (FST x,FST (SND x))) l))
+Proof
 Induct >>
 RW_TAC list_ss [MAP]
-);
+QED
 
 
 
-val mem_el_map1 =
-prove(`` ! l i .
+Theorem mem_el_map1[local]:
+! l i .
 MEM (EL i (MAP (λ(f_,e_). e_) l))
                (MAP (λ(f_,e_). e_) l) ==>
 MEM (EL i (MAP (λ(f_,e_). e_) l))
-               (SND (UNZIP (MAP (λ(f_,e_). (f_,e_)) l)))	``,
-
+               (SND (UNZIP (MAP (λ(f_,e_). (f_,e_)) l)))
+Proof
 REPEAT STRIP_TAC >>
 FULL_SIMP_TAC list_ss [UNZIP_MAP] >>
 FULL_SIMP_TAC list_ss [SND_EQ_EQUIV, SND_PAIR_MAP] >>
 fs [ELIM_UNCURRY] >>
 FULL_SIMP_TAC list_ss [map_snd_EQ]
-);
+QED
 
 
 Theorem mem_el_map2:
@@ -1462,7 +1498,6 @@ Theorem  EL_relation_to_INDEX_lesseq:
             i <= LENGTH l ==>
             m = n 
 Proof
-
 Induct >>
 REPEAT STRIP_TAC >>
 fs[INDEX_FIND_def] >>
@@ -1565,21 +1600,20 @@ QED
 
 
 
-val EL_not_prob_on_list = prove ( “
+Theorem EL_not_prob_on_list[local]:
 ∀ l h P j.
 j < LENGTH l + 1 ∧  
 (∀j'. j' < j ⇒ ¬P (EL j' (h::l))) ⇒
-∀j'. j' < j − 1 ⇒ ¬P (EL j' l) ”, 
-
-
+∀j'. j' < j − 1 ⇒ ¬P (EL j' l)
+Proof
 REPEAT STRIP_TAC >>
 gvs[] >>
 FIRST_X_ASSUM (STRIP_ASSUME_TAC o (Q.SPECL [‘j'+1’])) >>
 gvs[] >>
 Cases_on ‘l’ >>     
 gvs[ADD1]>>
-gvs[EL_CONS, PRE_SUB1] 
-);                         
+gvs[EL_CONS, PRE_SUB1]
+QED
 
 
                 
@@ -1591,7 +1625,7 @@ Theorem index_find_concat1:
 ! l1 l2 n P.
 INDEX_FIND 0 P l1 = NONE  /\
 INDEX_FIND 0 P (l2 ⧺ l1) = SOME n ==>
-INDEX_FIND 0 P (l2) = SOME n 
+INDEX_FIND 0 P (l2) = SOME n
 Proof
 Induct_on `l1` >>
 Induct_on `l2` >>
@@ -2177,6 +2211,70 @@ REPEAT STRIP_TAC >>
 PairCases_on ‘h’ >> gvs[]
 QED
 
+Theorem LENGTH_imp_NULL:
+ ∀ l1 l2 .          
+LENGTH l1 = LENGTH l2 ⇒
+(¬NULL l1 = ¬NULL l2)
+Proof
+Induct >> Induct_on ‘l2’ >> gvs[NULL]
+QED
+
+Theorem MAP_SND_EL:
+∀l i.
+i < LENGTH l ⇒
+SND (EL i l) = EL i (MAP SND l)
+Proof
+Induct >- (
+ gs[]
+) >>
+rpt strip_tac >>
+Cases_on ‘i’ >> (
+ gs[]
+)
+QED
+
+Theorem ZIP_FRONT:
+∀l1 l2.
+l1 ≠ [] ∧ l2 ≠ [] ⇒
+FRONT (ZIP (l1,l2)) =
+ ZIP (FRONT l1,FRONT l2)
+Proof
+Induct_on ‘l1’ >> Induct_on ‘l2’ >> gs[] >>
+rpt strip_tac >>
+Cases_on ‘l2’ >> gs[ZIP_def] >>
+Cases_on ‘l1’ >> gs[ZIP_def] >>
+qpat_x_assum ‘!l2. _’ (fn thm => assume_tac $ Q.SPECL [‘h''::t’] thm) >>
+gs[]
+QED
+
+Theorem ZIP_LAST:
+∀l a b l1 l2.
+LENGTH l1 = LENGTH l2 ⇒
+l ++ [(a,b)] = ZIP(l1,l2) ⇒ LAST l1 = a
+Proof
+Induct >> (
+ rpt strip_tac >>
+ gs[] >>
+ Cases_on ‘l1’ >> Cases_on ‘l2’ >> gvs[ZIP_def, LAST_DEF]
+) >- (
+ Cases_on ‘t’ >>  Cases_on ‘t'’ >> gs[ZIP_def]
+) >>
+res_tac >>
+gs[] >>
+Cases_on ‘t’ >> gs[ZIP_def]
+QED
+
+Definition FILTER_DUPLICATES_def:
+ (FILTER_DUPLICATES [] = []) /\
+ (FILTER_DUPLICATES (h::t) =
+  (h::(FILTER_DUPLICATES (FILTER ($<> h) t))))
+Termination
+WF_REL_TAC `measure LENGTH` >>
+rpt strip_tac >>
+ASSUME_TAC (Q.SPECL [`(\y. h <> y)`, `t`] rich_listTheory.LENGTH_FILTER_LEQ) >>
+fs[prim_recTheory.LESS_THM]
+End
+
 
 
 Theorem ZIP_tri_sep_ind:
@@ -2463,6 +2561,7 @@ QED
 Definition v_to_tau_def:
   (v_to_tau (v_bool boolv) = SOME tau_bool) /\
   (v_to_tau (v_bit (bl, n)) = if LENGTH bl = n then SOME (tau_bit n) else NONE) /\
+  (v_to_tau (v_varbit (bl, n) w) = if LENGTH bl = n /\ n <= w then SOME (tau_varbit w) else NONE) /\
   (v_to_tau (v_struct ((x,v)::t)) =
    OPTION_BIND (v_to_tau (v_struct t))
     (\ res. case res of
@@ -2536,6 +2635,10 @@ Cases_on ‘v’ >> (
   gs[v_to_tau_def]
  )
 ) >- (
+ Cases_on ‘p’ >> (
+  gs[v_to_tau_def]
+ )
+) >- (
  Cases_on ‘l’ >> (
   gs[v_to_tau_def] >>
   Cases_on ‘h’ >> (
@@ -2551,6 +2654,20 @@ Cases_on ‘v’ >> (
  )
 )
 QED
+
+Definition zero_val_from_tau_def:
+ (zero_val_from_tau tau_bool     = v_bool F) /\
+ (zero_val_from_tau (tau_bit w)  = v_bit ( (GENLIST (\x. F) w ) , w)) /\
+ (zero_val_from_tau (tau_varbit w) = v_varbit ([], 0) w) /\
+ (zero_val_from_tau tau_bot      = v_bot) /\
+ (zero_val_from_tau tau_ext      = v_ext_ref 0) /\
+ (zero_val_from_tau (tau_xtl struct_ty_struct []) =  v_struct []) /\
+ (zero_val_from_tau (tau_xtl struct_ty_struct ((x0,t0)::xtl)) =
+  v_struct ((x0, zero_val_from_tau t0)::(MAP (λ(x,t). (x, zero_val_from_tau t)) xtl))) /\
+ (zero_val_from_tau (tau_xtl struct_ty_header []) =  v_header F []) /\
+ (zero_val_from_tau (tau_xtl struct_ty_header ((x0,t0)::xtl)) =
+   v_header F ((x0,zero_val_from_tau t0)::(MAP (λ(x,t). (x, zero_val_from_tau t)) xtl)))
+End
 
 Theorem bits_LENGTH:
 !bits n.
@@ -2662,6 +2779,7 @@ Datatype:
 p_tau =
    p_tau_bool   (* Note that the integer width must be a compile-time known value *)
  | p_tau_bit num_exp
+ | p_tau_varbit num_exp
  | p_tau_bot
  (* Note that structs can be type-parametrized *)
  | p_tau_xtl struct_ty ((x#p_tau) list)
@@ -2681,6 +2799,7 @@ Definition deparameterise_tau_def:
   case t of
   | p_tau_bool => SOME tau_bool
   | p_tau_bit num_exp => SOME (tau_bit num_exp)
+  | p_tau_varbit num_exp => SOME (tau_varbit num_exp)
   | p_tau_bot => SOME tau_bot
   | p_tau_xtl struct_ty fields =>
    deparameterise_x_taus fields >>= \fields'.
@@ -2707,6 +2826,7 @@ Definition parameterise_tau_def:
   case t of
   | tau_bool => p_tau_bool
   | tau_bit num_exp => (p_tau_bit num_exp)
+  | tau_varbit num_exp => (p_tau_varbit num_exp)
   | tau_bot => p_tau_bot
   | tau_xtl struct_ty fields =>
    (p_tau_xtl struct_ty (parameterise_x_taus fields))
@@ -2984,5 +3104,3 @@ gs[] >>
 ‘n < dimword (:'a)’ by gs[] >>
 gs[GSYM bitstringTheory.w2v_v2w]
 QED
-
-val _ = export_theory ();

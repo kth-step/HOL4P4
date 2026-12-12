@@ -24,6 +24,9 @@ val vss_output_f : term
 
 val vss_apply_table_f : term
 
+val vss_get_oracle_index : term
+val vss_set_oracle_index : term
+
 val vss_copyin_pbl : term
 val vss_copyout_pbl : term
 
@@ -33,9 +36,8 @@ val vss_func_map : term
 
 val vss_init_counter : term
 val vss_init_ext_obj_map : term
-
-val vss_parsed_packet_struct_uninit : term
-
 val vss_init_v_map : term
+
+val vss_construct_stop_consts : term list
 
 end

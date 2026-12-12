@@ -1,13 +1,12 @@
-open HolKernel boolLib liteLib simpLib Parse bossLib;
-
-open p4Theory;
-
-open p4_symb_execLib;
-
-val _ = new_theory "register_read";
+Theory register_read
+Ancestors
+  p4 p4_v1model[qualified] p4_symb_exec[qualified]
+Libs
+  liteLib p4_symb_execLib
 
 (* Test 7:
- * There is a large register array. This is read from at an index using symbolic bits.
+ * There is a large register array with symbolic contents. This is read from at an index
+ * using symbolic bits.
  * The test checks that the symbolic execution does not crash when reading from registers. *)
 
 val symb_exec7_blftymap = ``[("p",[]); ("vrfy",[]); ("update",[]); ("egress",[]); ("deparser",[]);
@@ -97,11 +96,13 @@ val symb_exec7_actx = ``([arch_block_inp;
   arch_block_pbl "ingress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
+  arch_block_ffbl "traffic_manager";
   arch_block_pbl "egress"
     [e_var (varn_name "hdr"); e_var (varn_name "meta");
      e_var (varn_name "standard_metadata")];
   arch_block_pbl "update" [e_var (varn_name "hdr"); e_var (varn_name "meta")];
   arch_block_pbl "deparser" [e_var (varn_name "b"); e_var (varn_name "hdr")];
+  arch_block_ffbl "next_copy";
   arch_block_out],
  [("p",pbl_type_parser,
    [("b",d_none); ("h",d_out); ("m",d_inout); ("sm",d_inout)],
@@ -129,18 +130,7 @@ val symb_exec7_actx = ``([arch_block_inp;
    [("h",d_inout); ("m",d_inout); ("standard_meta",d_inout)],
    [("ingress",
      stmt_seq
-       (stmt_ass lval_null
-          (e_call (funn_inst "register")
-             [e_var (varn_name "counters");
-              e_v
-                (v_bit
-                   ([F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
-                     F; F; T; F; F; F; F; F; F; F; F; F; F],32));
-              e_v
-                (v_bit
-                   ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                     ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                     ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],32))]))
+       (stmt_ass (lval_varname (varn_name "counters")) (e_v (v_ext_ref 0)))
        (stmt_block [(varn_name "tmp",tau_bit 32,NONE)]
           (stmt_seq
              (stmt_ass lval_null
@@ -156,23 +146,25 @@ val symb_exec7_actx = ``([arch_block_inp;
                       (lval_field (lval_varname (varn_name "h")) "h") "row")
                    "t") (e_cast (cast_unsigned 16) (e_var (varn_name "tmp")))))),
      [])],[(varn_name "counters",tau_ext,NONE)],[],[])],
- [("postparser",ffblock_ff v1model_postparser)],
- v1model_input_f
+ [("postparser",ffblock_ff v1model_postparser);
+  ("traffic_manager",ffblock_ff (v1model_traffic_manager random_oracle (\(i:num) (l:(num # num) list). l)));
+  ("next_copy",ffblock_ff (v1model_next_copy random_oracle))],
+ v1model_input_f random_oracle 1
    (v_struct
       [("h",
-        v_header ARB
+        v_header F
           [("row",
             v_struct
-              [("e",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
+              [("e",v_bit ([F; F; F; F; F; F; F; F],8));
                ("t",
                 v_bit
-                  ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB;
-                    ARB; ARB; ARB; ARB; ARB],16));
-               ("l",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
-               ("r",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8));
-               ("v",v_bit ([ARB; ARB; ARB; ARB; ARB; ARB; ARB; ARB],8))])])],
+                  ([F; F; F; F; F; F; F; F; F; F; F;
+                    F; F; F; F; F],16));
+               ("l",v_bit ([F; F; F; F; F; F; F; F],8));
+               ("r",v_bit ([F; F; F; F; F; F; F; F],8));
+               ("v",v_bit ([F; F; F; F; F; F; F; F],8))])])],
     v_struct []),v1model_output_f,v1model_copyin_pbl,v1model_copyout_pbl,
- v1model_apply_table_f'',
+ v1model_apply_table_f v1model_api_tdi,
  [("header",NONE,
    [("isValid",[("this",d_in)],header_is_valid);
     ("setValid",[("this",d_inout)],header_set_valid);
@@ -195,22 +187,22 @@ val symb_exec7_actx = ``([arch_block_inp;
    [("emit",[("this",d_in); ("data",d_in)],v1model_packet_out_emit)]);
   ("register",
    SOME
-     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct),
-   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read);
+     ([("this",d_out); ("size",d_none); ("targ1",d_in)],register_construct random_oracle),
+   [("read",[("this",d_in); ("result",d_out); ("index",d_in)],register_read random_oracle);
     ("write",[("this",d_in); ("index",d_in); ("value",d_in)],register_write)]);
   ("ipsec_crypt",SOME ([("this",d_out)],ipsec_crypt_construct),
    [("decrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
       ("standard_metadata",d_inout); ("key",d_in); ("key_hmac",d_in)],
-     ipsec_crypt_decrypt_aes_ctr);
+     ipsec_crypt_decrypt_aes_ctr random_oracle);
     ("encrypt_aes_ctr",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout); ("key",d_in);
-      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr);
+      ("key_hmac",d_in)],ipsec_crypt_encrypt_aes_ctr random_oracle);
     ("encrypt_null",[("this",d_in); ("ipv4",d_inout); ("esp",d_inout)],
-     ipsec_crypt_encrypt_null);
+     ipsec_crypt_encrypt_null random_oracle);
     ("decrypt_null",
      [("this",d_in); ("ipv4",d_inout); ("esp",d_inout);
-      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null)])],
+      ("standard_metadata",d_inout)],ipsec_crypt_decrypt_null random_oracle)])],
  [("NoAction",
    stmt_seq
      (stmt_cond (e_var (varn_name "from_table"))
@@ -224,17 +216,16 @@ val symb_exec7_actx = ``([arch_block_inp;
                      ([F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
                        F; F; F; F; F; F; F; F; F; F; F; F; F; F],32)))]))
         stmt_empty) (stmt_seq stmt_empty (stmt_ret (e_v v_bot))),
-   [("from_table",d_in); ("hit",d_in)])]):v1model_ascope actx``;
+   [("from_table",d_in); ("hit",d_in)])],v1model_get_oracle_index,
+ v1model_set_oracle_index,random_oracle):v1model_ascope actx``;
+
+val p = “p:bool list”;
 
 val symb_exec7_astate_symb =
- rhs $ concl $ EVAL ``p4_append_input_list [([e1; e2; e3; e4; e5; e6; e7; e8;
- t0; t1; t2; t3; t4; t5; t6; t7; t8; t9; t10; t11; t12; t13; t14; t15;
- F; F; F; F; F; F; F; F;
- F; F; F; F; F; F; F; F;
- T; F; T; T; F; F; F; F],0)] ((0,[],[],0,[],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
-  [("t2", tbl_regular t2_ctrl);
-   ("t1", tbl_regular
-    [(([s_sing (v_bit ([F; F; F; F; F; F; F; T],8))],0),
+ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“v1model_register_construct_inner”] ``p4_append_input_list [(^p,0)] ((0,[],[],1,[(0,INR (v1model_v_ext_register (v1model_register_construct_inner 1024 32 0 random_oracle)))],[("parseError",v_bit (fixwidth 32 (n2v 0),32))],
+  ([("t2",tbl_regular t2_ctrl);
+   ("t1",
+    tbl_regular [(([s_sing (v_bit ([F; F; F; F; F; F; F; T],8))],0),
       "set_out_port",
       [e_v (v_bool T); e_v (v_bool T);
        e_v (v_bit ([F; F; F; T; F; T; F; T; F],9))]);
@@ -245,14 +236,14 @@ val symb_exec7_astate_symb =
      (([s_sing (v_bit ([F; F; F; F; F; F; T; T],8))],0),
       "set_out_port",
       [e_v (v_bool T); e_v (v_bool T);
-       e_v (v_bit ([F; F; F; F; F; T; T; F; T],9))])])]),
+       e_v (v_bit ([F; F; F; F; F; T; T; F; T],9))])])],[]),32768),
  [[(varn_name "gen_apply_result",
     v_struct
-      [("hit",v_bool ARB); ("miss",v_bool ARB);
-       ("action_run",v_bit (REPLICATE 32 ARB,32))],NONE)]],
+      [("hit",v_bool F); ("miss",v_bool T);
+       ("action_run",v_bit (REPLICATE 32 F,32))],NONE)]],
  arch_frame_list_empty,status_running):v1model_ascope astate``;
 
- val fty_map' = optionSyntax.dest_some $ rhs $ concl $ EVAL “deparameterise_ftymap_entries ^symb_exec7_ftymap”
+val fty_map' = optionSyntax.dest_some $ rhs $ concl $ EVAL “deparameterise_ftymap_entries ^symb_exec7_ftymap”
 val b_fty_map' = optionSyntax.dest_some $ rhs $ concl $ EVAL “deparameterise_b_ftymap_entries ^symb_exec7_blftymap”
 
 val symb_exec7_ctx_tm = “(^fty_map', ^b_fty_map', ^symb_exec7_pblock_action_names_map)”
@@ -266,29 +257,36 @@ val symb_exec_pblock_map_def = hd $ Defn.eqns_of $ Defn.mk_defn "pblock_map" (mk
 val debug_flag = false;
 val arch_ty = p4_v1modelLib.v1model_arch_ty
 val ctx = symb_exec7_actx
+val ctx_name = "ctx"
+val ctx_def = hd $ Defn.eqns_of $ Defn.mk_defn ctx_name (mk_eq(mk_comb (mk_var (ctx_name, mk_fun_ty “:random_oracle” (type_of ctx)), “random_oracle:random_oracle”), ctx))
+val ctx_data = def_thm ctx_def
 val (fty_map, b_fty_map, pblock_action_names_map) = (symb_exec7_ftymap, symb_exec7_blftymap, symb_exec7_pblock_action_names_map)
 val const_actions_tables = []
 val path_cond_defs = [symb_exec_ctx_def, symb_exec_pblock_map_def]
 val init_astate = symb_exec7_astate_symb
-val stop_consts_rewr = [“v1model_register_read_inner”, “v1model_register_construct_inner”]
-val stop_consts_never = []
+val stop_consts_rewr = [“v1model_register_read_inner”]
+val stop_consts_never = [“v1model_register_construct_inner”]
 val thms_to_add = []
-val path_cond = ASSUME T
-val p4_is_finished_alt_opt = NONE
+val path_cond = ASSUME “48 <= LENGTH ^p”
+val end_point = “p4_finished:v1model_ascope astate -> bool”
 val n_max = 150;
 val postcond = “(\s. T):v1model_ascope astate -> bool”;
 val fuel = 1;
 val postcond_rewr_thms = []
 val postcond_simpset = pure_ss
 
+(*
+#3 $ el 1 $ snd $ p4_symb_exec 1 debug_flag arch_ty (ctx_def, ctx) (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never thms_to_add path_cond NONE 20;
+
+#3 $ el 1 $ snd $ p4_symb_exec 1 debug_flag arch_ty (ctx_def, ctx) (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never thms_to_add path_cond NONE 21;
+*)
+
 val time_start = Time.now();
 (*
 val p4_symb_exec_fun = (p4_symb_exec 1)
 *)
-val contract_thm = p4_symb_exec_prove_contract debug_flag arch_ty (def_term ctx) (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never [] path_cond p4_is_finished_alt_opt n_max postcond postcond_rewr_thms postcond_simpset;
+val contract_thm = p4_symb_exec_prove_contract debug_flag arch_ty ctx_data (fty_map, b_fty_map, pblock_action_names_map) const_actions_tables path_cond_defs init_astate stop_consts_rewr stop_consts_never [] path_cond end_point n_max postcond postcond_rewr_thms postcond_simpset;
 
 val _ = print (String.concat ["Total time consumption: ",
                               (LargeInt.toString $ Time.toMilliseconds ((Time.now()) - time_start)),
                               " ms\n"]);
-
-val _ = export_theory ();

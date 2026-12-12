@@ -1,5 +1,5 @@
 
-This directory is intended for contains validation tests. For instructions on how to perform the validation, check the README in the directory above.
+This directory contains validation tests.
 
 Example of debugging a proof that does not go through:
 

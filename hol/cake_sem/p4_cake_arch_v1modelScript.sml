@@ -90,6 +90,25 @@ Definition v1model_preingress'_def:
    | NONE => NONE
 End
 
+(* Unicast part of the traffic manager of p4_v1model (v1model_traffic_manager), run
+ * between ingress and egress: the packet leaves on egress_spec. Multicast and the
+ * timestamps and queue metadata are not modelled here *)
+Definition v1model_traffic_manager'_def:
+ v1model_traffic_manager' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope') =
+  case ALOOKUP v_map ^(get_id "standard_metadata") of
+  | SOME (v'_struct fields) =>
+   (case ALOOKUP fields ^(get_id "egress_spec") of
+    | SOME (v'_bit spec) =>
+     SOME (counter, ext_obj_map, p4$AUPDATE v_map (^(get_id "standard_metadata"), v'_struct (p4$AUPDATE fields (^(get_id "egress_port"), v'_bit spec))), ctrl)
+    | _ => NONE)
+  | _ => NONE
+End
+
+(* Without multicast there are no further copies to output after the deparser *)
+Definition v1model_next_copy'_def:
+ v1model_next_copy' (ascope:v1model_ascope') = SOME ascope
+End
+
 val (v'_bit_tm, mk_v'_bit, dest_v'_bit, is_v'_bit) =
   syntax_fns1 "p4_cake_exec_sem" "v'_bit";
 
@@ -587,7 +606,7 @@ Definition v1model_verify_checksum'_def:
                (if bl' = bl''
                 then SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
                 else
-                 (case assign' [v_map_to_scope' v_map] (v'_bit ([T], 1)) (lval'_varname (varn'_name ^(get_id "checksum_error"))) of
+                 (case assign' [v_map_to_scope' v_map] (v'_bit ([T], 1)) (lval'_field (lval'_varname (varn'_name ^(get_id "standard_metadata"))) ^(get_id "checksum_error")) of
                   | SOME [v_map_scope] =>
                    (case scope_to_vmap' v_map_scope of
                     | SOME v_map' =>
@@ -646,7 +665,7 @@ Definition register_construct'_def:
   | SOME (v'_bit (bl, n)) =>
    (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "targ1"))) of
     | SOME (v'_bit (bl', n')) =>
-     let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_register (v1model_register_construct_inner bl n'))) in
+     let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_register (v1model_register_construct_inner (v2n bl) n' 0 (K F)))) in
      (case assign' scope_list (v'_ext_ref counter) (lval'_varname (varn'_name ^(get_id "this"))) of
       | SOME scope_list' =>
        SOME ((counter + 1, ext_obj_map', v_map, ctrl), scope_list', status'_returnv v'_bot)
@@ -667,7 +686,7 @@ Definition register_read'_def:
        (* TODO: HACK, looking up the result variable to get the result width. *)
        (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "result"))) of
         | SOME (v'_bit (bl'', n'')) =>      
-         let (bl', n') = v1model_register_read_inner n'' bl array in
+         let (bl', n') = v1model_register_read_inner n'' bl array 0 (K F) in
            (case assign' scope_list (v'_bit (bl', n')) (lval'_varname (varn'_name ^(get_id "result"))) of
             | SOME scope_list' =>
              SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status'_returnv v'_bot)
