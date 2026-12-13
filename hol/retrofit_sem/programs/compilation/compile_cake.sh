@@ -1,10 +1,11 @@
 #!/bin/bash
+set -euo pipefail
 
-progname=$1
+progname=${1:-}
 
-if [ -z $1 ]; then
+if [ -z "$progname" ]; then
   echo "Usage: supply the name of the CakeML sexp file without the .sexp suffix as a command-line argument"
-  exit 0
+  exit 1
 fi
 
 # NOTE: Always set skip_type_inference to false if you don't know what you're doing when in-lining CakeML code.

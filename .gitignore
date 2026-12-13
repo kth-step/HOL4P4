@@ -31,7 +31,6 @@ hol/cake_sem/validation_tests/*.json
 hol/cake_sem/validation_tests/*.sml
 hol/cake_sem/validation_tests/*.sig
 hol/cake_sem/validation_tests/*-heap
-hol/cake_sem/p4include
 
 petr4/
 
@@ -40,6 +39,9 @@ petr4/
 *.S
 *.sexp
 *.cake
+# The CakeML compiler and the FFI implementation that setup_cake.sh downloads
+hol/*/programs/compilation/cake
+hol/*/programs/compilation/basis_ffi.c
 
 cakeml/
 

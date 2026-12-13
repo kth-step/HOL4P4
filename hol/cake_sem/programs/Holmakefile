@@ -1,7 +1,11 @@
 # includes
 # ----------------------------------
 
+# CakeML: a cakeml directory next to the HOL4P4 directory, unless the
+# environment variable CAKEMLDIR gives its absolute path
+ifndef CAKEMLDIR
 CAKEMLDIR = ../../../../cakeml
+endif
 
 DEPENDENCIES   = .. \
  $(CAKEMLDIR)/misc \

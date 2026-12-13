@@ -976,6 +976,59 @@ Definition transform_ebpf_ext_map_def:
  ]):ebpf_ascope' ext_map' option
 End
 
+(* The hol4p4exe modes of the import tool exclude the programs that use externs
+ * outside the list in p4_from_json/hol4p4exe_externs.sml, so the extern maps
+ * above must implement exactly the externs listed there *)
+local
+ (* The (object, method) pairs of the extern map in the definition def, and of
+  * the list. A pair (object, NONE) stands for the object itself. *)
+ fun pairs_of_def def =
+  let
+   val objs = fst $ listSyntax.dest_list $ optionSyntax.dest_some $ rhs $ snd $ strip_forall $ concl def;
+   fun pairs obj =
+    let
+     val (obj_id, rest) = dest_pair obj;
+     val meths = fst $ listSyntax.dest_list $ snd $ dest_pair rest;
+    in
+     (obj_id, NONE)::(map (fn meth => (obj_id, SOME (fst $ dest_pair meth))) meths)
+    end;
+  in
+   List.concat (map pairs objs)
+  end;
+ fun pairs_of_list arch_name =
+  List.concat (map (fn (obj, meths) => (get_id obj, NONE)::(map (fn meth => (get_id obj, SOME (get_id meth))) meths))
+                   (hol4p4exe_externs.implemented_externs_of arch_name));
+ fun pair_eq (obj1, meth_opt1) (obj2, meth_opt2) =
+  term_eq obj1 obj2 andalso
+  (case (meth_opt1, meth_opt2) of
+     (NONE, NONE) => true
+   | (SOME meth1, SOME meth2) => term_eq meth1 meth2
+   | _ => false);
+ fun name_of id =
+  case List.find (fn entry => term_eq id (snd $ dest_pair entry)) (fst $ listSyntax.dest_list cake_dict_tm) of
+    SOME entry => stringSyntax.fromHOLstring (fst $ dest_pair entry)
+  | NONE => term_to_string id;
+ fun pair_to_string (obj, NONE) = if name_of obj = "" then "(the externs outside objects)" else name_of obj
+   | pair_to_string (obj, SOME meth) = if name_of obj = "" then name_of meth else (name_of obj)^("."^(name_of meth));
+ fun minus l1 l2 = List.filter (fn p => not (List.exists (pair_eq p) l2)) l1;
+ fun disagreement (arch_name, def) =
+  let
+   val in_map = pairs_of_def def;
+   val in_list = pairs_of_list arch_name;
+   fun part (_, []) = []
+     | part (descr, pairs) = [descr^(String.concatWith ", " (map pair_to_string pairs))];
+  in
+   case part ("missing from the map: ", minus in_list in_map)@(part ("missing from the list: ", minus in_map in_list)) of
+     [] => []
+   | parts => ["the "^(arch_name^(" extern map disagrees with p4_from_json/hol4p4exe_externs.sml ("^((String.concatWith "; " parts)^")")))]
+  end;
+in
+ val _ =
+  case List.concat (map disagreement [("v1model", transform_ext_map_def), ("ebpf", transform_ebpf_ext_map_def)]) of
+    [] => ()
+  | msgs => raise mk_HOL_ERR "p4_cake_transformScript" "extern maps" (String.concatWith ". " msgs);
+end
+
 Definition transform_ebpf_actx_def:
  transform_ebpf_actx dict ((ab_list, pblock_map, ffblock_map, input_f, output_f, copyin_pbl, copyout_pbl, apply_table_f, ext_map, func_map, get_oracle_index, set_oracle_index, random_oracle):ebpf_ascope actx) =
   transform_ab_list dict ab_list >>=

@@ -134,10 +134,11 @@ RUN . /etc/lsb-release && \
 
 RUN cd /swswitch-perf/programs && p4c --target bmv2 --arch v1model --std p4-16 port_swap.p4
 
+# CakeML goes next to /HOL4P4, where the Holmakefiles of HOL4P4 expect it; building
+# cake_sem below builds the parts of CakeML it uses
 RUN git clone https://github.com/CakeML/cakeml /cakeml && \
     cd cakeml && \
-    git checkout vHOL-Trindemossen-2 && \
-    PATH=$PATH:/HOL/bin Holmake
+    git checkout v3671
 
 RUN cd /HOL4P4/hol/cake_sem/programs && \
     PATH=$PATH:/HOL/bin:/root/.opam/4.13.1/bin Holmake

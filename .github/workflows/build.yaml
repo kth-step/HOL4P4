@@ -7,6 +7,7 @@ on:
     branches: [ '**' ]
   pull_request:
     branches: [ '**' ]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -76,3 +77,76 @@ jobs:
 
       - name: Compile symbolic execution tests
         run: export PATH=$PATH:$GITHUB_WORKSPACE/scripts/HOL/bin && make symb_exec_tests
+
+  build_cake:
+    name: Build HOL4P4.EXE (CakeML)
+    # Pull requests, the weekly schedule and manual runs, but not every push: the build is long,
+    # above all when the parts of CakeML it uses are not yet cached
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+
+    env:
+      POLYML_VERSION: '5.9.2'
+      HOL4_VERSION: trindemossen-2-v10
+      CAKEML_VERSION: v3671
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # The same cache as the build job, which builds HOL with this Poly/ML version too
+      - name: Cache dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ github.workspace }}/scripts/HOL
+          key: os-${{ runner.os }}_polyml-${{ env.POLYML_VERSION }}_hol4-${{ env.HOL4_VERSION }}
+
+      - name: Prepare cached dependencies
+        timeout-minutes: 45
+        run: |
+          cd scripts && ./install.sh
+
+      - name: Locate CakeML
+        run: echo "CAKEMLDIR=$HOME/cakeml" >> "$GITHUB_ENV"
+
+      # CakeML together with the parts of it that the build below has built
+      - name: Restore CakeML
+        id: restore-cakeml
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/cakeml
+          key: os-${{ runner.os }}_polyml-${{ env.POLYML_VERSION }}_hol4-${{ env.HOL4_VERSION }}_cakeml-${{ env.CAKEML_VERSION }}
+
+      - name: Clone CakeML
+        if: steps.restore-cakeml.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch "$CAKEML_VERSION" https://github.com/CakeML/cakeml "$CAKEMLDIR"
+
+      - name: Export Ott files to HOL4 and run Holmake
+        run: eval "$(opam env)" && export PATH=$PATH:$GITHUB_WORKSPACE/scripts/HOL/bin && make hol
+
+      - name: Compile the CakeML-translated semantics (and the parts of CakeML it uses)
+        id: cake-libs
+        run: export PATH=$PATH:$GITHUB_WORKSPACE/scripts/HOL/bin && make retrofit_sem cake_sem
+
+      - name: Save CakeML
+        if: steps.restore-cakeml.outputs.cache-hit != 'true' && steps.cake-libs.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/cakeml
+          key: ${{ steps.restore-cakeml.outputs.cache-primary-key }}
+
+      - name: Compile the example programs
+        run: export PATH=$PATH:$GITHUB_WORKSPACE/scripts/HOL/bin && make retrofit_sem_programs cake_sem_programs
+
+      - name: Compile the example programs into executables with the CakeML compiler
+        run: |
+          export PATH=$PATH:$GITHUB_WORKSPACE/scripts/HOL/bin
+          for sem in retrofit_sem cake_sem; do
+            (cd hol/$sem/programs/compilation && ./setup_cake.sh)
+            for script in hol/$sem/programs/*Script.sml; do
+              program=$(basename "$script" Script.sml)
+              (cd hol/$sem/programs && ./build_cake.sh "$program")
+            done
+          done

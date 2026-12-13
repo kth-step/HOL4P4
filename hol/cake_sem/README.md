@@ -8,6 +8,6 @@ This directory contains a version of the HOL4P4 executable semantics that has be
 
 `programs` contains some P4 programs for evaluation purposes (for convenience, already imported to HOL4P4).
 
-Note that the `Holmakefile` assumes that the cakeml directory is located in a certain place. You may need to change this depending on how your installation looks like.
+The `Holmakefile`s expect CakeML in a `cakeml` directory next to the HOL4P4 directory. If it is elsewhere, set the environment variable `CAKEMLDIR` to its absolute path.
 
-To perform validation of the semantics, first ensure that `validation_tests` contains the .p4 and .stf files needed. Running `get_validation_tests.sh` sorts that for you. Then, just run `validate_cake_sem.sh`.
+To validate the semantics, run `validate_cake_sem.sh` (or `make validate_cake_sem` in the root directory). It imports the petr4 test programs that have STF files in the `hol4p4exe_stf` mode of the import tool (see `../p4_from_json`), fetching them first with `p4_from_json.sh fetch-tests` if needed, and builds their test theories in `validation_tests`. It fails unless the import gives the expected numbers of OK, FAIL and EXCLUDED programs and all test theories build. The programs that use features HOL4P4.EXE lacks are excluded; `../p4_from_json/hol4p4exe_externs.sml` lists the externs it implements.

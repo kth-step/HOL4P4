@@ -1,31 +1,28 @@
 #!/usr/bin/env bash
+# Downloads the CakeML compiler release that matches the CakeML version the
+# programs are translated with (see INSTALL.md), links the compiler (cake) and
+# puts it in this directory, together with the release's basis_ffi.c. That file
+# implements the FFI calls of the basis library, including the raw sockets the
+# software switch uses; compile_cake.sh links the compiled programs with it.
 
 set -euo pipefail
 
-# TODO: Clean-up
-URL="https://github.com/CakeML/cakeml/releases/download/vHOL-Trindemossen-2/cake-x64-64.tar.gz"
-ARCHIVE_NAME="cake-x64-64.tar.gz"
-DEST_DIR="cake-x64-64"
+CAKEML_VERSION="v3671"
+URL="https://github.com/CakeML/cakeml/releases/download/${CAKEML_VERSION}/cake-x64-64.tar.gz"
 
-WORKDIR="$(pwd)"
-ARCHIVE_PATH="${WORKDIR}/${ARCHIVE_NAME}"
+WORKDIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
 if command -v curl >/dev/null 2>&1; then
-    curl -L --fail -o "${ARCHIVE_PATH}" "${URL}"
+    curl -L --fail -o "$TMP/cake-x64-64.tar.gz" "$URL"
 elif command -v wget >/dev/null 2>&1; then
-    wget -O "${ARCHIVE_PATH}" "${URL}"
+    wget -O "$TMP/cake-x64-64.tar.gz" "$URL"
 else
     echo "Error: neither curl nor wget is installed. Install one and re-run." >&2
     exit 1
 fi
 
-tar -xzf "${ARCHIVE_PATH}"
-cp -f "${WORKDIR}/basis_ffi.c" "${DEST_DIR}/basis_ffi.c"
-cp -rf "${DEST_DIR}/." "${WORKDIR}/"
-
-# Clean-up
-rm -f "${ARCHIVE_PATH}"
-rm -rf "${WORKDIR}/${DEST_DIR}"
-
-# Link the CakeML compiler
-make cake
+tar -xzf "$TMP/cake-x64-64.tar.gz" -C "$TMP"
+make -C "$TMP/cake-x64-64" cake
+cp -f "$TMP/cake-x64-64/cake" "$TMP/cake-x64-64/basis_ffi.c" "$WORKDIR/"

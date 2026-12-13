@@ -103,14 +103,15 @@ First, navigate to the directory where you want to put the source code of Poly/M
 		
 	This will build the core HOL4 theories and associated libraries. The theories in the `hol/metatheory`, `hol/p4_from_json` and `hol/symb_exec` subdirectories are built by running `Holmake` in each of them.
 	
-6. Clone and compile CakeML
+6. Clone CakeML (for the verified software switch, HOL4P4.EXE)
 
-	Navigate to the HOL4P4 directory, and do the following:
+	Navigate to the directory that contains the HOL4P4 directory, and do the following:
 	
         git clone https://github.com/CakeML/cakeml
         cd cakeml
         git checkout v3671
-        Holmake
+	
+	CakeML v3671 is the release that matches HOL4 `trindemossen-2-v10`. HOL4P4 expects CakeML in a `cakeml` directory next to the HOL4P4 directory; if you put it elsewhere, set the environment variable `CAKEMLDIR` to its absolute path. There is no need to build all of CakeML: building `hol/retrofit_sem` or `hol/cake_sem`, for example with `make cake_sem_programs` in the HOL4P4 directory, builds the parts of CakeML they use. `hol/cake_sem/programs/README.md` describes how to compile the programs into a software switch.
 	
 7. (Optional) Install Python 3 and the latest version of Ott
 

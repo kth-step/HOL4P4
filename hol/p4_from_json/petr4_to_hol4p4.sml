@@ -1347,21 +1347,12 @@ fun unimplemented_ext_calls ext_map tm =
   (map (fn obj => obj^" (constructor)") $ Lib.mk_set $ List.filter (not o constructible) $ map (fromHOLstring o dest_funn_inst o fst o dest_e_call) $ find_terms is_inst_call tm)
  end;
 
-(* The extern objects and methods that the CakeML-translated semantics implements
- * (transform_ext_map and transform_ebpf_ext_map in cake_sem/p4_cake_transformScript.sml) *)
-val hol4p4exe_exts =
- [("header", ["isValid", "setValid", "setInvalid"]),
-  ("", ["mark_to_drop", "verify", "verify_checksum", "update_checksum", "assert", "assume"]),
-  ("packet_in", ["extract", "lookahead", "advance"]),
-  ("packet_out", ["emit"]),
-  ("direct_counter", ["count"]),
-  ("direct_meter", []),
-  ("action_selector", []),
-  ("CounterArray", ["increment", "add"])];
-
-(* The part of the extern map of an architecture that HOL4P4.EXE implements *)
-fun hol4p4exe_ext_map ext_map =
+(* The part of the extern map of an architecture that HOL4P4.EXE implements
+ * (see hol4p4exe_externs.sml) *)
+fun hol4p4exe_ext_map arch ext_map =
  let
+  val arch_name = case arch of vss => "vss" | ebpf => "ebpf" | v1model => "v1model";
+  val exts = hol4p4exe_externs.implemented_externs_of arch_name;
   fun strip_app l =
    if is_append l
    then let val (l1, l2) = dest_append l in (strip_app l1)@(strip_app l2) end
@@ -1371,7 +1362,7 @@ fun hol4p4exe_ext_map ext_map =
     val (name, rest) = dest_pair obj;
     val (ctor, meths) = dest_pair rest;
    in
-    case List.find (fn (name', _) => name' = fromHOLstring name) hol4p4exe_exts of
+    case List.find (fn (name', _) => name' = fromHOLstring name) exts of
       NONE => NONE
     | SOME (_, meth_names) =>
      let
@@ -1476,7 +1467,7 @@ fun main() =
 	val _ =
 	 if for_hol4p4exe
 	 then
-	  (case unimplemented_ext_calls (hol4p4exe_ext_map $ ext_map_of_arch $ valOf arch_opt) final_res_tup of
+	  (case unimplemented_ext_calls (hol4p4exe_ext_map (valOf arch_opt) (ext_map_of_arch $ valOf arch_opt)) final_res_tup of
 	     [] => ()
 	   | calls => fail ("Could not parse "^(filename^(". HOL4P4.EXE does not implement the externs: "^(String.concatWith ", " calls)))))
 	 else ();

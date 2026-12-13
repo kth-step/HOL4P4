@@ -478,7 +478,7 @@ val _ = append_prog o process_topdecs $
 		if i < 0 then acc
 		else
 		  let
-		    val bit_mask = Word8.<< (Word8.fromInt 1) i;
+		    val bit_mask = Word8.<< (Word8.fromInt 1) (Word8.fromInt i);
 		    val bit = Word8.andb byte bit_mask <> Word8.fromInt 0
 		  in
 		    process_bit (i-1) (bit::acc)
@@ -525,7 +525,7 @@ val _ = append_prog o process_topdecs $
 	   fun set_bit byte_idx bit_idx value =
 	     let
 	       val byte = Word8Array.sub packet byte_idx;
-	       val mask = Word8.<< (Word8.fromInt 1) bit_idx;
+	       val mask = Word8.<< (Word8.fromInt 1) (Word8.fromInt bit_idx);
 	       val new_byte = if value then Word8.orb byte mask else byte
 	     in
 	       Word8Array.update packet byte_idx new_byte
@@ -565,7 +565,7 @@ val _ = append_prog o process_topdecs $
 	fun set_bit byte_idx bit_idx value =
 	  let
 	    val byte = Word8Array.sub packet byte_idx;
-	    val mask = Word8.<< (Word8.fromInt 1) bit_idx;
+	    val mask = Word8.<< (Word8.fromInt 1) (Word8.fromInt bit_idx);
 	    val new_byte = if value then Word8.orb byte mask else byte
 	  in
 	    Word8Array.update packet byte_idx new_byte
