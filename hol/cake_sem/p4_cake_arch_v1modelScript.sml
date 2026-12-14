@@ -601,80 +601,6 @@ Definition v1model_action_selector_construct'_def:
   SOME (v1model_ascope, scope_list, status'_returnv v'_bot)
 End
 
-Definition v1model_verify_checksum'_def:
- (v1model_verify_checksum' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
-  (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "condition"))) of
-   | SOME $ v'_bool b =>
-    if b
-    then
-     (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "algo"))) of
-      | SOME $ v'_bit (bl, n) =>
-       if v2n bl = 6
-       then
-        (case get_checksum_incr'' scope_list (lval'_varname (varn'_name ^(get_id "data"))) of
-         | SOME checksum_incr =>
-          (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "checksum"))) of
-           | SOME $ v'_bit (bl', n') =>
-            if n' = 16
-            then
-             (case compute_checksum16 checksum_incr of
-              | SOME bl'' =>
-               (if bl' = bl''
-                then SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
-                else
-                 (case assign' [v_map_to_scope' v_map] (v'_bit ([T], 1)) (lval'_field (lval'_varname (varn'_name ^(get_id "standard_metadata"))) ^(get_id "checksum_error")) of
-                  | SOME [v_map_scope] =>
-                   (case scope_to_vmap' v_map_scope of
-                    | SOME v_map' =>
-                     SOME ((counter, ext_obj_map, v_map', ctrl), scope_list, status'_returnv v'_bot)
-                    | NONE => NONE)
-                  | _ => NONE))
-              | _ => NONE)
-            else NONE
-           | _ => NONE)
-         | NONE => NONE)
-       (* TODO: Others not implemented yet *)
-       else NONE
-      | _ => NONE)
-    else SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
-   | _ => NONE)
- )
-End
-
-Definition v1model_update_checksum'_def:
- (v1model_update_checksum' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
-  (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "condition"))) of
-   | SOME $ v'_bool b =>
-    if b
-    then
-     (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "algo"))) of
-      | SOME $ v'_bit (bl, n) =>
-       if v2n bl = 6
-       then
-        (case get_checksum_incr'' scope_list (lval'_varname (varn'_name ^(get_id "data"))) of
-         | SOME checksum_incr =>
-          (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "checksum"))) of
-           | SOME $ v'_bit (bl', n') =>
-            if n' = 16
-            then
-             (case compute_checksum16 checksum_incr of
-              | SOME res =>
-               (case assign' scope_list (v'_bit (res, 16)) (lval'_varname (varn'_name ^(get_id "checksum"))) of
-                | SOME scope_list' =>
-                 SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status'_returnv v'_bot)
-                | NONE => NONE)
-              | NONE => NONE)
-            else NONE
-           | _ => NONE)
-         | NONE => NONE)
-       (* TODO: Others not implemented yet *)
-       else NONE
-      | _ => NONE)
-    else SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
-   | _ => NONE)
- )
-End
-
 Definition register_construct'_def:
  (register_construct' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
   case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "size"))) of
@@ -799,8 +725,8 @@ End
 (* Hash       *)
 (**************)
 
-(* As data_bits of p4_core: the bits of the data of hash. Invalid headers contribute
- * no bits, as in BMv2 *)
+(* As data_bits of p4_core: the bits of the data of hash and the checksums. Invalid
+ * headers contribute no bits, as in BMv2 *)
 Definition data_bits'_def:
  (data_bits' (INL []) = SOME []) /\
  (data_bits' (INL ((x:identifier, v)::t)) =
@@ -849,6 +775,127 @@ Definition v1model_hash'_def:
       | _ => NONE)
     | _ => NONE)
   | _ => NONE
+End
+
+(**************)
+(* Checksums  *)
+(**************)
+
+(* The bits of a packet *)
+val payload_bits'_def =
+ if io_optimization
+ then Define
+  ‘(payload_bits' ([]:word8 list) = []) /\
+   (payload_bits' (h::t) = w8_to_v h ++ payload_bits' t)’
+ else Define
+  ‘payload_bits' (bl:bool list) = bl’;
+
+(* As v1model_checksum_data of p4_v1model: the *_with_payload checksums append the
+ * unparsed packet to the data padded to bytes, as BMv2's BufBuilder *)
+Definition v1model_checksum_data'_def:
+ v1model_checksum_data' with_payload ext_obj_map v_map bl =
+  if with_payload
+  then
+   (case v1model_lookup_obj' ext_obj_map v_map ^(get_id "b_temp") of
+    | SOME (INL (core_v_ext'_packet payload)) => SOME (pad_bits 8 bl ++ payload_bits' payload)
+    | _ => NONE)
+  else SOME bl
+End
+
+(* As v1model_verify_checksum_gen of p4_v1model: any algorithm of v1model_hash_det, data
+ * length and checksum width; the comparison is numeric, as in BMv2 *)
+Definition v1model_verify_checksum_gen'_def:
+ (v1model_verify_checksum_gen' with_payload ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "condition"))) of
+   | SOME $ v'_bool b =>
+    if b
+    then
+     (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "algo"))) of
+      | SOME $ v'_bit (bl, n) =>
+       (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "data"))) of
+        | SOME data =>
+         (case OPTION_BIND (data_bits' (INR data)) (v1model_checksum_data' with_payload ext_obj_map v_map) of
+          | SOME bl_data =>
+           (case v1model_hash_det (v2n bl) bl_data of
+            | SOME h =>
+             (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "checksum"))) of
+              | SOME $ v'_bit (bl', n') =>
+               (if v2n bl' = h
+                then SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
+                else
+                 (case assign' [v_map_to_scope' v_map] (v'_bit ([T], 1)) (lval'_field (lval'_varname (varn'_name ^(get_id "standard_metadata"))) ^(get_id "checksum_error")) of
+                  | SOME [v_map_scope] =>
+                   (case scope_to_vmap' v_map_scope of
+                    | SOME v_map' =>
+                     SOME ((counter, ext_obj_map, v_map', ctrl), scope_list, status'_returnv v'_bot)
+                    | NONE => NONE)
+                  | _ => NONE))
+              | _ => NONE)
+            | NONE => NONE)
+          | NONE => NONE)
+        | NONE => NONE)
+      | _ => NONE)
+    else SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
+   | _ => NONE)
+ )
+End
+
+Definition v1model_verify_checksum'_def:
+ v1model_verify_checksum' = v1model_verify_checksum_gen' F
+End
+
+Definition v1model_verify_checksum_with_payload'_def:
+ v1model_verify_checksum_with_payload' = v1model_verify_checksum_gen' T
+End
+
+(* As v1model_update_checksum_gen of p4_v1model. csum16 into a 16-bit field computes the
+ * bit list of the checksum directly *)
+Definition v1model_update_checksum_gen'_def:
+ (v1model_update_checksum_gen' with_payload ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "condition"))) of
+   | SOME $ v'_bool b =>
+    if b
+    then
+     (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "algo"))) of
+      | SOME $ v'_bit (bl, n) =>
+       (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "data"))) of
+        | SOME data =>
+         (case OPTION_BIND (data_bits' (INR data)) (v1model_checksum_data' with_payload ext_obj_map v_map) of
+          | SOME bl_data =>
+           (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "checksum"))) of
+            | SOME $ v'_bit (bl', n') =>
+             if v2n bl = 6 /\ n' = 16
+             then
+              (case OPTION_BIND (v2w16s''' (pad_bits 16 bl_data)) compute_checksum16 of
+               | SOME res =>
+                (case assign' scope_list (v'_bit (res, 16)) (lval'_varname (varn'_name ^(get_id "checksum"))) of
+                 | SOME scope_list' =>
+                  SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status'_returnv v'_bot)
+                 | NONE => NONE)
+               | NONE => NONE)
+             else
+              (case v1model_hash_det (v2n bl) bl_data of
+               | SOME h =>
+                (case assign' scope_list (v'_bit (fixwidth n' (n2v h), n')) (lval'_varname (varn'_name ^(get_id "checksum"))) of
+                 | SOME scope_list' =>
+                  SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status'_returnv v'_bot)
+                 | NONE => NONE)
+               | NONE => NONE)
+            | _ => NONE)
+          | NONE => NONE)
+        | NONE => NONE)
+      | _ => NONE)
+    else SOME ((counter, ext_obj_map, v_map, ctrl), scope_list, status'_returnv v'_bot)
+   | _ => NONE)
+ )
+End
+
+Definition v1model_update_checksum'_def:
+ v1model_update_checksum' = v1model_update_checksum_gen' F
+End
+
+Definition v1model_update_checksum_with_payload'_def:
+ v1model_update_checksum_with_payload' = v1model_update_checksum_gen' T
 End
 
 val _ = export_theory ();

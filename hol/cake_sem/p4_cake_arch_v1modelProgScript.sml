@@ -86,10 +86,6 @@ val _ = translate v1model_assert'_def;
 
 val _ = translate v1model_assume'_def;
 
-val _ = translate v1model_verify_checksum'_def;
-
-val _ = translate v1model_update_checksum'_def;
-
 val _ = translate lookup_lval_header'_def;
 val _ = translate lookup_ascope_gen_def;
 val _ = translate size_in_bits'_def;
@@ -240,6 +236,30 @@ val _ = update_precondition v1model_hash_det_side_thm;
 val _ = translate v1model_hash_range_def;
 val _ = translate data_bits'_def;
 val _ = translate v1model_hash'_def;
+
+(* Checksums *)
+val _ = translate payload_bits'_def;
+val _ = translate v1model_checksum_data'_def;
+Theorem v1model_checksum_data'_side_thm[local]:
+ !with_payload ext_obj_map v_map bl. v1model_checksum_data'_side with_payload ext_obj_map v_map bl
+Proof
+ rw[fetch "-" "v1model_checksum_data'_side_def", fetch "-" "pad_bits_side_def"] >>
+ irule arithmeticTheory.LESS_IMP_LESS_OR_EQ >> simp[]
+QED
+val _ = update_precondition v1model_checksum_data'_side_thm;
+val _ = translate v1model_verify_checksum_gen'_def;
+val _ = translate v1model_verify_checksum'_def;
+val _ = translate v1model_verify_checksum_with_payload'_def;
+val _ = translate v1model_update_checksum_gen'_def;
+Theorem v1model_update_checksum_gen'_side_thm[local]:
+ !with_payload x. v1model_update_checksum_gen'_side with_payload x
+Proof
+ rw[fetch "-" "v1model_update_checksum_gen'_side_def", fetch "-" "pad_bits_side_def"] >>
+ irule arithmeticTheory.LESS_IMP_LESS_OR_EQ >> simp[]
+QED
+val _ = update_precondition v1model_update_checksum_gen'_side_thm;
+val _ = translate v1model_update_checksum'_def;
+val _ = translate v1model_update_checksum_with_payload'_def;
 
 val _ = ml_prog_update (close_module NONE);
 

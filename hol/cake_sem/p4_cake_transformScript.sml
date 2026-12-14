@@ -438,14 +438,13 @@ val transform_s_def = Define
     else NONE
    | s_univ => SOME (s'_univ, 0)’
   else
+   (* Matching compares singleton keys by equality, so they may be any value, such as
+    * the booleans of a bool table key; the width is that of a bit vector *)
    ‘transform_s dict s =
     case s of
      s_sing v =>
-    (case v of
-     | v_bit (bl, n) =>
       transform_v dict v >>=
-      \v'. SOME $ (s'_sing v', n)
-     | _ => NONE)
+      \v'. SOME $ (s'_sing v', (case v of v_bit (bl, n) => n | v_bool b => 1 | _ => 0))
    | s_range (bl1, n1) (bl2, n2) =>
     SOME $ (s'_range (bl1, n1) (bl2, n2), n1)
    | s_mask (bl1, n1) (bl2, n2) =>
@@ -756,6 +755,12 @@ Definition transform_ext_map_def:
     (^(get_id "update_checksum"),
      [(^(get_id "condition"),d_in); (^(get_id "data"),d_in); (^(get_id "checksum"),d_inout);
       (^(get_id "algo"),d_none)],v1model_update_checksum');
+    (^(get_id "verify_checksum_with_payload"),
+     [(^(get_id "condition"),d_in); (^(get_id "data"),d_in); (^(get_id "checksum"),d_in); (^(get_id "algo"),d_none)],
+     v1model_verify_checksum_with_payload');
+    (^(get_id "update_checksum_with_payload"),
+     [(^(get_id "condition"),d_in); (^(get_id "data"),d_in); (^(get_id "checksum"),d_inout);
+      (^(get_id "algo"),d_none)],v1model_update_checksum_with_payload');
     (^(get_id "hash"),
      [(^(get_id "result"),d_out); (^(get_id "algo"),d_none); (^(get_id "base"),d_in);
       (^(get_id "data"),d_in); (^(get_id "max"),d_in)],v1model_hash');

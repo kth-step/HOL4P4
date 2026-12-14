@@ -15,7 +15,7 @@ struct
 val implemented_externs =
  [("v1model",
    [("header", ["isValid", "setValid", "setInvalid"]),
-    ("", ["mark_to_drop", "verify", "verify_checksum", "update_checksum", "hash", "truncate", "assert", "assume"]),
+    ("", ["mark_to_drop", "verify", "verify_checksum", "update_checksum", "verify_checksum_with_payload", "update_checksum_with_payload", "hash", "truncate", "assert", "assume"]),
     ("packet_in", ["extract", "lookahead", "advance"]),
     ("packet_out", ["emit"]),
     ("direct_counter", ["count"]),

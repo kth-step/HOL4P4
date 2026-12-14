@@ -19,7 +19,7 @@ All shell-level steps of the import are subcommands of `p4_from_json.sh`, which 
 
 ## HOL4 files
 
-`excluded.sml` lists the features HOL4P4 lacks, each with a description, substrings of the import errors the feature causes, and the names of tests that need it although their import succeeds. An import that fails with one of these errors is logged as EXCLUDED (with the description) instead of FAIL, and the named tests are not converted at all. The `hol4p4exe` modes also exclude programs with varbit values and programs that use externs the CakeML-translated semantics does not implement (`hol4p4exe_externs.sml` lists the implemented ones, and the build of `cake_sem` checks that list against the CakeML-translated semantics); the printed error names the missing externs.
+`excluded.sml` lists the features HOL4P4 lacks, each with a description, substrings of the import errors the feature causes, and the names of tests that need it although their import succeeds. An import that fails with one of these errors is logged as EXCLUDED (with the description) instead of FAIL, and the named tests are not converted at all. One named test, `issue1814-1`, needs BMv2's zeroed initial register contents: it is excluded in all modes except the `hol4p4exe` modes, since HOL4P4.EXE zeroes registers too. The `hol4p4exe` modes also exclude programs with varbit values and programs that use externs the CakeML-translated semantics does not implement (`hol4p4exe_externs.sml` lists the implemented ones, and the build of `cake_sem` checks that list against the CakeML-translated semantics); the printed error names the missing externs.
 
 `parse_jsonScript.sml` is a theory of generic JSON objects.
 

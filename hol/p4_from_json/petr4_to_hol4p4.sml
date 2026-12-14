@@ -1446,7 +1446,7 @@ fun main() =
         | NONE => fail ("Could not detect the architecture of "^(filename^": no V1Switch, ebpfFilter or VSS package found. Use arch=... to override.")));
     val arch_opt_tm = arch_to_term arch_opt;
    in
-    case excluded_test_desc valname_raw of
+    case excluded_test_desc for_hol4p4exe valname_raw of
       NONE =>
      let
       val input_tm = stringLib.fromMLstring json_str;

@@ -45,7 +45,8 @@ val strings =
   "inputPort", "max_index", "CounterArray", "sparse", "increment", "add",
   "headers", "parser_rejected",
   (* Appended so that the identifiers above keep their values *)
-  "counter", "hash", "truncate", "base", "max", "length", "truncate_length"];
+  "counter", "hash", "truncate", "base", "max", "length", "truncate_length",
+  "verify_checksum_with_payload", "update_checksum_with_payload"];
 
 (* As an SML association list *)
 val dict =
