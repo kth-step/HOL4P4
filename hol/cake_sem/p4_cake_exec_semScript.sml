@@ -374,7 +374,10 @@ Proof
  fs [listTheory.MEM_SPLIT, v'1_size_append, v'_size_def]
 QED
 
-(* TODO: Can this be generalised and merged with the regular exec sem definition? *)
+(* Initialisation of out parameters with zeroes. HOL4P4's semantics takes the
+ * initial values from its random oracle; this semantics has no oracle and
+ * always makes the choice of the all-false oracle (K F). See README.md.
+ * TODO: Can this be generalised and merged with the regular exec sem definition? *)
 Definition init_out_v_cake_def:
  (init_out_v_cake (v'_bool boolv) = v'_bool F) /\
  (init_out_v_cake (v'_bit (bl, n)) = v'_bit (extend F n [], n)) /\

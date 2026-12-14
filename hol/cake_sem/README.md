@@ -11,3 +11,15 @@ This directory contains a version of the HOL4P4 executable semantics that has be
 The `Holmakefile`s expect CakeML in a `cakeml` directory next to the HOL4P4 directory. If it is elsewhere, set the environment variable `CAKEMLDIR` to its absolute path.
 
 To validate the semantics, run `validate_cake_sem.sh` (or `make validate_cake_sem` in the root directory). It imports the petr4 test programs that have STF files in the `hol4p4exe_stf` mode of the import tool (see `../p4_from_json`), fetching them first with `p4_from_json.sh fetch-tests` if needed, and builds their test theories in `validation_tests`. It fails unless the import gives the expected numbers of OK, FAIL and EXCLUDED programs and all test theories build. The programs that use features HOL4P4.EXE lacks are excluded; `../p4_from_json/hol4p4exe_externs.sml` lists the externs it implements.
+
+## Uninitialised values are zero
+
+P4 leaves unspecified the values of uninitialised variables and `out` parameters. HOL4P4's semantics models this with the random oracle in the architectural context: it reads every unspecified bit from the oracle, so it allows every possible choice. HOL4P4.EXE deliberately makes one fixed choice instead: **all such values are zero**, meaning false booleans, all-zero bit vectors and invalid headers. This is the run of HOL4P4's semantics with the all-false oracle `K F`, which is one of the runs that the semantics allows. A P4 program whose output depends on uninitialised values may therefore behave differently on other targets, but not in a way that HOL4P4's semantics rules out.
+
+In this directory the choice is made in these places:
+
+- `init_out_v_cake` (in `p4_cake_exec_semScript.sml`) initialises `out` parameters with zeroes. This semantics has no oracle, and `transform_program` drops the oracle of the actx it translates.
+- The V1Model architecture code uses `K F` where the functions it shares with HOL4P4 take an oracle (the register functions in `p4_cake_arch_v1modelScript.sml`).
+- The example programs in `programs` write their actx with a free `random_oracle` and then substitute `K F` for it.
+
+That this semantics computes the same results as HOL4P4's semantics with the oracle `K F` is not proved (see `metatheory`). The validation tests are the evidence so far.
