@@ -18,7 +18,8 @@ P4 leaves unspecified the values of uninitialised variables and `out` parameters
 
 In this directory the choice is made in these places:
 
-- `init_out_v_cake` (in `p4_cake_exec_semScript.sml`) initialises `out` parameters with zeroes. This semantics has no oracle, and `transform_program` drops the oracle of the actx it translates.
+- `init_out_v_cake` (in `p4_cake_exec_semScript.sml`) initialises `out` parameters with zeroes. This semantics has no oracle.
+- `transform_program` (in `p4_cake_transformLib.sml`) drops the oracle of the actx it translates, and evaluates the initial state with the all-false oracle. For example, registers start out with zeroes.
 - The V1Model architecture code uses `K F` where the functions it shares with HOL4P4 take an oracle (the register functions in `p4_cake_arch_v1modelScript.sml`).
 - The example programs in `programs` write their actx with a free `random_oracle` and then substitute `K F` for it.
 

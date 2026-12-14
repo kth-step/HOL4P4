@@ -778,14 +778,13 @@ Definition transform_ext_map_def:
    []);
   (^(get_id "action_selector"),
    SOME ([(^(get_id "this"),d_out); (^(get_id "algorithm"),d_none); (^(get_id "size"), d_none); (^(get_id "outputWidth"), d_none)],v1model_action_selector_construct'),
-   [])
-(*
+   []);
     (^(get_id "register"),
      SOME
        ([(^(get_id "this"),d_out); (^(get_id "size"),d_none); (^(get_id "targ1"),d_in)],register_construct'),
      [(^(get_id "read"),[(^(get_id "this"),d_in); (^(get_id "result"),d_out); (^(get_id "index"),d_in)],register_read');
-      (^(get_id "write"),[(^(get_id "this"),d_in); (^(get_id "index"),d_in); (^(get_id "value"),d_in)],register_write')
-*) ]):v1model_ascope' ext_map' option
+      (^(get_id "write"),[(^(get_id "this"),d_in); (^(get_id "index"),d_in); (^(get_id "value"),d_in)],register_write')])
+ ]):v1model_ascope' ext_map' option
 End
 
 Definition transform_v_map_def:

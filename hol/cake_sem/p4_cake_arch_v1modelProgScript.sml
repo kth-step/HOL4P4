@@ -126,14 +126,15 @@ val _ = translate v1model_direct_meter_construct'_def;
 
 val _ = translate v1model_action_selector_construct'_def;
 
-(* TODO: The below is defined in terms of functions that uses ARB... *)
-(*
+(* Registers. Their initial contents and out-of-range reads come from the
+ * random oracle, which HOL4P4.EXE fixes to the all-false oracle (see README.md) *)
+val _ = translate get_oracle_calls_def;
+val _ = translate get_oracle_calls_array_def;
 val _ = translate v1model_register_construct_inner_def;
-val _ = translate register_construct_def;
+val _ = translate register_construct'_def;
 
 val _ = translate v1model_register_read_inner_def;
 val _ = translate register_read'_def;
-*)
 
 val _ = translate v1model_register_write_inner_def;
 val _ = translate register_write'_def;

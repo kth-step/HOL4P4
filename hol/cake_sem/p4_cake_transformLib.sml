@@ -177,7 +177,10 @@ fun transform_actx arch dict actx =
    if arch = "v1model"
    then
     let
+     (* input_f is v1model_input_f random_oracle n (param1, param2), where n is the
+      * number of persistent extern objects *)
      val (param1, param2) = dest_pair $ snd $ dest_comb input_f
+     val n = snd $ dest_comb $ fst $ dest_comb input_f
      (* TODO: Smart error handling *)
      val dict'' = rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “add_varnames_v ^dict' ^param1”
      val dict''' = rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “add_varnames_v ^dict'' ^param2”
@@ -185,7 +188,7 @@ fun transform_actx arch dict actx =
      val param1' = dest_some $ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “transform_v ^dict''' ^param1”
      val param2' = dest_some $ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “transform_v ^dict''' ^param2”
     in
-     (mk_comb (“v1model_input_f'”, mk_pair (param1', param2')),
+     (mk_comb (mk_comb (“v1model_input_f'”, n), mk_pair (param1', param2')),
       dict''')
     end
    else
@@ -424,6 +427,10 @@ val ctrl' = “[]:v1model_ctrl'”;
 *)
 fun transform_program dict arch actx astate =
  let
+  (* HOL4P4.EXE initialises with zeroes (see README.md): whatever the initial state
+   * takes from the random oracle, such as the initial contents of registers, it
+   * takes from the all-false oracle *)
+  val astate = Term.subst [mk_var ("random_oracle", “:num -> bool”) |-> “K F:num -> bool”] astate
   (* The values of the architectural variables, e.g. the headers of the eBPF model,
    * may contain names that the program does not mention *)
   val v_map = #3 $ p4Syntax.dest_ascope $ #4 $ dest_aenv $ #1 $ dest_astate astate

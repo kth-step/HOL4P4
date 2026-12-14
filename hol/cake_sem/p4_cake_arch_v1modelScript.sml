@@ -184,17 +184,20 @@ val v1model_standard_metadata_zeroed' =
 ;
 
 Definition v1model_input_f'_def:
- (v1model_input_f' (tau1_uninit_v,tau2_uninit_v) (io_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):v1model_ascope') =
+ (v1model_input_f' n (tau1_uninit_v,tau2_uninit_v) (io_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):v1model_ascope') =
   case io_list of
   | [] => NONE
   | ((byte_list,p)::t) =>
-   (* TODO: Implement persistence between packets when you fully model persistent extern objects *)
-   let ext_obj_map' = AUPDATE_LIST [] [(0, INL (core_v_ext'_packet byte_list));
-                                       (1, INL (core_v_ext'_packet []))] in
-   let counter' = 2 in
+   (* As v1model_input_f: the extern objects constructed before the first packet
+    * (those with index below n, such as registers) persist between packets, and
+    * the packet and its copy get the next two indices *)
+   let ext_obj_map' = AUPDATE_LIST (FILTER (\ (k, v_ext). k < n) ext_obj_map)
+                                   [(n, INL (core_v_ext'_packet byte_list));
+                                    (n+1, INL (core_v_ext'_packet []))] in
+   let counter' = n+2 in
    (* TODO: Currently, no garbage collection in v_map is needed *)
-   let v_map' = AUPDATE_LIST v_map [(^(get_id "b"), v'_ext_ref 0);
-                                    (^(get_id "b_temp"), v'_ext_ref 1);
+   let v_map' = AUPDATE_LIST v_map [(^(get_id "b"), v'_ext_ref n);
+                                    (^(get_id "b_temp"), v'_ext_ref (n+1));
                                     (^(get_id "standard_metadata"), v'_struct (p4$AUPDATE (^v1model_standard_metadata_zeroed') (^(get_id "ingress_port"), (v'_bit (fixwidth 9 $ n2v p, 9) ) )));
                                     (^(get_id "parsedHdr"), tau1_uninit_v);
                                     (^(get_id "hdr"), tau1_uninit_v);
