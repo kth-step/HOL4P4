@@ -43,7 +43,9 @@ val strings =
   "encrypt_null", "decrypt_null", "direct_meter", "action_selector",
   "algorithm", "outputWidth", "packet_copy", "inCtrl", "packet",
   "inputPort", "max_index", "CounterArray", "sparse", "increment", "add",
-  "headers", "parser_rejected"];
+  "headers", "parser_rejected",
+  (* Appended so that the identifiers above keep their values *)
+  "counter", "hash", "truncate", "base", "max", "length", "truncate_length"];
 
 (* As an SML association list *)
 val dict =

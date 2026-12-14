@@ -1,0 +1,15 @@
+# Truncated to 2 bytes
+packet 0 02 0A 0B 0C 0D
+expect 0 02 0A $
+
+# Not truncated: the length of the previous packet does not apply
+packet 0 00 0A 0B 0C 0D
+expect 0 00 0A 0B 0C 0D $
+
+# Truncated to 4 bytes
+packet 0 04 0A 0B 0C 0D
+expect 0 04 0A 0B 0C $
+
+# A length beyond the packet leaves it whole
+packet 0 09 0A 0B 0C 0D
+expect 0 09 0A 0B 0C 0D $

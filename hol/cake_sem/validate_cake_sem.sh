@@ -13,7 +13,7 @@
 # Needs petr4 on PATH, and hol/p4_from_json built.
 set -euo pipefail
 
-EXPECTED="55 OK, 0 FAIL, 41 EXCLUDED"   # the import results
+EXPECTED="59 OK, 0 FAIL, 39 EXCLUDED"   # the import results
 
 JOBS=1
 if [ "${1:-}" = "-j" ]; then

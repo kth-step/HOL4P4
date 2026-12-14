@@ -38,6 +38,7 @@ val _ = translate v1model_input_f'_def;
 
 val _ = translate v1model_is_drop_port_def;
 val _ = translate v1model_lookup_obj'_def;
+val _ = translate v1model_truncate_packet'_def;
 val _ = translate v1model_output_f'_def;
 
 val _ = translate v1model_reduce_nonout'_def;
@@ -138,6 +139,107 @@ val _ = translate register_read'_def;
 
 val _ = translate v1model_register_write_inner_def;
 val _ = translate register_write'_def;
+
+(* Counter *)
+val _ = translate v1model_counter_count_inner_def;
+val _ = translate counter_construct'_def;
+val _ = translate counter_count'_def;
+
+(* Truncate *)
+val _ = translate v1model_truncate'_def;
+
+(* Hash. As in retrofit_sem/p4_exec_arch_v1modelProgScript.sml: the CRCs of
+ * v1model_hash_det are defined over polymorphic words, which the translator does
+ * not take, so they are translated through the word16 and word32 instances below *)
+Definition crc_step16_def:
+ crc_step16 (poly:word16) (c:word16) = if c && 1w <> 0w then (c >>> 1) ?? poly else c >>> 1
+End
+
+Definition crc_step32_def:
+ crc_step32 (poly:word32) (c:word32) = if c && 1w <> 0w then (c >>> 1) ?? poly else c >>> 1
+End
+
+Definition crc_byte16_def:
+ crc_byte16 (poly:word16) (crc:word16) (b:word8) = FUNPOW (crc_step16 poly) 8 (crc ?? w2w b)
+End
+
+Definition crc_byte32_def:
+ crc_byte32 (poly:word32) (crc:word32) (b:word8) = FUNPOW (crc_step32 poly) 8 (crc ?? w2w b)
+End
+
+Theorem crc16_alt:
+ !bytes. crc16 bytes = FOLDL (crc_byte16 0xA001w) 0w bytes
+Proof
+ ‘crc_byte (0xA001w:word16) = crc_byte16 0xA001w’ suffices_by simp[crc16_def] >>
+ rw[FUN_EQ_THM, crc_byte_def, crc_byte16_def] >>
+ AP_THM_TAC >> AP_THM_TAC >> AP_TERM_TAC >>
+ rw[FUN_EQ_THM, crc_step16_def] >>
+ ‘word_lsb c <=> c && 1w <> 0w’ suffices_by rw[] >>
+ blastLib.BBLAST_TAC
+QED
+
+Theorem crc32_alt:
+ !bytes. crc32 bytes = (FOLDL (crc_byte32 0xEDB88320w) 0xFFFFFFFFw bytes) ?? 0xFFFFFFFFw
+Proof
+ ‘crc_byte (0xEDB88320w:word32) = crc_byte32 0xEDB88320w’ by (
+  rw[FUN_EQ_THM, crc_byte_def, crc_byte32_def] >>
+  AP_THM_TAC >> AP_THM_TAC >> AP_TERM_TAC >>
+  rw[FUN_EQ_THM, crc_step32_def] >>
+  ‘word_lsb c <=> c && 1w <> 0w’ suffices_by rw[] >>
+  blastLib.BBLAST_TAC) >>
+ rw[crc32_def] >>
+ blastLib.BBLAST_TAC
+QED
+
+Theorem v2w8s'_alt:
+ (v2w8s' [] = []) /\
+ (!h t. v2w8s' (h::t) = (n2w (v2n (TAKE 8 (h::t))):word8)::(v2w8s' (DROP 8 (h::t))))
+Proof
+ rw[v2w8s'_def, bitstringTheory.n2w_v2n]
+QED
+
+Theorem v2w16s'_alt:
+ (v2w16s' [] = []) /\
+ (!h t. v2w16s' (h::t) = (n2w (v2n (TAKE 16 (h::t))):word16)::(v2w16s' (DROP 16 (h::t))))
+Proof
+ rw[v2w16s'_def, bitstringTheory.n2w_v2n]
+QED
+
+(* The translator does not take an unapplied word_xor, as in the FOLDL of v1model_hash_det *)
+Definition xor16_def:
+ xor16 (a:word16) b = a ?? b
+End
+
+Theorem xor16_thm[local]:
+ ($?? : word16 -> word16 -> word16) = xor16
+Proof
+ rw[FUN_EQ_THM, xor16_def]
+QED
+
+val _ = translate arithmeticTheory.FUNPOW;
+val _ = translate crc_step16_def;
+val _ = translate crc_step32_def;
+val _ = translate crc_byte16_def;
+val _ = translate crc_byte32_def;
+val _ = translate crc16_alt;
+val _ = translate crc32_alt;
+val _ = translate v2w8s'_alt;
+val _ = translate v2w16s'_alt;
+val _ = translate optionTheory.OPTION_BIND_def;
+val _ = translate pad_bits_def;
+val _ = translate xor16_def;
+val _ = translate (REWRITE_RULE [xor16_thm] v1model_hash_det_def);
+Theorem v1model_hash_det_side_thm[local]:
+ !algo bl. v1model_hash_det_side algo bl
+Proof
+ rw[fetch "-" "v1model_hash_det_side_def", fetch "-" "pad_bits_side_def"] >>
+ irule arithmeticTheory.LESS_IMP_LESS_OR_EQ >> simp[]
+QED
+val _ = update_precondition v1model_hash_det_side_thm;
+
+val _ = translate v1model_hash_range_def;
+val _ = translate data_bits'_def;
+val _ = translate v1model_hash'_def;
 
 val _ = ml_prog_update (close_module NONE);
 

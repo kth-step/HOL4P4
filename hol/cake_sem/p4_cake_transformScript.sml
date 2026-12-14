@@ -756,6 +756,10 @@ Definition transform_ext_map_def:
     (^(get_id "update_checksum"),
      [(^(get_id "condition"),d_in); (^(get_id "data"),d_in); (^(get_id "checksum"),d_inout);
       (^(get_id "algo"),d_none)],v1model_update_checksum');
+    (^(get_id "hash"),
+     [(^(get_id "result"),d_out); (^(get_id "algo"),d_none); (^(get_id "base"),d_in);
+      (^(get_id "data"),d_in); (^(get_id "max"),d_in)],v1model_hash');
+    (^(get_id "truncate"),[(^(get_id "length"),d_in)],v1model_truncate');
     (^(get_id "assert"),[(^(get_id "check"),d_in)],v1model_assert');
     (^(get_id "assume"),[(^(get_id "check"),d_in)],v1model_assume')]);
       
@@ -783,7 +787,11 @@ Definition transform_ext_map_def:
      SOME
        ([(^(get_id "this"),d_out); (^(get_id "size"),d_none); (^(get_id "targ1"),d_in)],register_construct'),
      [(^(get_id "read"),[(^(get_id "this"),d_in); (^(get_id "result"),d_out); (^(get_id "index"),d_in)],register_read');
-      (^(get_id "write"),[(^(get_id "this"),d_in); (^(get_id "index"),d_in); (^(get_id "value"),d_in)],register_write')])
+      (^(get_id "write"),[(^(get_id "this"),d_in); (^(get_id "index"),d_in); (^(get_id "value"),d_in)],register_write')]);
+    (^(get_id "counter"),
+     SOME
+       ([(^(get_id "this"),d_out); (^(get_id "size"),d_none); (^(get_id "type"),d_none)],counter_construct'),
+     [(^(get_id "count"),[(^(get_id "this"),d_in); (^(get_id "index"),d_in)],counter_count')])
  ]):v1model_ascope' ext_map' option
 End
 

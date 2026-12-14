@@ -183,6 +183,9 @@ val v1model_standard_metadata_zeroed' =
  end
 ;
 
+(* Packets are byte lists with io_optimization, otherwise bit lists *)
+val io_unit_tm = if io_optimization then “1:num” else “8:num”;
+
 Definition v1model_input_f'_def:
  (v1model_input_f' n (tau1_uninit_v,tau2_uninit_v) (io_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):v1model_ascope') =
   case io_list of
@@ -195,10 +198,12 @@ Definition v1model_input_f'_def:
                                    [(n, INL (core_v_ext'_packet byte_list));
                                     (n+1, INL (core_v_ext'_packet []))] in
    let counter' = n+2 in
-   (* TODO: Currently, no garbage collection in v_map is needed *)
-   let v_map' = AUPDATE_LIST v_map [(^(get_id "b"), v'_ext_ref n);
+   (* TODO: Currently, no garbage collection in v_map is needed. As v1model_input_f,
+    * this removes the length that truncate set for the previous packet *)
+   let v_map' = AUPDATE_LIST (FILTER (\ (k, v). k <> ^(get_id "truncate_length")) v_map)
+                                   [(^(get_id "b"), v'_ext_ref n);
                                     (^(get_id "b_temp"), v'_ext_ref (n+1));
-                                    (^(get_id "standard_metadata"), v'_struct (p4$AUPDATE (^v1model_standard_metadata_zeroed') (^(get_id "ingress_port"), (v'_bit (fixwidth 9 $ n2v p, 9) ) )));
+                                    (^(get_id "standard_metadata"), v'_struct (p4$AUPDATE (p4$AUPDATE (^v1model_standard_metadata_zeroed') (^(get_id "ingress_port"), (v'_bit (fixwidth 9 $ n2v p, 9) ) )) (^(get_id "packet_length"), v'_bit (fixwidth 32 $ n2v ((LENGTH byte_list) DIV ^io_unit_tm), 32))));
                                     (^(get_id "parsedHdr"), tau1_uninit_v);
                                     (^(get_id "hdr"), tau1_uninit_v);
                                     (^(get_id "meta"), tau2_uninit_v);
@@ -234,6 +239,14 @@ Definition v1model_lookup_obj'_def:
   | _ => NONE
 End
 
+(* As v1model_truncate_packet: the smallest length requested by truncate, in bytes, cuts the output *)
+Definition v1model_truncate_packet'_def:
+ v1model_truncate_packet' v_map (packet:io_type) =
+  case ALOOKUP v_map ^(get_id "truncate_length") of
+  | SOME (v'_bit (len_bl, n)) => TAKE (^io_unit_tm * v2n len_bl) packet
+  | _ => packet
+End
+
 Definition v1model_output_f'_def:
  v1model_output_f' (in_out_list:in_out_list', (counter, ext_obj_map, v_map, ctrl):v1model_ascope') =
   (case v1model_lookup_obj' ext_obj_map v_map ^(get_id "b") of
@@ -244,7 +257,7 @@ Definition v1model_output_f'_def:
        | SOME (v'_struct struct) =>
         (case ALOOKUP struct ^(get_id "egress_spec") of
          | SOME (v'_bit (port_bl, n)) =>
-          SOME (in_out_list++(if v1model_is_drop_port port_bl then [] else [(byte_list++byte_list', v2n port_bl)]), (counter, ext_obj_map, v_map, ctrl))
+          SOME (in_out_list++(if v1model_is_drop_port port_bl then [] else [(v1model_truncate_packet' v_map (byte_list++byte_list'), v2n port_bl)]), (counter, ext_obj_map, v_map, ctrl))
          | _ => NONE)
        | _ => NONE)
      | _ => NONE)
@@ -719,6 +732,123 @@ Definition register_write'_def:
     | _ => NONE)
   | _ => NONE
  )
+End
+
+(**************)
+(* Counter    *)
+(**************)
+
+(* As counter_construct of p4_v1model *)
+Definition counter_construct'_def:
+ (counter_construct' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "size"))) of
+  | SOME (v'_bit (bl, n)) =>
+   (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "type"))) of
+    | SOME (v'_bit (bl', n')) =>
+     let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_counter (v2n bl', v2n bl, []))) in
+     (case assign' scope_list (v'_ext_ref counter) (lval'_varname (varn'_name ^(get_id "this"))) of
+      | SOME scope_list' =>
+       SOME ((counter + 1, ext_obj_map', v_map, ctrl), scope_list', status'_returnv v'_bot)
+      | NONE => NONE)
+    | _ => NONE)
+  | _ => NONE
+ )
+End
+
+(* As counter_count of p4_v1model: counts the packet and its length in bytes *)
+Definition counter_count'_def:
+ (counter_count' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "index"))) of
+  | SOME (v'_bit (bl, n)) =>
+   (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "this"))) of
+    | SOME (v'_ext_ref i) =>
+     (case ALOOKUP ext_obj_map i of
+      | SOME (INR (v1model_v_ext_counter counter_state)) =>
+       (case ALOOKUP v_map ^(get_id "standard_metadata") of
+        | SOME (v'_struct fields) =>
+         (case ALOOKUP fields ^(get_id "packet_length") of
+          | SOME (v'_bit (bl', n')) =>
+           let ext_obj_map' = AUPDATE ext_obj_map (i, INR (v1model_v_ext_counter (v1model_counter_count_inner counter_state (v2n bl) (v2n bl')))) in
+            SOME ((counter, ext_obj_map', v_map, ctrl), scope_list, status'_returnv v'_bot)
+          | _ => NONE)
+        | _ => NONE)
+      | _ => NONE)
+    | _ => NONE)
+  | _ => NONE
+ )
+End
+
+(**************)
+(* Truncate   *)
+(**************)
+
+(* As v1model_truncate of p4_v1model: keeps the smallest length requested, which
+ * v1model_output_f' applies and v1model_input_f' removes *)
+Definition v1model_truncate'_def:
+ v1model_truncate' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "length"))) of
+  | SOME (v'_bit (bl, n)) =>
+   let bl' = (case ALOOKUP v_map ^(get_id "truncate_length") of
+              | SOME (v'_bit (bl_old, n_old)) => if v2n bl_old <= v2n bl then bl_old else bl
+              | _ => bl) in
+    SOME ((counter, ext_obj_map, p4$AUPDATE v_map (^(get_id "truncate_length"), v'_bit (bl', n)), ctrl), scope_list, status'_returnv v'_bot)
+  | _ => NONE
+End
+
+(**************)
+(* Hash       *)
+(**************)
+
+(* As data_bits of p4_core: the bits of the data of hash. Invalid headers contribute
+ * no bits, as in BMv2 *)
+Definition data_bits'_def:
+ (data_bits' (INL []) = SOME []) /\
+ (data_bits' (INL ((x:identifier, v)::t)) =
+  case data_bits' (INR v) of
+  | SOME bl =>
+   (case data_bits' (INL t) of
+    | SOME bl2 => SOME (bl++bl2)
+    | NONE => NONE)
+  | NONE => NONE) /\
+ (data_bits' (INR v) =
+  case v of
+  | v'_bit (bl, n) => SOME bl
+  | v'_bool b => SOME [b]
+  | v'_struct x_v_l => data_bits' (INL x_v_l)
+  | v'_header validity x_v_l => if validity then data_bits' (INL x_v_l) else SOME []
+  | _ => NONE)
+End
+
+(* As v1model_hash of p4_v1model, but with the deterministic algorithms only
+ * (v1model_hash_det): HashAlgorithm.random needs the random oracle, which
+ * HOL4P4.EXE does not have, so it gives no result, as the random extern *)
+Definition v1model_hash'_def:
+ v1model_hash' ((counter, ext_obj_map, v_map, ctrl):v1model_ascope', g_scope_list:g_scope_list', scope_list) =
+  case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "result"))) of
+  | SOME (v'_bit (bl_res, width)) =>
+   (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "algo"))) of
+    | SOME (v'_bit (bl_algo, n_algo)) =>
+     (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "base"))) of
+      | SOME (v'_bit (bl_base, n_base)) =>
+       (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "max"))) of
+        | SOME (v'_bit (bl_max, n_max)) =>
+         (case lookup_lval'' scope_list (lval'_varname (varn'_name ^(get_id "data"))) of
+          | SOME data =>
+           (case data_bits' (INR data) of
+            | SOME bl =>
+             (case v1model_hash_det (v2n bl_algo) bl of
+              | SOME h =>
+               (case assign' scope_list (v'_bit (fixwidth width (n2v (v1model_hash_range (v2n bl_base) (v2n bl_max) h)), width)) (lval'_varname (varn'_name ^(get_id "result"))) of
+                | SOME scope_list' =>
+                 SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status'_returnv v'_bot)
+                | NONE => NONE)
+              | NONE => NONE)
+            | NONE => NONE)
+          | NONE => NONE)
+        | _ => NONE)
+      | _ => NONE)
+    | _ => NONE)
+  | _ => NONE
 End
 
 val _ = export_theory ();

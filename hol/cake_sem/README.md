@@ -24,3 +24,7 @@ In this directory the choice is made in these places:
 - The example programs in `programs` write their actx with a free `random_oracle` and then substitute `K F` for it.
 
 That this semantics computes the same results as HOL4P4's semantics with the oracle `K F` is not proved (see `metatheory`). The validation tests are the evidence so far.
+
+## Random numbers are not implemented
+
+The V1Model extern `random` and the algorithm `HashAlgorithm.random` of `hash` are not implemented: the validation excludes the programs that use `random`, and the execution of `hash` with `HashAlgorithm.random` fails. Unlike uninitialised values, their purpose is to be random. Fixing them to zero is a run that HOL4P4's semantics allows, but it would defeat that purpose, and real random numbers would need a source of randomness in the CakeML program, such as an FFI call.
