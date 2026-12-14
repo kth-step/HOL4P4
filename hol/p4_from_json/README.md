@@ -65,6 +65,8 @@ A don't-care argument `_` of a call statement becomes a fresh variable `dontcare
 
 `verify_checksum(c, data, hdr.h.f, algo)` with `hdr.h` a header becomes `verify_checksum(c && hdr.h.isValid(), data, hdr.h.f, algo)`, since BMv2 skips the check when the header holding the checksum field is invalid.
 
+The data of the v1model checksum externs and of `hash` is an `in` argument, so the extern receives values and cannot tell which of them were read from invalid headers. A whole header in the data that is invalid contributes no bits (`data_bits` in `p4_coreScript.sml`), as in BMv2. A field of an invalid header, such as `hdr.opt.x` with `hdr.opt` invalid, contributes its value, which is unspecified: oracle bits in HOL4P4's semantics, zeros in HOL4P4.EXE. BMv2's v1model target (`simple_switch`) leaves such fields out instead, since p4c compiles the data for it to references to header fields and BMv2 checks their headers (`src/bm_sim/calculations.cpp`); BMv2's PSA target includes them. The import does not adapt such calls to `simple_switch`, so a program whose checksum or hash data has a field of an invalid header while the condition holds can give other results than BMv2.
+
 ### Function names
 
 The semantics resolves a call by name in the block's local functions before the global ones, also when the caller is a global function. The import therefore rejects a program in which a block-local action has the name of a global function that is called by a global function reached from the block (through the calls in the block's code and tables and in the global functions they reach), by an earlier action of the block, or by the code of an inlined block (see the taboo list below).
