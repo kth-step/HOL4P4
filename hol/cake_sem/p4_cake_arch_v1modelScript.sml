@@ -726,7 +726,10 @@ End
 (**************)
 
 (* As data_bits of p4_core: the bits of the data of hash and the checksums. Invalid
- * headers contribute no bits, as in BMv2 *)
+ * headers contribute no bits, as in BMv2 (calculations.cpp, BufBuilder). BMv2 also
+ * leaves out the fields of invalid headers, such as h.x of an invalid h, but these
+ * reach this function as values, without the validity of their header, so their
+ * bits count here *)
 Definition data_bits'_def:
  (data_bits' (INL []) = SOME []) /\
  (data_bits' (INL ((x:identifier, v)::t)) =
