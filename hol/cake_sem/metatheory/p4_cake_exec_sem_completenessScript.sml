@@ -1279,7 +1279,7 @@ Induct >> (
  rpt strip_tac >>
  gvs[match'_def, Once transform_v_def, AllCaseEqs()] >>
  Cases_on ‘s’ >> (
-  gvs[p4_exec_semTheory.match_exec_def, transform_s_def, p4_exec_semTheory.p4_match_range_exec_def, p4_exec_semTheory.p4_match_mask_exec_def, AllCaseEqs()] >>
+  gvs[p4_auxTheory.match_exec_def, transform_s_def, p4_auxTheory.p4_match_range_exec_def, p4_auxTheory.p4_match_mask_exec_def, AllCaseEqs()] >>
   gvs[transform_v_def, p4_match_range'_def, p4_match_mask'_def, AllCaseEqs()]
  )
 )
@@ -1306,7 +1306,7 @@ Cases_on ‘x_v_l’ >> (
 Cases_on ‘s_list’ >> (
  qpat_x_assum ‘!dict. _’ (fn thm => gvs[Once transform_s_def, oFOLDR_def, AllCaseEqs()] >> ASSUME_TAC thm)
 ) >- (  
- qpat_x_assum ‘!dict. _’ (fn thm => gvs[Once transform_v_def, p4_exec_semTheory.match_all_exec_def, p4_exec_semTheory.match_exec_def, AllCaseEqs()] >> ASSUME_TAC thm) >>
+ qpat_x_assum ‘!dict. _’ (fn thm => gvs[Once transform_v_def, p4_auxTheory.match_all_exec_def, p4_auxTheory.match_exec_def, AllCaseEqs()] >> ASSUME_TAC thm) >>
  Cases_on ‘v'’ >> (
   qpat_x_assum ‘transform_v dict (v_bit (bl,n)) = _’ (fn thm => ASSUME_TAC $ SIMP_RULE (srw_ss()) [Ntimes transform_v_def 2] thm) >>
   gvs[]
@@ -1314,7 +1314,7 @@ Cases_on ‘s_list’ >> (
  gs[match'_def] >>
  metis_tac[]
 ) >- (
- gvs[p4_exec_semTheory.match_all_exec_def, AllCaseEqs()] >>
+ gvs[p4_auxTheory.match_all_exec_def, AllCaseEqs()] >>
  CONJ_TAC >- (
   irule transform_match >>
   qexistsl_tac [‘dict’, ‘s_range (bl1,n1) (bl2,n2)’] >>
@@ -1324,7 +1324,7 @@ Cases_on ‘s_list’ >> (
  ) >>
  metis_tac[]
 ) >- (
- gvs[p4_exec_semTheory.match_all_exec_def, AllCaseEqs()] >>
+ gvs[p4_auxTheory.match_all_exec_def, AllCaseEqs()] >>
  CONJ_TAC >- (
   irule transform_match >>
   qexistsl_tac [‘dict’, ‘s_mask (bl1',n1') (bl2',n2')’] >>
@@ -1334,7 +1334,7 @@ Cases_on ‘s_list’ >> (
  ) >>
  metis_tac[]
 ) >>
-gvs[p4_exec_semTheory.match_all_exec_def, AllCaseEqs()] >>
+gvs[p4_auxTheory.match_all_exec_def, AllCaseEqs()] >>
 CONJ_TAC >- (
  irule transform_match >>
  qexistsl_tac [‘dict’, ‘s_univ’] >>
@@ -1360,10 +1360,10 @@ FIND (λ(s_list,x'). match_all' (ZIP (SND (UNZIP w_v'_l),s_list)))
 Proof
 Induct >> (
  rpt strip_tac >>
- gvs[p4_exec_semTheory.match_all_exec_def, match_all'_def, oFOLDR_def, listTheory.FIND_def, listTheory.INDEX_FIND_def, AllCaseEqs()]
+ gvs[p4_auxTheory.match_all_exec_def, match_all'_def, oFOLDR_def, listTheory.FIND_def, listTheory.INDEX_FIND_def, AllCaseEqs()]
 ) >>
 PairCases_on ‘h’ >> gs[] >>
-gvs[p4_exec_semTheory.match_all_exec_def, match_all'_def, oFOLDR_def, listTheory.FIND_def, listTheory.INDEX_FIND_def, AllCaseEqs()] >>
+gvs[p4_auxTheory.match_all_exec_def, match_all'_def, oFOLDR_def, listTheory.FIND_def, listTheory.INDEX_FIND_def, AllCaseEqs()] >>
 CONJ_TAC >- (
  cheat
 (* OLD:
@@ -2060,7 +2060,7 @@ qpat_x_assum ‘transform_e dict e1 = SOME (e'_call f l)’ (fn thm => assume_ta
   gs[] >>
   metis_tac[transform_list_LENGTH]
  ) >> gvs[] >>
- gvs[unred_arg_index'_def, find_unred_arg'_def, listTheory.INDEX_FIND_def, copyin'_def, all_arg_update_for_newscope'_def, transform_e_def, transform_varn_def, transform_frame_def, transform_scope_list_def, p4_exec_semTheory.copyin_exec_def, p4_exec_semTheory.all_arg_update_for_newscope_exec_def, transform_scope_def, oFOLDR_def, AllCaseEqs()]
+ gvs[unred_arg_index'_def, find_unred_arg'_def, listTheory.INDEX_FIND_def, copyin'_def, all_arg_update_for_newscope'_def, transform_e_def, transform_varn_def, transform_frame_def, transform_scope_list_def, p4_auxTheory.copyin_exec_def, p4_auxTheory.all_arg_update_for_newscope_exec_def, transform_scope_def, oFOLDR_def, AllCaseEqs()]
 ) >>
 (* Case: Args *)
 gvs[e_exec'_def, p4_exec_semTheory.e_exec_def, AllCaseEqs()] >- (
@@ -2280,7 +2280,7 @@ qpat_x_assum ‘transform_e dict e1 = SOME (e'_struct l)’ (fn thm => assume_ta
  gvs[p4_exec_semTheory.e_exec_def, e_exec'_def, AllCaseEqs()] >> (
   gvs[transform_frame_list_def, oFOLDR_def]
  ) >- (  
-  gs[vl_of_el'_def, vl_of_el_def, p4_exec_semTheory.vl_of_el_exec_def, MAP_SND_def, MAP_FST_def, AllCaseEqs()] >>
+  gs[vl_of_el'_def, vl_of_el_def, p4_auxTheory.vl_of_el_exec_def, MAP_SND_def, MAP_FST_def, AllCaseEqs()] >>
   gs[Once transform_e_def] >>
   gvs[AllCaseEqs(), Once transform_v_def] >>
   metis_tac[unred_mem_index_same]
@@ -2291,12 +2291,12 @@ qpat_x_assum ‘transform_e dict e1 = SOME (e'_struct l)’ (fn thm => assume_ta
 gvs[p4_exec_semTheory.e_exec_def, e_exec'_def, AllCaseEqs()] >- (
  (* No unreduced fields *)
  DISJ1_TAC >>
- gs[vl_of_el'_def, vl_of_el_def, p4_exec_semTheory.vl_of_el_exec_def, MAP_SND_def, MAP_FST_def, AllCaseEqs()] >>
+ gs[vl_of_el'_def, vl_of_el_def, p4_auxTheory.vl_of_el_exec_def, MAP_SND_def, MAP_FST_def, AllCaseEqs()] >>
  (* From unred_mem_index *)
  imp_res_tac unred_mem_index_NONE >>
  gs[is_consts_def] >>
  Cases_on ‘e'’ >> (gs[is_const_def]) >>
- gvs[p4_exec_semTheory.get_v_def] >>
+ gvs[p4_auxTheory.get_v_def] >>
  gvs[Once transform_e_def, listTheory.UNZIP_MAP, AllCaseEqs()] >>
  gvs[v_of_e_def, MAP_SND_def, MAP_FST_def, vl_of_el'_def, Once transform_v_def, AllCaseEqs()] >>
  CONJ_TAC >- (

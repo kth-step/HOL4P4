@@ -1,6 +1,6 @@
 Theory p4_core
 Ancestors
-  p4 p4_aux p4_exec_sem
+  p4 p4_aux
 
 (*****************)
 (* core ext type *)

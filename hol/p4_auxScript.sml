@@ -3112,3 +3112,141 @@ gs[] >>
 ‘n < dimword (:'a)’ by gs[] >>
 gs[GSYM bitstringTheory.w2v_v2w]
 QED
+
+(* Definitions that the architecture definitions (p4_core) use in place of
+ * the relational semantics' copyin, update_return_frame, match_all and
+ * vl_of_el, since these versions can be translated to CakeML. They are here
+ * rather than in p4_exec_sem, so that the architectures do not depend on the
+ * executable semantics. p4_exec_sem proves that they agree with the relational
+ * definitions (copyin_exec_imp, update_return_frame_exec_imp,
+ * match_all_exec_eq_match_all and vl_of_el_exec_imp). *)
+
+Definition get_v_def:
+ (get_v (e_v v) = SOME v) /\
+ (get_v _ = NONE)
+End
+
+Definition p4_match_mask_exec_def:
+ p4_match_mask_exec val mask k =
+  (case k of
+   | v_bit (v', n') =>
+    (case bitv_binop binop_and (v', n') mask of
+     | SOME res =>
+      (case bitv_binop binop_and val mask of
+       | SOME res' =>
+        res = res'
+       | NONE => F)
+     | NONE => F)
+   | _ => F)
+End
+
+Definition p4_match_range_exec_def:
+ p4_match_range_exec lo hi k =
+  case k of
+   | v_bit (v', n') =>
+    (case bitv_binpred binop_ge (v', n') lo of
+     | SOME T =>
+      (case bitv_binpred binop_le (v', n') hi of
+       | SOME T => T
+       | _ => F)
+     | _ => F)
+   | _ => F
+End
+
+Definition match_exec_def:
+ match_exec w s =
+  case s of
+  | s_sing w' => (w = w')
+  | s_range w' w'' => p4_match_range_exec w' w'' w
+  | s_mask w' w'' => p4_match_mask_exec w' w'' w
+  | s_univ => T
+End
+
+Definition match_all_exec_def:
+ (match_all_exec [] = T) /\
+ (match_all_exec ((w, s)::t) =
+   if match_exec w s
+   then match_all_exec t
+   else F)
+End
+
+Definition vl_of_el_exec_def:
+ (vl_of_el_exec [] = SOME []) /\
+ (vl_of_el_exec (h::t) =
+   case get_v h of
+    | SOME v =>
+     (case vl_of_el_exec t of
+      | SOME v_l => SOME (v::v_l)
+      | NONE => NONE)
+    | NONE => NONE)
+End
+
+Definition arg_lval_v_exec_def:
+ arg_lval_v_exec ss lval e =
+  case e of
+  | e_saved e' v => SOME v
+  | _ => lookup_lval' ss lval
+End
+
+Definition one_arg_val_for_newscope_exec_def:
+ one_arg_val_for_newscope_exec d e ss i random_oracle =
+  if is_d_out d
+  then
+   (case get_lval_of_e e of
+    | SOME lval =>
+     (case arg_lval_v_exec ss lval e of
+      | SOME v =>
+       if is_d_in d
+       then SOME ((v, i), SOME lval)
+       else SOME (init_out_v random_oracle i v, SOME lval)
+      | NONE => NONE)
+    | NONE => NONE)
+  else
+   (case v_of_e e of
+    | SOME v => SOME ((v, i), NONE)
+    | NONE => NONE)
+End
+
+Definition update_arg_for_newscope_exec_def:
+ update_arg_for_newscope_exec ss random_oracle f_i_opt (d, x, e) =
+  case f_i_opt of
+  | SOME (f,i) =>
+   (case one_arg_val_for_newscope_exec d e ss i random_oracle of
+    | SOME ((v, i'), lval_opt) => SOME (p4$AUPDATE f (varn_name x, (v, lval_opt)), i')
+    | NONE => NONE)
+  | NONE => NONE
+End
+
+Definition all_arg_update_for_newscope_exec_def:
+ all_arg_update_for_newscope_exec xlist dlist elist ss i random_oracle =
+  FOLDL (update_arg_for_newscope_exec ss random_oracle) (SOME ([], i)) (ZIP (dlist, ZIP(xlist, elist)))
+End
+
+Definition copyin_exec_def:
+ copyin_exec xlist dlist elist gsl ss_curr i random_oracle =
+  case all_arg_update_for_newscope_exec xlist dlist elist (ss_curr++gsl) i random_oracle of
+  | SOME (scope', i') =>
+   SOME (scope', if i = i' then NONE else SOME i')
+  | NONE => NONE
+End
+
+Definition update_return_frame_exec_def:
+ update_return_frame_exec xlist dlist ss ss_curr = 
+  FOLDL
+   (\ss_temp_opt (x,d).
+    if (is_d_none_in d)
+    then ss_temp_opt
+    else
+     case ss_temp_opt of
+     | SOME ss_temp =>
+      (case lookup_map ss_curr (varn_name x) of
+       | SOME (v, stret_opt) =>
+        (case stret_opt of
+         | SOME stret => assign' ss_temp v stret
+         | NONE => NONE)
+       | _ => NONE)
+     | NONE => NONE
+   )
+   (SOME ss)
+   (ZIP(xlist, dlist))
+End
