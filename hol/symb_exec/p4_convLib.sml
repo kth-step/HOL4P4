@@ -52,9 +52,7 @@ val p4_stop_eval_consts_binops =
   “bitv_add”,
   “bitv_saturate_add”,
   “bitv_sub”,
-  “bitv_saturate_sub”,
-  “bitv_lsl_bv”,
-  “bitv_lsr_bv”
+  “bitv_saturate_sub”
 ];
 
 val p4_stop_eval_consts_binpreds =

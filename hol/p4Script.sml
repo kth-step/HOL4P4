@@ -894,13 +894,6 @@ Definition bitv_hi_def:
  bitv_hi a b = (v2n a > v2n b)
 End
 
-Definition bitv_eq_def:
- bitv_eq a b = AND_EL (MAP bit_eq (ZIP (a, b)))
-End
-
-Definition bitv_neq_def:
- bitv_neq a b = ~bitv_eq a b
-End
  
 Definition bitv_saturate_add_def:
  bitv_saturate_add a b l =
@@ -919,15 +912,15 @@ Definition bitv_saturate_sub_def:
   fixwidth l $ n2v (if bv ≤ av then (av - bv) else 0)
 End
 
-Definition bitv_lsl_bv_def:
- bitv_lsl_bv a b l =
-  fixwidth l (a++(REPLICATE (v2n b) F))
-End
-
-(* We could use l instead of LENGTH a, but that gives a precondition *)
-Definition bitv_lsr_bv_def:
- bitv_lsr_bv a b (l:num) =
-  TAKE (LENGTH a) ((REPLICATE (v2n b) F)++a)
+(* Shift left by the value of the second bit string, whose width may differ
+ * from the first one's. This equals
+ * bitv_bl_binop shiftl bitv ((\(bl, n). (v2n bl, n)) bitv') (bitv_shl_shiftl in
+ * p4_arithmetic_correctTheory), but shiftl builds a list as long as the shift amount, which
+ * can be 2^32 for a bit<32> shift amount; this builds none longer than n *)
+Definition bitv_shl_def:
+ bitv_shl (bl, n) (bl', (n':num)) =
+  let m = v2n bl' in
+  ((if n <= m then REPLICATE n F else fixwidth (n - m) bl ++ REPLICATE m F), n)
 End
 
 Definition bitv_mul_def:
@@ -984,8 +977,6 @@ Definition get_bitv_binpred_def:
   | binop_ge => SOME bitv_hs
   | binop_lt => SOME bitv_lo
   | binop_gt => SOME bitv_hi
-  | binop_neq => SOME bitv_neq
-  | binop_eq => SOME bitv_eq
   | _ => NONE
 End
 
@@ -1010,8 +1001,6 @@ Definition get_bitv_binop_def:
   | binop_sat_add => SOME bitv_saturate_add
   | binop_sub => SOME bitv_sub
   | binop_sat_sub => SOME bitv_saturate_sub
-  | binop_shl => SOME bitv_lsl_bv
-  | binop_shr => SOME bitv_lsr_bv
   | binop_and => SOME bitv_and
   | binop_xor => SOME bitv_xor
   | binop_or => SOME bitv_or
@@ -1667,9 +1656,7 @@ Definition p4_match_mask_def:
      | SOME res =>
       (case bitv_binop binop_and val mask of
        | SOME res' => 
-        (case bitv_binpred binop_eq res res' of
-         | SOME bool => bool
-         | NONE => F)
+        res = res'
        | NONE => F)
      | NONE => F)
    | _ => F)
@@ -2038,7 +2025,7 @@ Inductive e_sem:
 
 [e_compl:] (! (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (bitv:bitv) (bitv':bitv) .
 (clause_name "e_compl") /\
-(( (bitv_bl_unop bnot  bitv  =  bitv' ) ))
+(( (bitv_unop unop_compl  bitv  =  bitv' ) ))
  ==> 
 ( ( e_red ectx g_scope_list scope_list (e_unop unop_compl (e_v (v_bit bitv))) (e_v (v_bit bitv'))  ([], (NONE:num option))  )))
 
@@ -2122,7 +2109,7 @@ Inductive e_sem:
 
 [e_shl:] (! (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (bitv:bitv) (bitv':bitv) (bitv'':bitv) .
 (clause_name "e_shl") /\
-(( (bitv_bl_binop shiftl  bitv  ((\(bl, n). (v2n bl, n))  bitv' ) =  bitv'' ) ))
+(( (bitv_shl  bitv   bitv'  =  bitv'' ) ))
  ==> 
 ( ( e_red ectx g_scope_list scope_list (e_binop (e_v (v_bit bitv)) binop_shl (e_v (v_bit bitv'))) (e_v (v_bit bitv''))  ([], (NONE:num option))  )))
 
@@ -2194,19 +2181,19 @@ Inductive e_sem:
 
 [e_and:] (! (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (bitv:bitv) (bitv':bitv) (bitv'':bitv) .
 (clause_name "e_and") /\
-(( (bitv_bl_binop band  bitv   bitv'  =  bitv'' ) ))
+(( (bitv_binop binop_and  bitv   bitv'  = SOME  bitv'' ) ))
  ==> 
 ( ( e_red ectx g_scope_list scope_list (e_binop (e_v (v_bit bitv)) binop_and (e_v (v_bit bitv'))) (e_v (v_bit bitv''))  ([], (NONE:num option))  )))
 
 [e_xor:] (! (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (bitv:bitv) (bitv':bitv) (bitv'':bitv) .
 (clause_name "e_xor") /\
-(( (bitv_bl_binop bxor  bitv   bitv'  =  bitv'' ) ))
+(( (bitv_binop binop_xor  bitv   bitv'  = SOME  bitv'' ) ))
  ==> 
 ( ( e_red ectx g_scope_list scope_list (e_binop (e_v (v_bit bitv)) binop_xor (e_v (v_bit bitv'))) (e_v (v_bit bitv''))  ([], (NONE:num option))  )))
 
 [e_or:] (! (ectx:'a ectx) (g_scope_list:g_scope_list) (scope_list:scope_list) (bitv:bitv) (bitv':bitv) (bitv'':bitv) .
 (clause_name "e_or") /\
-(( (bitv_bl_binop bor  bitv   bitv'  =  bitv'' ) ))
+(( (bitv_binop binop_or  bitv   bitv'  = SOME  bitv'' ) ))
  ==> 
 ( ( e_red ectx g_scope_list scope_list (e_binop (e_v (v_bit bitv)) binop_or (e_v (v_bit bitv'))) (e_v (v_bit bitv''))  ([], (NONE:num option))  )))
 

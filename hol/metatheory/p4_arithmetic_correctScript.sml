@@ -547,6 +547,29 @@ fun rpt_interval_tac desc min max tac =
  end
 ;
 
+(* Former definitions of left and right shift and of (in)equality. The
+ * semantics no longer uses them: bitv_lsl_bv and bitv_lsr_bv require both
+ * operands to have the same width and build a list as long as the shift
+ * amount, and bitv_eq ignores the width. Their correctness with respect to
+ * the executable semantics is shown below (bitv_lsl_bv_correct etc.) *)
+Definition bitv_lsl_bv_def:
+ bitv_lsl_bv a b l =
+  fixwidth l (a++(REPLICATE (v2n b) F))
+End
+
+Definition bitv_lsr_bv_def:
+ bitv_lsr_bv a b (l:num) =
+  TAKE (LENGTH a) ((REPLICATE (v2n b) F)++a)
+End
+
+Definition bitv_eq_def:
+ bitv_eq a b = AND_EL (MAP bit_eq (ZIP (a, b)))
+End
+
+Definition bitv_neq_def:
+ bitv_neq a b = ~bitv_eq a b
+End
+
 Theorem greater_suc:
 !(n:num) m.
 n > m /\ n ≠ (m + 1) ==> n > (m + 1)
@@ -1338,6 +1361,73 @@ brute_arithmetic_tac brute_saturated_subtraction_tac 1 128 >>
 gs[]
 QED
 
+(* The left shift of the semantics (bitv_shl) builds no list longer than the
+ * width, but equals the bitstring library's shiftl *)
+Theorem fixwidth_shiftl:
+  !bl m n. fixwidth n (shiftl bl m) =
+           if n <= m then REPLICATE n F
+           else fixwidth (n - m) bl ++ REPLICATE m F
+Proof
+  rw[] >> irule listTheory.LIST_EQ >> simp[bitstringTheory.length_fixwidth] >>
+  qx_gen_tac ‘i’ >> strip_tac >>
+  simp[bitstringTheory.el_fixwidth, bitstringTheory.shiftl_def, listTheory.PAD_RIGHT, rich_listTheory.EL_REPLICATE] >>
+  rw[listTheory.EL_APPEND_EQN, bitstringTheory.el_fixwidth, listTheory.EL_GENLIST, rich_listTheory.EL_REPLICATE] >> gs[] >>
+  Cases_on ‘n ≤ m + i’ >> gs[listTheory.EL_GENLIST]
+QED
+
+Theorem bitv_shl_shiftl:
+!bitv bitv'.
+ bitv_shl bitv bitv' = bitv_bl_binop shiftl bitv ((\(bl, n). (v2n bl, n)) bitv')
+Proof
+rpt gen_tac >> PairCases_on ‘bitv’ >> PairCases_on ‘bitv'’ >>
+simp[bitv_shl_def, bitv_bl_binop_def, fixwidth_shiftl]
+QED
+
+Theorem bitv_lsl_bv_correct:
+!bl n bl' n'.
+binop_exec binop_shl (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bitv_lsl_bv bl bl' n, n))
+Proof
+rw[binop_exec_def, bitv_shl_shiftl, bitv_bl_binop_def, bitv_lsl_bv_def,
+   bitstringTheory.shiftl_def, listTheory.PAD_RIGHT, rich_listTheory.REPLICATE_GENLIST]
+QED
+
+Theorem bitv_lsr_bv_correct:
+!bl n bl' n'.
+LENGTH bl = n ==>
+binop_exec binop_shr (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bitv_lsr_bv bl bl' n, n))
+Proof
+rw[binop_exec_def, bitv_lsr_bv_def, rich_listTheory.TAKE_APPEND, bitstringTheory.fixwidth_def,
+   listTheory.PAD_LEFT, rich_listTheory.REPLICATE_GENLIST] >>
+gs[listTheory.TAKE_LENGTH_TOO_LONG, bitstringTheory.zero_extend_def, listTheory.PAD_LEFT, listTheory.LENGTH_TAKE] >>
+‘LENGTH bl − v2n bl' = 0’ by gs[] >>
+gs[listTheory.TAKE_GENLIST, arithmeticTheory.MIN_DEF]
+QED
+
+Theorem AND_EL_bit_eq[local]:
+!a b. LENGTH a = LENGTH b ==> (AND_EL (MAP bit_eq (ZIP (a, b))) <=> a = b)
+Proof
+Induct >> Cases_on ‘b’ >> gs[rich_listTheory.AND_EL_DEF] >>
+rpt strip_tac >> Cases_on ‘h’ >> Cases_on ‘h'’ >> gs[bit_eq_def]
+QED
+
+Theorem bitv_eq_correct:
+!bl n bl'.
+LENGTH bl = n ==>
+LENGTH bl' = n ==>
+binop_exec binop_eq (v_bit (bl,n)) (v_bit (bl',n)) = SOME (v_bool (bitv_eq bl bl'))
+Proof
+rw[binop_exec_def, bitv_eq_def, AND_EL_bit_eq]
+QED
+
+Theorem bitv_neq_correct:
+!bl n bl'.
+LENGTH bl = n ==>
+LENGTH bl' = n ==>
+binop_exec binop_neq (v_bit (bl,n)) (v_bit (bl',n)) = SOME (v_bool (bitv_neq bl bl'))
+Proof
+rw[binop_exec_def, bitv_neq_def, bitv_eq_def, AND_EL_bit_eq]
+QED
+
 (* e_shl *)
 Theorem binop_shl_correct:
 !bl n bl' n' bl'' n''.
@@ -1348,9 +1438,7 @@ bitv_bl_binop shiftl (bl,n) ((\(bl, n). (v2n bl, n)) (bl',n')) = (bl'',n'') ==>
 binop_exec binop_shl (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bl'',n''))
 Proof
 rpt strip_tac >>
-gs[bitv_binop_old_def, bitv_bl_binop_def] >>
-gvs[bitv_binop_inner_def, bitv_bl_binop_def, wordsTheory.word_lsl_bv_def] >>
-gs[binop_exec_def, bitv_bl_binop_def, AllCaseEqs()]
+gs[binop_exec_def, bitv_shl_shiftl]
 QED
 
 (* e_shl *)
@@ -1537,51 +1625,53 @@ gs[bitv_binop_old_def, bitv_binpred_def, binop_exec_def]
 QED
 
 
+Theorem bitwise_same_length:
+!f a b n. LENGTH a = n /\ LENGTH b = n ==> fixwidth n (bitwise f a b) = bitwise f a b
+Proof
+rpt strip_tac >> irule bitstringTheory.fixwidth_id_imp >>
+gs[bitstringTheory.bitwise_def, bitstringTheory.length_fixwidth]
+QED
+
 (* e_and *)
 Theorem binop_and_correct:
 !bl n bl' n' bl'' n''.
-LENGTH bl = LENGTH bl' ==>
+LENGTH bl = n ==>
+LENGTH bl' = n ==>
+n' = n ==>
 bitv_bl_binop band (bl,n) (bl',n') = (bl'',n'') ==>
 binop_exec binop_and (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bl'',n''))
 Proof
 rpt strip_tac >>
-gs[bitv_binop_old_def, bitv_binpred_def] >>
-gvs[bitv_binop_inner_def, bitv_bl_binop_def] >>
-gs[binop_exec_def, bitv_bl_binop_def, band'_def, bitstringTheory.band_def, bitstringTheory.bitwise_def] >>
-‘(λ(x,y). x ∧ y) = (UNCURRY $/\)’ suffices_by (
- gs[]
-) >>
-gs[boolTheory.AND_DEF]
+gvs[binop_exec_def, bitv_binop_def, get_bitv_binop_def, bitv_and_def, bitv_bl_binop_def, band'_eq_band] >>
+gs[bitstringTheory.band_def, bitwise_same_length]
 QED
 
 (* e_xor *)
 Theorem binop_xor_correct:
 !bl n bl' n' bl'' n''.
-LENGTH bl = LENGTH bl' ==>
+LENGTH bl = n ==>
+LENGTH bl' = n ==>
+n' = n ==>
 bitv_bl_binop bxor (bl,n) (bl',n') = (bl'',n'') ==>
 binop_exec binop_xor (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bl'',n''))
 Proof
 rpt strip_tac >>
-gs[bitv_binop_old_def, bitv_binpred_def] >>
-gvs[bitv_binop_inner_def, bitv_bl_binop_def] >>
-gs[binop_exec_def, bitv_bl_binop_def]
+gvs[binop_exec_def, bitv_binop_def, get_bitv_binop_def, bitv_xor_def, bitv_bl_binop_def] >>
+gs[bitstringTheory.bxor_def, bitwise_same_length]
 QED
 
 (* e_or *)
 Theorem binop_or_correct:
 !bl n bl' n' bl'' n''.
-LENGTH bl = LENGTH bl' ==>
+LENGTH bl = n ==>
+LENGTH bl' = n ==>
+n' = n ==>
 bitv_bl_binop bor (bl,n) (bl',n') = (bl'',n'') ==>
 binop_exec binop_or (v_bit (bl,n)) (v_bit (bl',n')) = SOME (v_bit (bl'',n''))
 Proof
 rpt strip_tac >>
-gs[bitv_binop_old_def, bitv_binpred_def] >>
-gvs[bitv_binop_inner_def, bitv_bl_binop_def] >>
-gs[binop_exec_def, bitv_bl_binop_def, bor'_def, bitstringTheory.bor_def, bitstringTheory.bitwise_def] >>
-‘(λ(x:bool,y). x \/ y) = (UNCURRY $\/)’ suffices_by (
- gs[]
-) >>
-gs[boolTheory.OR_DEF]
+gvs[binop_exec_def, bitv_binop_def, get_bitv_binop_def, bitv_or_def, bitv_bl_binop_def, bor'_eq_bor] >>
+gs[bitstringTheory.bor_def, bitwise_same_length]
 QED
 
 (* e_bin_and1 *)

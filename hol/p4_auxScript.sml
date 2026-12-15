@@ -1321,6 +1321,14 @@ rfs[bitv_binop_def, get_bitv_binop_def, AllCaseEqs()]
 QED
 
 
+Theorem bitv_shl_width:
+!bitv bitv'.
+ bs_width (bitv_shl bitv bitv') = bs_width bitv
+Proof
+rpt gen_tac >> PairCases_on ‘bitv’ >> PairCases_on ‘bitv'’ >>
+simp[bitv_shl_def, bs_width_def]
+QED
+
 Theorem bitv_bl_binop_width:
 ! bitv bitv' op . 
 bs_width bitv' = bs_width bitv /\

@@ -931,7 +931,7 @@ Definition binop_exec'_def:
   | NONE => NONE)
  /\
  (binop_exec' binop_shl (v'_bit bitv1) (v'_bit bitv2) =
-  SOME (v'_bit (bitv_bl_binop shiftl bitv1 ((\(bl, n). (v2n bl, n)) bitv2))))
+  SOME (v'_bit (bitv_shl bitv1 bitv2)))
  /\
  (binop_exec' binop_shr (v'_bit (bl, n)) (v'_bit (bl',n')) =
   let l = LENGTH bl in
@@ -975,13 +975,19 @@ Definition binop_exec'_def:
   SOME (v'_bool (b1 = b2)))
  /\
  (binop_exec' binop_and (v'_bit bitv1) (v'_bit bitv2) =
-  SOME (v'_bit (bitv_bl_binop band' bitv1 bitv2)))
+  case bitv_binop binop_and bitv1 bitv2 of
+  | SOME bitv3 => SOME (v'_bit bitv3)
+  | NONE => NONE)
  /\
  (binop_exec' binop_xor (v'_bit bitv1) (v'_bit bitv2) =
-  SOME (v'_bit (bitv_bl_binop bxor bitv1 bitv2)))
+  case bitv_binop binop_xor bitv1 bitv2 of
+  | SOME bitv3 => SOME (v'_bit bitv3)
+  | NONE => NONE)
  /\
  (binop_exec' binop_or (v'_bit bitv1) (v'_bit bitv2) =
-  SOME (v'_bit (bitv_bl_binop bor' bitv1 bitv2)))
+  case bitv_binop binop_or bitv1 bitv2 of
+  | SOME bitv3 => SOME (v'_bit bitv3)
+  | NONE => NONE)
  /\
  (binop_exec' binop v1 v2 = NONE)
 End
@@ -1040,9 +1046,7 @@ else
       | SOME res =>
        (case bitv_binop binop_and val mask of
         | SOME res' => 
-         (case bitv_binpred binop_eq res res' of
-          | SOME bool => bool
-          | NONE => F)
+         res = res'
         | NONE => F)
       | NONE => F)
     | _ => F)’,

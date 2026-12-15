@@ -155,17 +155,11 @@ val _ = translate bitv_ls_def;
 val _ = translate bitv_hs_def;
 val _ = translate bitv_lo_def;
 val _ = translate bitv_hi_def;
-val _ = translate rich_listTheory.AND_EL_DEF;
-val _ = translate bit_eq_def;
-val _ = translate bitv_eq_def;
-val _ = translate bitv_neq_def;
 val _ = translate get_bitv_binpred_def;
 val _ = translate bitv_binpred_def;
 
 val _ = translate is_short_circuitable_def;
 val _ = translate e_exec_short_circuit'_def;
-val _ = translate bitv_bl_binop_def;
-val _ = translate bitstringTheory.shiftl_def;
 
 val _ = translate bitv_mul_def;
 val _ = translate bitv_div_def;
@@ -184,8 +178,7 @@ val _ = translate rich_listTheory.REPLICATE;
 val _ = translate bitv_saturate_add_def;
 val _ = translate bitv_saturate_sub_def;
 val _ = translate TAKE_def;
-val _ = translate bitv_lsl_bv_def;
-val _ = translate bitv_lsr_bv_def;
+val _ = translate bitv_shl_def;
 
 val _ = translate p4Theory.binop2num_thm;
 val _ = translate p4Theory.binop_CASE;

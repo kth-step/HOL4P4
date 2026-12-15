@@ -4758,7 +4758,7 @@ rpt strip_tac >| [
      fs[clause_name_def] >>
      rw[clause_name_def, bs_width_def] >>
      PairCases_on `bitv` >>
-     FULL_SIMP_TAC std_ss [bs_width_def, bitv_bl_unop_def]
+     FULL_SIMP_TAC std_ss [bs_width_def, bitv_unop_def]
 
     ,
 
@@ -4901,7 +4901,7 @@ rpt strip_tac >| [
      PairCases_on `bitv'` >>
      TRY(PairCases_on `bitv''`) >>
      rw[] >>
-     rfs[bs_width_def, bitv_bl_binop_def] >>
+     rfs[bitv_shl_width, bs_width_def, bitv_bl_binop_def] >>
      rfs[bitv_binop_def] >>
      gvs[AllCaseEqs()]    
      ,

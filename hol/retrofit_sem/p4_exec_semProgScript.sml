@@ -123,23 +123,15 @@ val _ = translate bitv_xor_def;
 val _ = translate rich_listTheory.REPLICATE;
 val _ = translate bitv_saturate_add_def;
 val _ = translate bitv_saturate_sub_def;
-val _ = translate bitv_lsl_bv_def;
+val _ = translate bitv_shl_def;
 val _ = translate TAKE_def;
-val _ = translate bitv_lsr_bv_def;
 val _ = translate get_bitv_binop_def;
 val _ = translate bitv_binop_def;
-
-val _ = translate bitv_bl_binop_def;
-val _ = translate bitstringTheory.shiftl_def;
 
 val _ = translate bitv_ls_def;
 val _ = translate bitv_hs_def;
 val _ = translate bitv_lo_def;
 val _ = translate bitv_hi_def;
-val _ = translate rich_listTheory.AND_EL_DEF;
-val _ = translate bit_eq_def;
-val _ = translate bitv_eq_def;
-val _ = translate bitv_neq_def;
 val _ = translate get_bitv_binpred_def;
 val _ = translate bitv_binpred_def;
 

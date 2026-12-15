@@ -425,25 +425,29 @@ Cases_on `is_v e1` >> Cases_on `is_v e2` >| [
 
    irule ((valOf o find_clause_e_red) "e_eq_varbit"),
 
-   Cases_on ‘p’ >> Cases_on ‘p'’ >> Cases_on ‘x’ >> (
-    gs[binop_exec_def]
+   Cases_on `bitv_binop binop_and p p'` >> (
+    fs []
    ) >>
-   irule ((valOf o find_clause_e_red) "e_and") >>
-   ‘band q q' = band' q q'’ by (
-    metis_tac[band'_eq_band]
+   Cases_on `x` >> (
+    fs []
    ) >>
-   gs[bitv_bl_binop_def],
+   irule ((valOf o find_clause_e_red) "e_and"),
 
+   Cases_on `bitv_binop binop_xor p p'` >> (
+    fs []
+   ) >>
+   Cases_on `x` >> (
+    fs []
+   ) >>
    irule ((valOf o find_clause_e_red) "e_xor"),
 
-   Cases_on ‘p’ >> Cases_on ‘p'’ >> Cases_on ‘x’ >> (
-    gs[binop_exec_def]
+   Cases_on `bitv_binop binop_or p p'` >> (
+    fs []
    ) >>
-   irule ((valOf o find_clause_e_red) "e_or") >>
-   ‘bor q q' = bor' q q'’ by (
-    metis_tac[bor'_eq_bor]
+   Cases_on `x` >> (
+    fs []
    ) >>
-   gs[bitv_bl_binop_def]
+   irule ((valOf o find_clause_e_red) "e_or")
  ] >> (
   fs[clause_name_def]
  ),
@@ -561,7 +565,7 @@ Cases_on `is_v e` >| [
    gvs[]
   ) >>
   irule ((valOf o find_clause_e_red) "e_compl") >>
-  gs[bitv_bl_unop_def, bitv_unop_def, bitstringTheory.bnot_def, bitv_1comp_def],
+  gs[bitv_unop_def],
 
   PairCases_on ‘p’ >>
   gvs[e_exec_unop_def, unop_exec_def] >>

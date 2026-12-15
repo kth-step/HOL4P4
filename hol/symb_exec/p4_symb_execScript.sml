@@ -251,12 +251,12 @@ Theorem LENGTH_bitv_ops:
  (!a b l. LENGTH (bitv_sub a b l) = l) /\
  (!a b l. LENGTH (bitv_saturate_add a b l) = l) /\
  (!a b l. LENGTH (bitv_saturate_sub a b l) = l) /\
- (!a b l. LENGTH (bitv_lsl_bv a b l) = l) /\
- (!a b l. LENGTH (bitv_lsr_bv a b l) = LENGTH a)
+ (!bl n bitv. LENGTH (FST (bitv_shl (bl, n) bitv)) = n)
 Proof
  rw[bitv_1comp_def, bitv_2comp_def, bitv_mul_def, bitv_div_def, bitv_mod_def,
     bitv_add_def, bitv_sub_def, bitv_saturate_add_def, bitv_saturate_sub_def,
-    bitv_lsl_bv_def, bitv_lsr_bv_def, bitstringTheory.length_fixwidth, LENGTH_TAKE_EQ]
+    bitstringTheory.length_fixwidth] >>
+ PairCases_on ‘bitv’ >> rw[bitv_shl_def, bitstringTheory.length_fixwidth]
 QED
 
 Theorem bitv_lo_word:

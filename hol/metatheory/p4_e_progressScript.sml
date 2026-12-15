@@ -623,11 +623,13 @@ val bv_bv_opl = map bv_bv_prog [ ``binop_mul``,  ``binop_add``,   ``binop_div``,
 
 
 
+(* The shifts are not computed by bitv_binop (see bitv_shl), since their
+ * operands may have different widths *)
 Theorem bv_bv_prog[local]:
 ! bitv bitv' oper.
 bs_width bitv > 0 /\ bs_width bitv <= 64 /\
 bs_width bitv = bs_width bitv' /\
-is_bv_op(oper) ==>
+is_bv_op(oper) /\ oper <> binop_shl /\ oper <> binop_shr ==>
 ∃bitv''. bitv_binop (oper) bitv bitv' = SOME bitv''
 Proof
 fs[is_bv_op_def] >>
@@ -649,12 +651,13 @@ QED
 
 
 
+(* == and != are HOL equality on values, not computed by bitv_binpred *)
 Theorem bv_bv_bool_prog[local]:
 ! bitv bitv' op.
 bs_width bitv > 0 /\
 bs_width bitv <= 64 /\
 bs_width bitv = bs_width bitv' /\
-is_bv_bool_op(op) ==>
+is_bv_bool_op(op) /\ op <> binop_eq /\ op <> binop_neq ==>
   ∃b. bitv_binpred op bitv bitv' = SOME b
 Proof
 fs[is_bv_bool_op_def] >>

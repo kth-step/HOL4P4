@@ -122,7 +122,7 @@ Definition binop_exec_def:
   | NONE => NONE)
  /\
  (binop_exec binop_shl (v_bit bitv1) (v_bit bitv2) =
-  SOME (v_bit (bitv_bl_binop shiftl bitv1 ((\(bl, n). (v2n bl, n)) bitv2))))
+  SOME (v_bit (bitv_shl bitv1 bitv2)))
  /\
  (binop_exec binop_shr (v_bit (bl, n)) (v_bit (bl',n')) =
   let l = LENGTH bl in
@@ -171,23 +171,20 @@ Definition binop_exec_def:
  (binop_exec binop_eq (v_bool b1) (v_bool b2) =
   SOME (v_bool (b1 = b2)))
  /\
- (* NOTE: Need to control length in the below to be sound wrt relational sem *)
- (binop_exec binop_and (v_bit (bl, n)) (v_bit (bl', n')) =
-  if LENGTH bl = LENGTH bl'
-  then
-   SOME (v_bit (bitv_bl_binop band' (bl, n) (bl', n')))
-  else NONE
- )
+ (binop_exec binop_and (v_bit bitv1) (v_bit bitv2) =
+  case bitv_binop binop_and bitv1 bitv2 of
+  | SOME bitv3 => SOME (v_bit bitv3)
+  | NONE => NONE)
  /\
  (binop_exec binop_xor (v_bit bitv1) (v_bit bitv2) =
-  SOME (v_bit (bitv_bl_binop bxor bitv1 bitv2)))
+  case bitv_binop binop_xor bitv1 bitv2 of
+  | SOME bitv3 => SOME (v_bit bitv3)
+  | NONE => NONE)
  /\
- (binop_exec binop_or (v_bit (bl, n)) (v_bit (bl', n')) =
-  if LENGTH bl = LENGTH bl'
-  then
-   SOME (v_bit (bitv_bl_binop bor' (bl, n) (bl', n')))
-  else NONE
-  )
+ (binop_exec binop_or (v_bit bitv1) (v_bit bitv2) =
+  case bitv_binop binop_or bitv1 bitv2 of
+  | SOME bitv3 => SOME (v_bit bitv3)
+  | NONE => NONE)
  /\
  (binop_exec binop v1 v2 = NONE)
 End
@@ -246,9 +243,7 @@ Definition p4_match_mask_exec_def:
      | SOME res =>
       (case bitv_binop binop_and val mask of
        | SOME res' =>
-        (case bitv_binpred binop_eq res res' of
-         | SOME bool => bool
-         | NONE => F)
+        res = res'
        | NONE => F)
      | NONE => F)
    | _ => F)
