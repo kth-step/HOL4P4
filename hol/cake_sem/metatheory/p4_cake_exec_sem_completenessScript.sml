@@ -2558,7 +2558,7 @@ gvs[e_exec'_def, p4_exec_semTheory.e_exec_def, AllCaseEqs()] >- (
  Cases_on ‘p’ >>
  Cases_on ‘p'’ >>
  Cases_on ‘p''’ >>
- gs[slice'_def, slice_def]
+ gs[slice_exec_def, slice_def]
 ) >>
 (* Case 2b: e2' is not value *)
 ‘is_v_bit' e0’ by metis_tac[transform_e_is_v_bit] >> gs[] >>

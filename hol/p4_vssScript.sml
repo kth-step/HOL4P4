@@ -69,7 +69,7 @@ End
 Definition Checksum16_construct_def:
  (Checksum16_construct ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
   let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (vss_v_ext_ipv4_checksum ([]:(bool list) list))) in
-  (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
+  (case assign_exec scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
    | SOME scope_list' =>
     SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
    | NONE => NONE)
@@ -82,7 +82,7 @@ End
 
 Definition Checksum16_clear_def:
  (Checksum16_clear ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum ([]:(bool list) list))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
   | _ => NONE
@@ -96,11 +96,11 @@ End
 (* Note that this assumes the order of fields in the header is correct *)
 Definition Checksum16_update_def:
  (Checksum16_update ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP ext_obj_map i of
     | SOME (INR (vss_v_ext_ipv4_checksum ipv4_checksum)) =>
-     (case get_checksum_incr'' scope_list (lval_varname (varn_name "data")) of
+     (case get_checksum_incr scope_list (lval_varname (varn_name "data")) of
       | SOME checksum_incr =>
        SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum (ipv4_checksum ++ checksum_incr))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
       | NONE => NONE)
@@ -116,11 +116,11 @@ End
 (* Adds the ones' complement of each word: x - y = x + ~y in ones' complement *)
 Definition Checksum16_remove_def:
  (Checksum16_remove ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP ext_obj_map i of
     | SOME (INR (vss_v_ext_ipv4_checksum ipv4_checksum)) =>
-     (case get_checksum_incr'' scope_list (lval_varname (varn_name "data")) of
+     (case get_checksum_incr scope_list (lval_varname (varn_name "data")) of
       | SOME checksum_incr =>
        SOME ((counter, AUPDATE ext_obj_map (i, INR (vss_v_ext_ipv4_checksum (ipv4_checksum ++ MAP (MAP $~) checksum_incr))), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
       | NONE => NONE)
@@ -143,7 +143,7 @@ End
 
 Definition Checksum16_get_def:
  (Checksum16_get ((counter, ext_obj_map, v_map, ctrl, oracle_index):vss_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP_compute_checksum16 ext_obj_map i of
     | SOME ipv4_checksum' =>

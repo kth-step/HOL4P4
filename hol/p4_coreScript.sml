@@ -33,11 +33,11 @@ End
 
 Definition verify_gen_def:
  (verify_gen ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "condition")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "condition")) of
   | SOME (v_bool T) =>
    SOME (ascope, scope_list, status_returnv v_bot)
   | SOME (v_bool F) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "err")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "err")) of
     | SOME (v_bit bitv) =>
      SOME (ascope_update_v_map ascope "parseError" (v_bit bitv), scope_list, status_trans "reject")
     | _ => NONE)
@@ -79,7 +79,7 @@ End
 
 Definition header_is_valid_def:
  (header_is_valid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_header valid_bit x_v_l) =>
    SOME (ascope, scope_list, status_returnv (v_bool valid_bit))
   | _ => NONE
@@ -88,9 +88,9 @@ End
 
 Definition header_set_valid_def:
  (header_set_valid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_header valid_bit x_v_l) =>
-   (case assign' scope_list (v_header T x_v_l) (lval_varname (varn_name "this")) of
+   (case assign_exec scope_list (v_header T x_v_l) (lval_varname (varn_name "this")) of
     | SOME scope_list' =>
      SOME (ascope, scope_list', status_returnv v_bot)
     | NONE => NONE)
@@ -100,9 +100,9 @@ End
 
 Definition header_set_invalid_def:
  (header_set_invalid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_header valid_bit x_v_l) =>
-   (case assign' scope_list (v_header F x_v_l) (lval_varname (varn_name "this")) of
+   (case assign_exec scope_list (v_header F x_v_l) (lval_varname (varn_name "this")) of
     | SOME scope_list' =>             
      SOME (ascope, scope_list', status_returnv v_bot)
     | NONE => NONE)
@@ -132,7 +132,7 @@ End
 
 Definition lookup_lval_header_def:
  (lookup_lval_header ss header_lval =
-  case lookup_lval' ss header_lval of
+  case lookup_lval_exec ss header_lval of
    | SOME (v_header valid_bit x_v_l) => SOME (valid_bit, x_v_l)
    | _ => NONE
  )
@@ -231,7 +231,7 @@ End
 (* TODO: Extend to cover extraction to header stacks *)
 Definition packet_in_extract_gen_def:
  (packet_in_extract_gen ascope_lookup ascope_update ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case lookup_lval_header scope_list (lval_varname (varn_name "headerLvalue")) of
     | SOME (valid_bit, x_v_l) =>
@@ -243,7 +243,7 @@ Definition packet_in_extract_gen_def:
           | SOME (header_bl, packet_in_bl') =>
            (case set_header x_v_l header_bl of
             | SOME header =>
-             (case assign' scope_list header (lval_varname (varn_name "headerLvalue")) of
+             (case assign_exec scope_list header (lval_varname (varn_name "headerLvalue")) of
               | SOME scope_list' =>
                SOME (update_ascope_gen ascope_update ascope i ((INL (core_v_ext_packet packet_in_bl')):(core_v_ext, 'b) sum), scope_list', status_returnv v_bot)
               | NONE => NONE)
@@ -261,9 +261,9 @@ End
 (* See https://p4.org/p4-spec/docs/P4-16-v1.2.4.html#sec-packet-lookahead *)
 Definition packet_in_lookahead_gen_def:
  (packet_in_lookahead_gen ascope_lookup ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "targ1")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "targ1")) of
     | SOME dummy_v =>
      (case lookup_ascope_gen ascope_lookup ascope i of
       | SOME ((INL (core_v_ext_packet packet_in_bl)):(core_v_ext, 'b) sum) =>
@@ -291,7 +291,7 @@ End
 
 Definition lookup_lval_bit32_def:
  (lookup_lval_bit32 ss bit32_lval =
-  case lookup_lval' ss bit32_lval of
+  case lookup_lval_exec ss bit32_lval of
    | SOME (v_bit (bitv, 32)) => SOME (v2n bitv)
    | _ => NONE
  )
@@ -300,7 +300,7 @@ End
 (* With byte_aligned, an advance by a non-multiple of 8 bits fails, as spec 13.8.4 allows *)
 Definition packet_in_advance_gen_def:
  (packet_in_advance_gen byte_aligned ascope_lookup ascope_update ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case lookup_lval_bit32 scope_list (lval_varname (varn_name "bits")) of
     | SOME n_bits =>
@@ -338,7 +338,7 @@ End
 (* With byte_aligned, an extract of a varbit of a non-multiple of 8 bits fails, as in BMv2 *)
 Definition packet_in_extract_varbit_gen_def:
  (packet_in_extract_varbit_gen byte_aligned ascope_lookup ascope_update ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case lookup_lval_header scope_list (lval_varname (varn_name "headerLvalue")) of
     | SOME (valid_bit, x_v_l) =>
@@ -364,7 +364,7 @@ Definition packet_in_extract_varbit_gen_def:
                else
                (case set_header x_v_l' header_bl of
                 | SOME header =>
-                 (case assign' scope_list header (lval_varname (varn_name "headerLvalue")) of
+                 (case assign_exec scope_list header (lval_varname (varn_name "headerLvalue")) of
                   | SOME scope_list' =>
                    SOME (update_ascope_gen ascope_update ascope i ((INL (core_v_ext_packet packet_in_bl')):(core_v_ext, 'b) sum), scope_list', status_returnv v_bot)
                   | NONE => NONE)
@@ -509,11 +509,11 @@ End
 (* TODO: Should also support emission from: header stack and header union *)
 Definition packet_out_emit_gen_def:
  (packet_out_emit_gen (ascope_lookup:'a -> num -> (core_v_ext + 'b) option) ascope_update (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case lookup_ascope_gen ascope_lookup ascope i of
     | SOME (INL (core_v_ext_packet packet_out_bl)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "data")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "data")) of
       | SOME (v_header F x_v_l) => SOME (ascope, scope_list, status_returnv v_bot)
       | SOME (v_header T x_v_l) =>
        (case header_fields_bits x_v_l of
@@ -570,62 +570,12 @@ WF_REL_TAC `measure LENGTH` >>
 fs []
 End
 
-Definition v2w16s_def:
- (v2w16s v = if (LENGTH v) MOD 16 = 0 then SOME (v2w16s' v) else NONE)
-End
-
 (* Zero-pads at the end to a multiple of n bits *)
 Definition pad_bits_def:
  pad_bits n bl = bl ++ REPLICATE ((n - LENGTH bl MOD n) MOD n) F
 End
 
-(* Data that is not a multiple of 16 bits is zero-padded, as in RFC 1071 *)
-Definition get_checksum_incr_def:
- (get_checksum_incr scope_list ext_data_name =
-   (case lookup_lval' scope_list ext_data_name of
-    | SOME v =>
-     (case data_bits v of
-      | SOME bl => SOME (v2w16s' (pad_bits 16 bl))
-      | NONE => NONE)
-    | NONE => NONE)
- )
-End
-
-(* Alternative version tailored for symbolic execution *)
-Definition get_checksum_incr'_def:
- (get_checksum_incr' scope_list ext_data_name =
-   (case lookup_lval' scope_list ext_data_name of
-    | SOME (v_bit (bl, n)) =>
-     if n MOD 16 = 0 then SOME bl else NONE
-    | SOME (v_header vbit f_list) =>
-     (case header_entries2v f_list of
-      | SOME bl =>
-       if (LENGTH bl) MOD 16 = 0 then SOME bl else NONE
-      | NONE => NONE)
-    | SOME (v_struct f_list) =>
-     (case header_entries2v f_list of
-      | SOME bl =>
-       if (LENGTH bl) MOD 16 = 0 then SOME bl else NONE
-      | NONE => NONE)
-    | _ => NONE)
- )
-End
-
-Definition add_ones_complement_def:
- add_ones_complement (x, y) = 
-  let
-   (result,carry_out,overflow) = add_with_carry(x,y,F)
-  in
-   if carry_out
-   then result + 1w
-   else result
-End
-
-Definition sub_ones_complement_def:
- sub_ones_complement (x, y) = add_ones_complement (x, word_1comp y)
-End
-
-(* Bit-list (exportable) versions of the above *)
+(* The 16-bit one's complement checksum of RFC 1071, over bit lists *)
 
 Definition v2w16s'''_def:
  (v2w16s''' [] = SOME []) /\
@@ -651,9 +601,9 @@ Definition v2w16s''_def:
 End
 
 (* Data that is not a multiple of 16 bits is zero-padded, as in RFC 1071 *)
-Definition get_checksum_incr''_def:
- (get_checksum_incr'' scope_list ext_data_name =
-   (case lookup_lval' scope_list ext_data_name of
+Definition get_checksum_incr_def:
+ (get_checksum_incr scope_list ext_data_name =
+   (case lookup_lval_exec scope_list ext_data_name of
     | SOME v =>
      (case data_bits v of
       | SOME bl => v2w16s''' (pad_bits 16 bl)
@@ -676,9 +626,9 @@ Definition add_with_carry'_def:
    (result,carry_out,overflow)
 End
 
-(* Bit-list version of add_ones_complement *)
-Definition add_ones_complement'_def:
- add_ones_complement' (x, y) =
+(* One's complement addition of two 16-bit bit lists *)
+Definition add_ones_complement_def:
+ add_ones_complement (x, y) =
   let
    (result,carry_out,overflow) = add_with_carry' (x, y)
   in
@@ -687,15 +637,15 @@ Definition add_ones_complement'_def:
    else result
 End
 
-(* Bit-list version of sub_ones_complement *)
-Definition sub_ones_complement'_def:
- sub_ones_complement' (x, y) = add_ones_complement' (x, MAP $~ y)
+(* One's complement subtraction of two 16-bit bit lists *)
+Definition sub_ones_complement_def:
+ sub_ones_complement (x, y) = add_ones_complement (x, MAP $~ y)
 End
 
 Definition compute_checksum16_inner_def:
  (compute_checksum16_inner ([]:(bool list) list) = (fixwidth 16 $ n2v 0)) /\
  (compute_checksum16_inner ((h::t):(bool list) list) =
-  add_ones_complement' (h, compute_checksum16_inner (t:(bool list) list))
+  add_ones_complement (h, compute_checksum16_inner (t:(bool list) list))
  )
 End
 
@@ -718,7 +668,7 @@ End
 
 Definition get_bitlist_def:
  get_bitlist scope_list ext_data_name =
-  case lookup_lval' scope_list ext_data_name of
+  case lookup_lval_exec scope_list ext_data_name of
    | SOME (v_bit (bl, n)) => SOME bl
    | SOME (v_header vbit f_list) =>
     (case header_entries2v f_list of

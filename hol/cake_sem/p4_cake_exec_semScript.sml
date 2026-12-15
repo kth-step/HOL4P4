@@ -244,7 +244,7 @@ Definition slice_lval'_def:
     | (e'_v (v'_bit (v1, bl1))) =>
      (case e2 of
       | (e'_v (v'_bit (v2, bl2))) =>
-       (case slice' (v, bl) (v1, bl1) (v2, bl2) of
+       (case slice_exec (v, bl) (v1, bl1) (v2, bl2) of
         | SOME bitv => SOME $ v'_bit bitv
         | NONE => NONE)
       | _ => NONE)
@@ -399,7 +399,7 @@ Termination
  metis_tac[v'1_size_mem]
 End
 
-(* Note: this uses two ' since lookup_lval' already exists *)
+(* Note: this uses two ' since p4_aux's lookup_lval_exec was once named lookup_lval' *)
 Definition lookup_lval''_def:
   (lookup_lval'' (ss:scope' list) (lval'_varname x) = lookup_v' ss x) /\
   (lookup_lval'' ss (lval'_field lval f) =
@@ -1282,7 +1282,7 @@ End
 
 Definition e_exec_slice'_def:
  (e_exec_slice' (e'_v (v'_bit bitv1)) (e'_v (v'_bit bitv2)) (e'_v (v'_bit bitv3)) =
-  case slice' bitv1 bitv2 bitv3 of
+  case slice_exec bitv1 bitv2 bitv3 of
   | SOME bitv => SOME $ v'_bit bitv
   | NONE => NONE)
   /\

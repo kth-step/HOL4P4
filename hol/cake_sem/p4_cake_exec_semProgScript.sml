@@ -106,14 +106,14 @@ Cases_on ‘n’ \\ gs[]
 QED
 val _ = update_precondition seg_side_thm;
 val _ = translate bitv_bitslice_def;
-val _ = translate slice'_def;
-Theorem slice'_side:
-!v1 v2 v3. slice'_side v1 v2 v3
+val _ = translate slice_exec_def;
+Theorem slice_exec_side:
+!v1 v2 v3. slice_exec_side v1 v2 v3
 Proof
-simp[Once $ definition "slice'_side_def"] \\
+simp[Once $ definition "slice_exec_side_def"] \\
 simp[Once $ definition "bitv_bitslice_side_def"]
 QED
-val _ = update_precondition slice'_side;
+val _ = update_precondition slice_exec_side;
 val _ = translate slice_lval'_def;
 val _ = translate lookup_lval''_def;
 
@@ -362,7 +362,7 @@ val _ = translate v2w16s''_def;
 val _ = translate p4_cake_archTheory.get_checksum_incr''_def;
 
 val _ = translate add_with_carry'_def;
-val _ = translate add_ones_complement'_def;
+val _ = translate add_ones_complement_def;
 val _ = translate compute_checksum16_inner_def;
 val _ = translate all_lists_length_16_def;
 val _ = translate compute_checksum16_def;
@@ -377,7 +377,7 @@ rpt strip_tac \\
 gs[all_lists_length_16_def, Once $ theorem "compute_checksum16_inner_side_def"] \\
 Cases_on ‘v1’ >- (
  gs[theorem "compute_checksum16_inner_side_def",
-    compute_checksum16_inner_def, Once $ definition "add_ones_complement'_side_def",
+    compute_checksum16_inner_def, Once $ definition "add_ones_complement_side_def",
     Once $ definition "add_with_carry'_side_def"] \\
  rpt strip_tac \\ (
   gs[bitstringTheory.fixwidth_def, AllCaseEqs(), bitstringTheory.zero_extend_def,
@@ -386,12 +386,12 @@ Cases_on ‘v1’ >- (
 ) \\
 qpat_x_assum ‘!x2 x1. _’ (fn thm => ASSUME_TAC $ Q.SPECL [‘h'’, ‘t’] thm) \\
 simp[Once $ theorem "compute_checksum16_inner_side_def",
-     Once $ definition "add_ones_complement'_side_def",
+     Once $ definition "add_ones_complement_side_def",
      Once $ definition "add_with_carry'_side_def"] \\
 rpt strip_tac >- (
  gs[]
 ) >- (
- gs[compute_checksum16_inner_def, add_ones_complement'_def, add_with_carry'_def,
+ gs[compute_checksum16_inner_def, add_ones_complement_def, add_with_carry'_def,
     AllCaseEqs(), bitstringTheory.fixwidth_def, AllCaseEqs(),
     bitstringTheory.zero_extend_def, listTheory.PAD_LEFT]
 ) >- (

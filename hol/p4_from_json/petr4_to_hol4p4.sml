@@ -763,8 +763,8 @@ fun output_test_phases_theorem outstream valname arch_opt (phases:(string * (str
  end
 ;
 
-val (v2w8l'_tm, mk_v2w8l', dest_v2w8l', is_v2w8l') =
-  syntax_fns1 "p4_aux" "v2w8l'";
+val (v2w8l_tm, mk_v2w8l, dest_v2w8l, is_v2w8l) =
+  syntax_fns1 "p4_aux" "v2w8l";
 
 (* The test theorem for the CakeML-translated semantics (hol4p4exe modes): the program is
  * transformed by transform_program and run by arch_multi_exec''. Only supports STF files
@@ -783,7 +783,7 @@ fun output_test_cake_theorem outstream valname arch_opt (phases:(string * (strin
   val out_data'' = map (fn (d, tail_opt) => case tail_opt of SOME t => mk_append (d, t) | NONE => d) (zip out_data' tails)
   val out_vars' = out_vars@(List.mapPartial I tails)
   val in_packets = mk_list (map mk_pair (zip in_data' (map (term_of_int o fst) inputs)), “:(bool list # num)”);
-  val out_packets = mk_list (map mk_pair (zip (map mk_v2w8l' out_data'') (map (term_of_int o #1) outputs)), “:(word8 list # num)”);
+  val out_packets = mk_list (map mk_pair (zip (map mk_v2w8l out_data'') (map (term_of_int o #1) outputs)), “:(word8 list # num)”);
   val astate = valname^"_astate"
   val _ = TextIO.output (outstream,
            String.concat ["val ", astate, " = rhs $ concl $ EVAL “(p4_append_input_list ",

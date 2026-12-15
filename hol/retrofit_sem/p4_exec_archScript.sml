@@ -42,7 +42,7 @@ End
 (* TODO: Where's this used? *)
 Definition get_checksum_incr_def:
  (get_checksum_incr (scope_list:scope_list) ext_data_name =
-   (case lookup_lval' scope_list ext_data_name of
+   (case lookup_lval_exec scope_list ext_data_name of
     | SOME (v_bit (bl, n)) =>
      if n MOD 16 = 0 then (v2w16s''' bl) else NONE
     | SOME (v_header vbit f_list) =>
@@ -83,11 +83,11 @@ End
 (** Generic implementations **)
 Definition verify_gen_def:
  (verify_gen ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "condition"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "condition"))) of
   | SOME (v_bool T) =>
    SOME (ascope, scope_list, status_returnv v_bot)
   | SOME (v_bool F) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "err"))) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "err"))) of
     | SOME (v_bit bitv) =>
      SOME (ascope_update_v_map ascope ^(get_id "parseError") (v_bit bitv), scope_list, status_trans ^(get_id "reject"))
     | _ => NONE)
@@ -97,7 +97,7 @@ End
 
 Definition lookup_lval_header_def:
  (lookup_lval_header ss header_lval =
-  case lookup_lval' ss header_lval of
+  case lookup_lval_exec ss header_lval of
    | SOME (v_header valid_bit x_v_l) => SOME (valid_bit, x_v_l)
    | _ => NONE
  )
@@ -218,7 +218,7 @@ End
 
 Definition packet_in_extract_gen_def:
  (packet_in_extract_gen ascope_lookup ascope_update ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_ext_ref i) =>
    (case lookup_lval_header scope_list (lval_varname (varn_name ^(get_id "headerLvalue"))) of
     | SOME (valid_bit, x_v_l) =>
@@ -230,7 +230,7 @@ Definition packet_in_extract_gen_def:
            then
              (case set_header x_v_l packet_in_bl of
               | SOME header =>
-               (case assign' scope_list header (lval_varname (varn_name ^(get_id "headerLvalue"))) of
+               (case assign_exec scope_list header (lval_varname (varn_name ^(get_id "headerLvalue"))) of
                 | SOME scope_list' =>
                  SOME (update_ascope_gen ascope_update ascope i ((INL (core_v_ext_packet (DROP sz packet_in_bl))):(core_v_ext, 'b) sum), scope_list', status_returnv v_bot)
                 | NONE => NONE)
@@ -247,9 +247,9 @@ End
 
 Definition packet_in_lookahead_gen_def:
  (packet_in_lookahead_gen ascope_lookup ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_ext_ref i) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "targ1"))) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "targ1"))) of
     | SOME dummy_v =>
      (case lookup_ascope_gen ascope_lookup ascope i of
       | SOME ((INL (core_v_ext_packet packet_in_bl)):(core_v_ext, 'b) sum) =>
@@ -273,14 +273,14 @@ End
 
 Definition lookup_lval_bit32_def:
  (lookup_lval_bit32 ss bit32_lval =
-  case lookup_lval' ss bit32_lval of
+  case lookup_lval_exec ss bit32_lval of
    | SOME (v_bit (bitv, 32)) => SOME (v2n bitv)
    | _ => NONE
  )
 End
 Definition packet_in_advance_gen_def:
  (packet_in_advance_gen ascope_lookup ascope_update ascope_update_v_map (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_ext_ref i) =>
    (case lookup_lval_bit32 scope_list (lval_varname (varn_name ^(get_id "bits"))) of
     | SOME n_bits =>
@@ -337,11 +337,11 @@ Definition flatten_v_l_def:
 End
 Definition packet_out_emit_gen_def:
  (packet_out_emit_gen (ascope_lookup:'a -> num -> (core_v_ext + 'b) option) ascope_update (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_ext_ref i) =>
    (case lookup_ascope_gen ascope_lookup ascope i of
     | SOME (INL (core_v_ext_packet packet_out_bl)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "data"))) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "data"))) of
       | SOME (v_header F x_v_l) => SOME (ascope, scope_list, status_returnv v_bot)
       | SOME (v_header T x_v_l) =>
        (case flatten_v_l (MAP SND x_v_l) of
@@ -365,7 +365,7 @@ End
 
 Definition header_is_valid_def:
  (header_is_valid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_header valid_bit x_v_l) =>
    SOME (ascope, scope_list, status_returnv (v_bool valid_bit))
   | _ => NONE
@@ -375,9 +375,9 @@ End
 
 Definition header_set_valid_def:
  (header_set_valid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_header valid_bit x_v_l) =>
-   (case assign' scope_list (v_header T x_v_l) (lval_varname (varn_name ^(get_id "this"))) of
+   (case assign_exec scope_list (v_header T x_v_l) (lval_varname (varn_name ^(get_id "this"))) of
     | SOME scope_list' =>
      SOME (ascope, scope_list', status_returnv v_bot)
     | NONE => NONE)
@@ -387,9 +387,9 @@ End
 
 Definition header_set_invalid_def:
  (header_set_invalid (ascope:'a, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name ^(get_id "this"))) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name ^(get_id "this"))) of
   | SOME (v_header valid_bit x_v_l) =>
-   (case assign' scope_list (v_header F x_v_l) (lval_varname (varn_name ^(get_id "this"))) of
+   (case assign_exec scope_list (v_header F x_v_l) (lval_varname (varn_name ^(get_id "this"))) of
     | SOME scope_list' =>             
      SOME (ascope, scope_list', status_returnv v_bot)
     | NONE => NONE)

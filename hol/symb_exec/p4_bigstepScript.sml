@@ -3656,7 +3656,7 @@ Induct_on ‘n’ >- (
   gvs[stmt_exec_def, is_v_def, stmt_multi_exec'_check_state_def]
  ) >>
  gs[stmt_exec_ass_def] >>
- imp_res_tac assign'_LENGTH >>
+ imp_res_tac assign_exec_LENGTH >>
  imp_res_tac separate_SOME_imp >>
  imp_res_tac separate_imp_separate_exec >>
  gs[stmt_multi_exec'_check_state_def]
@@ -3690,7 +3690,7 @@ Cases_on ‘x1'’ >> Cases_on ‘x2’ >> (
   gs[is_v_def]
  ) >>
  gs[stmt_exec_ass_def] >>
- imp_res_tac assign'_LENGTH >>
+ imp_res_tac assign_exec_LENGTH >>
  imp_res_tac separate_SOME_imp >>
  imp_res_tac separate_imp_separate_exec >>
  gs[stmt_multi_exec'_check_state_def]
@@ -4474,9 +4474,9 @@ LENGTH scope_lists' = LENGTH scope_lists
 Proof
 rpt strip_tac >>
 Cases_on ‘e’ >> Cases_on ‘lval’ >> (
- gvs[stmt_exec_ass_def, assign'_def, AllCaseEqs()]
+ gvs[stmt_exec_ass_def, assign_exec_def, AllCaseEqs()]
 ) >>
-imp_res_tac assign'_LENGTH
+imp_res_tac assign_exec_LENGTH
 QED
 
 Theorem bigstep_stmt_exec_imp:
@@ -7351,7 +7351,7 @@ Induct_on ‘stmt’ >- (
       gs[is_v_def]
      ) >>
      gs[stmt_exec_ass_def] >>
-     imp_res_tac assign'_LENGTH >>
+     imp_res_tac assign_exec_LENGTH >>
      gs[]
     ) >>
     imp_res_tac separate_SOME_imp >>
@@ -7793,7 +7793,7 @@ Induct_on ‘stmt’ >- (
       gs[is_v_def]
      ) >>
      gs[stmt_exec_ass_def] >>
-     imp_res_tac assign'_LENGTH >>
+     imp_res_tac assign_exec_LENGTH >>
      gs[]
     ) >>
     imp_res_tac separate_SOME_imp >>

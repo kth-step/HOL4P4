@@ -58,7 +58,7 @@ Cases_on `frame_list` >| [
   gs[clause_name_def] >>
   qexistsl_tac [‘g_scope_list'’, ‘g_scope_list''’, ‘g_scope_list'3'’, ‘g_scope_list'4'’, ‘g_scope_list'5'’, ‘g_scope_list'6'’, ‘scope_list'’, ‘stmt_stack'’, ‘v’] >>
   gvs[lambda_FST, lambda_SND] >>
-  gvs[scopes_to_pass_exec_imp, scopes_to_retrieve_exec_imp, assign'_imp, copyout_exec_imp],
+  gvs[scopes_to_pass_exec_imp, scopes_to_retrieve_exec_imp, assign_exec_imp, copyout_exec_imp],
 
   (* comp1 *)
   assume_tac stmt_stack_exec_sound_red >>

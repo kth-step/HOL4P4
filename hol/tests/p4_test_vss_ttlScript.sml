@@ -129,11 +129,11 @@ val init_astate =
 
 val ctx = ``p4_vss_actx r``;
 val stop_consts_rewr = [``compute_checksum16``];
-Definition vss_updated_checksum16'_def:
- vss_updated_checksum16' (w16_list:bool list) = 
-  MAP $~ (sub_ones_complement' ([T; T; T; T; T; T; T; F; T; T; T; T; T; T; T; T], w16_list))
+Definition vss_updated_checksum16_def:
+ vss_updated_checksum16 (w16_list:bool list) = 
+  MAP $~ (sub_ones_complement ([T; T; T; T; T; T; T; F; T; T; T; T; T; T; T; T], w16_list))
 End
-val stop_consts_never = [``vss_updated_checksum16'``];
+val stop_consts_never = [``vss_updated_checksum16``];
 
 val ass1 =
  ``compute_checksum16
@@ -173,7 +173,7 @@ val ass2 =
      [src16; src17; src18; src19; src20; src21; src22; src23;
 	  src24; src25; src26; src27; src28; src29; src30; src31];
      [F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F];
-     [F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F]] = SOME $ vss_updated_checksum16' [hc0; hc1; hc2; hc3; hc4; hc5; hc6; hc7; hc8; hc9; hc10; hc11; hc12; hc13; hc14; hc15]``;
+     [F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F]] = SOME $ vss_updated_checksum16 [hc0; hc1; hc2; hc3; hc4; hc5; hc6; hc7; hc8; hc9; hc10; hc11; hc12; hc13; hc14; hc15]``;
 val ctxt = CONJ (ASSUME ass1) (ASSUME ass2);
 
 (*************************************************)
@@ -257,7 +257,7 @@ val fwd_thm = GEN_ALL $ eval_under_assum vss_arch_ty ctx init_astate_fwd stop_co
 val expected_fwd =
  let
   val bits = fst $ dest_list input_fwd
-  val csum = ``vss_updated_checksum16' [hc0; hc1; hc2; hc3; hc4; hc5; hc6; hc7; hc8; hc9; hc10; hc11; hc12; hc13; hc14; hc15]``
+  val csum = ``vss_updated_checksum16 [hc0; hc1; hc2; hc3; hc4; hc5; hc6; hc7; hc8; hc9; hc10; hc11; hc12; hc13; hc14; hc15]``
   val dst_bits = fst $ dest_list $ rhs $ concl $ EVAL ``fixwidth 48 (n2v 1)``
   val prefix = mk_list (dst_bits @ List.take (List.drop (bits, 48), 128) @ fst (dest_list (ttl_bits 1)) @ List.take (List.drop (bits, 184), 8), bool)
   val suffix = mk_list (List.drop (bits, 208), bool)

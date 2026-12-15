@@ -2902,8 +2902,8 @@ Definition word_def:
  word value width = (fixwidth width $ n2v value, width)
 End
 
-Definition slice'_def:
- slice' (v, n) (vec1, len1) (vec2, len2) =
+Definition slice_exec_def:
+ slice_exec (v, n) (vec1, len1) (vec2, len2) =
   let hi = v2n vec1 in
   let lo = v2n vec2 in
   if lo <= hi /\ hi < n /\ LENGTH v = n
@@ -2912,15 +2912,15 @@ Definition slice'_def:
   else NONE
 End
 
-Definition slice_lval'_def:
- slice_lval' v e1 e2 =
+Definition slice_lval_exec_def:
+ slice_lval_exec v e1 e2 =
   case v of
   | (v_bit (v, bl)) =>
    (case e1 of
     | (e_v (v_bit (v1, bl1))) =>
      (case e2 of
       | (e_v (v_bit (v2, bl2))) =>
-       (case slice' (v, bl) (v1, bl1) (v2, bl2) of
+       (case slice_exec (v, bl) (v1, bl1) (v2, bl2) of
         | SOME bitv => SOME $ v_bit bitv
         | NONE => NONE)
       | _ => NONE)
@@ -2928,18 +2928,18 @@ Definition slice_lval'_def:
   | _ => NONE
 End
 
-Definition lookup_lval'_def:
- (lookup_lval' (ss:scope list) (lval_varname x) = lookup_v ss x) /\
- (lookup_lval' ss (lval_field lval f) =
-  case lookup_lval' ss lval of
+Definition lookup_lval_exec_def:
+ (lookup_lval_exec (ss:scope list) (lval_varname x) = lookup_v ss x) /\
+ (lookup_lval_exec ss (lval_field lval f) =
+  case lookup_lval_exec ss lval of
   | SOME v => acc_f v f
   | NONE => NONE) /\
- (lookup_lval' ss (lval_slice lval e1 e2) =
-  case lookup_lval' ss lval of
-   | SOME (v_bit (v, bl)) => slice_lval' (v_bit (v, bl)) e1 e2
+ (lookup_lval_exec ss (lval_slice lval e1 e2) =
+  case lookup_lval_exec ss lval of
+   | SOME (v_bit (v, bl)) => slice_lval_exec (v_bit (v, bl)) e1 e2
    | _ => NONE) /\
- (lookup_lval' ss lval_null = NONE ) /\
- (lookup_lval' ss (lval_paren lval) = lookup_lval' ss lval) 
+ (lookup_lval_exec ss lval_null = NONE ) /\
+ (lookup_lval_exec ss (lval_paren lval) = lookup_lval_exec ss lval) 
 End
 
 
@@ -2952,8 +2952,8 @@ Definition replace_bits_def:
   else NONE
 End
 
-Definition assign_to_slice'_def:
- assign_to_slice' vb vb' ev1 ev2 =
+Definition assign_to_slice_exec_def:
+ assign_to_slice_exec vb vb' ev1 ev2 =
   (case ev1 of
    | (e_v (v_bit (bl1, n1))) =>
     (case ev2 of
@@ -2966,8 +2966,8 @@ Definition assign_to_slice'_def:
    | _ => NONE)
 End
 
-Definition assign'_def:
- (assign' ss v (lval_varname x) =
+Definition assign_exec_def:
+ (assign_exec ss v (lval_varname x) =
   case find_topmost_map ss x of
   | SOME (i, sc) =>
    (case lookup_out ss x of
@@ -2975,38 +2975,38 @@ Definition assign'_def:
       SOME (LUPDATE (AUPDATE sc (x, (v, str_opt))) i ss)
     | NONE => NONE)
   | _ => NONE) /\
- (assign' ss v (lval_field lval f) =
-  case lookup_lval' ss lval of
+ (assign_exec ss v (lval_field lval f) =
+  case lookup_lval_exec ss lval of
   | SOME (v_struct f_v_l) =>
    (case INDEX_OF f (MAP FST f_v_l) of
-    | SOME i => assign' ss (v_struct (LUPDATE (f, v) i f_v_l)) lval
+    | SOME i => assign_exec ss (v_struct (LUPDATE (f, v) i f_v_l)) lval
     | NONE => NONE)
   | SOME (v_header validity f_v_l) =>
    (case INDEX_OF f (MAP FST f_v_l) of
-    | SOME i => assign' ss (v_header validity (LUPDATE (f, v) i f_v_l)) lval
+    | SOME i => assign_exec ss (v_header validity (LUPDATE (f, v) i f_v_l)) lval
     | NONE => NONE)
    | _ => NONE) /\    
- (assign' ss v (lval_slice lval ev1 ev2) =
+ (assign_exec ss v (lval_slice lval ev1 ev2) =
   case v of
   | v_bit vb =>
-   (case lookup_lval' ss lval of
+   (case lookup_lval_exec ss lval of
     | SOME (v_bit vb') =>
-     (case assign_to_slice' vb vb' ev1 ev2 of
-      | SOME v_res => assign' ss v_res lval
+     (case assign_to_slice_exec vb vb' ev1 ev2 of
+      | SOME v_res => assign_exec ss v_res lval
       | _ => NONE)
     | _ => NONE)
   | _ => NONE) /\
- (assign' ss v lval_null = SOME ss) /\
- (assign' ss v (lval_paren lval) = assign' ss v lval)
+ (assign_exec ss v lval_null = SOME ss) /\
+ (assign_exec ss v (lval_paren lval) = assign_exec ss v lval)
 End
 
-Theorem assign'_LENGTH:
+Theorem assign_exec_LENGTH:
 !scope_list v lval scope_list'.
-assign' scope_list v lval = SOME scope_list' ==>
+assign_exec scope_list v lval = SOME scope_list' ==>
 LENGTH scope_list' = LENGTH scope_list
 Proof
 Induct_on ‘lval’ >> (
- fs[assign'_def]
+ fs[assign_exec_def]
 ) >| [
  rpt strip_tac >>
  Cases_on ‘find_topmost_map scope_list v’ >> (
@@ -3020,7 +3020,7 @@ Induct_on ‘lval’ >> (
  metis_tac[listTheory.LENGTH_LUPDATE],
 
  rpt strip_tac >>
- Cases_on ‘lookup_lval' scope_list lval’ >> (
+ Cases_on ‘lookup_lval_exec scope_list lval’ >> (
   fs[]
  ) >>
  Cases_on ‘x’ >> (
@@ -3036,13 +3036,13 @@ Induct_on ‘lval’ >> (
  Cases_on ‘v’ >> (
   fs[]
  ) >>
- Cases_on ‘lookup_lval' scope_list lval’ >> (
+ Cases_on ‘lookup_lval_exec scope_list lval’ >> (
   fs[]
  ) >>
  Cases_on ‘x’ >> (
   fs[]
  ) >>
- Cases_on ‘assign_to_slice' p p' e0 e’ >> (
+ Cases_on ‘assign_to_slice_exec p p' e0 e’ >> (
   fs[]
  ) >>
  res_tac,
@@ -3056,25 +3056,11 @@ Definition match_all_e_alt_def:
  match_all_e_alt s_l e_l = match_all (ZIP(vl_of_el e_l, s_l))
 End
 
+(* The bytes of a bit list whose length is a multiple of 8 (unspecified otherwise) *)
 Definition v2w8l_def:
- (v2w8l [] = SOME []) /\
- (v2w8l l =
-  case oTAKE 8 l of
-  | SOME v =>
-   (case v2w8l (DROP 8 l) of
-    | SOME res =>
-     SOME (((v2w v):word8)::res)
-    | NONE => NONE)
-  | NONE => NONE)
-Termination
-WF_REL_TAC ‘measure ( \ (bl). LENGTH bl)’ \\
-fs[listTheory.LENGTH_DROP]
-End
-(* Same as the above, using partiality instead of option type *)
-Definition v2w8l'_def:
- (v2w8l' [] = []) /\
- (v2w8l' (a::(b::(c::(d::(e::(f::(g::(h::t)))))))) =
-   (((v2w [a;b;c;d;e;f;g;h]):word8)::(v2w8l' t)))
+ (v2w8l [] = []) /\
+ (v2w8l (a::(b::(c::(d::(e::(f::(g::(h::t)))))))) =
+   (((v2w [a;b;c;d;e;f;g;h]):word8)::(v2w8l t)))
 End
 
 Theorem boolify_LENGTH:
@@ -3185,7 +3171,7 @@ Definition arg_lval_v_exec_def:
  arg_lval_v_exec ss lval e =
   case e of
   | e_saved e' v => SOME v
-  | _ => lookup_lval' ss lval
+  | _ => lookup_lval_exec ss lval
 End
 
 Definition one_arg_val_for_newscope_exec_def:
@@ -3242,7 +3228,7 @@ Definition update_return_frame_exec_def:
       (case lookup_map ss_curr (varn_name x) of
        | SOME (v, stret_opt) =>
         (case stret_opt of
-         | SOME stret => assign' ss_temp v stret
+         | SOME stret => assign_exec ss_temp v stret
          | NONE => NONE)
        | _ => NONE)
      | NONE => NONE

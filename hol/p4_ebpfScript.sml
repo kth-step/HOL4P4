@@ -76,11 +76,11 @@ End
 (* Note that the "sparse" flag of the constructor is irrelevant for our representation, so this isn't used here. *)
 Definition CounterArray_construct:
  (CounterArray_construct ((counter, ext_obj_map, v_map, ctrl, oracle_index):ebpf_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "max_index")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "max_index")) of
   | SOME (v_bit (bl,n)) =>
    let bitstring_list = REPLICATE (v2n bl) ((n2w 0):word32) in
    let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (ebpf_v_ext_counterArray bitstring_list)) in
-   (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
+   (case assign_exec scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
     | SOME scope_list' =>
      SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
     | NONE => NONE)
@@ -100,11 +100,11 @@ End
 
 Definition CounterArray_increment:
  (CounterArray_increment ((counter, ext_obj_map, v_map, ctrl, oracle_index):ebpf_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP ext_obj_map i of
     | SOME (INR (ebpf_v_ext_counterArray bitstring_list)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
       | SOME (v_bit (bl,n)) =>
        let bitstring_list' = update_index ($word_add (1w:word32)) (v2n bl) bitstring_list in
         SOME ((counter, AUPDATE ext_obj_map (i, INR (ebpf_v_ext_counterArray bitstring_list')), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
@@ -119,13 +119,13 @@ End
 
 Definition CounterArray_add:
  (CounterArray_add ((counter, ext_obj_map, v_map, ctrl, oracle_index):ebpf_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
   | SOME (v_ext_ref i) =>
    (case ALOOKUP ext_obj_map i of
     | SOME (INR (ebpf_v_ext_counterArray bitstring_list)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
       | SOME (v_bit (bl,n)) =>
-       (case lookup_lval' scope_list (lval_varname (varn_name "value")) of
+       (case lookup_lval_exec scope_list (lval_varname (varn_name "value")) of
         | SOME (v_bit (bl',n')) =>
          let bitstring_list' = update_index ($word_add ((v2w bl'):word32)) (v2n bl) bitstring_list in
           SOME ((counter, AUPDATE ext_obj_map (i, INR (ebpf_v_ext_counterArray bitstring_list')), v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)

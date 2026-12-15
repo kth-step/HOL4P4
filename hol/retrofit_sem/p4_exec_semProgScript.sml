@@ -158,14 +158,14 @@ Cases_on ‘n’ \\ gs[]
 QED
 val _ = update_precondition seg_side_thm;
 val _ = translate bitv_bitslice_def;
-val _ = translate slice'_def;
-Theorem slice'_side:
-!v1 v2 v3. slice'_side v1 v2 v3
+val _ = translate slice_exec_def;
+Theorem slice_exec_side:
+!v1 v2 v3. slice_exec_side v1 v2 v3
 Proof
-simp[Once $ definition "slice'_side_def"] \\
+simp[Once $ definition "slice_exec_side_def"] \\
 simp[Once $ definition "bitv_bitslice_side_def"]
 QED
-val _ = update_precondition slice'_side;
+val _ = update_precondition slice_exec_side;
 val _ = translate e_exec_slice_def;
 
 (* Function call *)
@@ -185,10 +185,10 @@ val _ = translate unred_arg_index_def;
 val _ = translate is_d_in_def;
 val _ = translate bitstringTheory.extend_def;
 
-val _ = translate slice_lval'_def;
+val _ = translate slice_lval_exec_def;
 val _ = translate acc_f_def;
 val _ = translate lookup_v_def;
-val _ = translate lookup_lval'_def;
+val _ = translate lookup_lval_exec_def;
 
 val _ = translate v_of_e_def;
 (* Initialisation of out-directed arguments: the CakeML-translated semantics is
@@ -379,9 +379,9 @@ val _ = translate separate_exec_def;
 
 val _ = translate lookup_out_def;
 val _ = translate replace_bits_def;
-val _ = translate assign_to_slice'_def;
+val _ = translate assign_to_slice_exec_def;
 val _ = translate listTheory.INDEX_OF_def;
-val _ = translate assign'_def;
+val _ = translate assign_exec_def;
 val _ = translate stmt_exec_ass_def;
 
 (* Conditional *)
@@ -513,18 +513,18 @@ val _ = translate v2w16s'''_def;
 val _ = translate header_entries2v_def;
 val _ = translate v2w16s''_def;
 val _ = translate pad_bits_def;
-val _ = translate get_checksum_incr''_def;
-Theorem get_checksum_incr''_side_thm:
- !v4 v3. get_checksum_incr''_side v4 v3
+val _ = translate get_checksum_incr_def;
+Theorem get_checksum_incr_side_thm:
+ !v4 v3. get_checksum_incr_side v4 v3
 Proof
-rw[fetch "-" "get_checksum_incr''_side_def", fetch "-" "pad_bits_side_def"] >>
+rw[fetch "-" "get_checksum_incr_side_def", fetch "-" "pad_bits_side_def"] >>
 `LENGTH v1 MOD 16 < 16` by simp[] >>
 simp[]
 QED
-val _ = update_precondition get_checksum_incr''_side_thm;
+val _ = update_precondition get_checksum_incr_side_thm;
 
 val _ = translate add_with_carry'_def;
-val _ = translate add_ones_complement'_def;
+val _ = translate add_ones_complement_def;
 val _ = translate compute_checksum16_inner_def;
 val _ = translate all_lists_length_16_def;
 val _ = translate compute_checksum16_def;
@@ -539,7 +539,7 @@ rpt strip_tac \\
 gs[all_lists_length_16_def, Once $ theorem "compute_checksum16_inner_side_def"] \\
 Cases_on ‘v1’ >- (
  gs[theorem "compute_checksum16_inner_side_def",
-    compute_checksum16_inner_def, Once $ definition "add_ones_complement'_side_def",
+    compute_checksum16_inner_def, Once $ definition "add_ones_complement_side_def",
     Once $ definition "add_with_carry'_side_def"] \\
  rpt strip_tac \\ (
   gs[bitstringTheory.fixwidth_def, AllCaseEqs(), bitstringTheory.zero_extend_def,
@@ -548,12 +548,12 @@ Cases_on ‘v1’ >- (
 ) \\
 qpat_x_assum ‘!x2 x1. _’ (fn thm => ASSUME_TAC $ Q.SPECL [‘h'’, ‘t’] thm) \\
 simp[Once $ theorem "compute_checksum16_inner_side_def",
-     Once $ definition "add_ones_complement'_side_def",
+     Once $ definition "add_ones_complement_side_def",
      Once $ definition "add_with_carry'_side_def"] \\
 rpt strip_tac >- (
  gs[]
 ) >- (
- gs[compute_checksum16_inner_def, add_ones_complement'_def, add_with_carry'_def,
+ gs[compute_checksum16_inner_def, add_ones_complement_def, add_with_carry'_def,
     AllCaseEqs(), bitstringTheory.fixwidth_def, AllCaseEqs(),
     bitstringTheory.zero_extend_def, listTheory.PAD_LEFT]
 ) >- (

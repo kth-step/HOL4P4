@@ -117,9 +117,9 @@ End
 (* NOTE: 511 is the default drop port *)
 Definition v1model_mark_to_drop_def:
  v1model_mark_to_drop (v1model_ascope:v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case assign' scope_list (v_bit (fixwidth 9 (n2v 511), 9)) (lval_field (lval_varname (varn_name "standard_metadata")) "egress_spec") of
+  case assign_exec scope_list (v_bit (fixwidth 9 (n2v 511), 9)) (lval_field (lval_varname (varn_name "standard_metadata")) "egress_spec") of
    | SOME scope_list' =>
-    (case assign' scope_list' (v_bit (fixwidth 16 (n2v 0), 16)) (lval_field (lval_varname (varn_name "standard_metadata")) "mcast_grp") of
+    (case assign_exec scope_list' (v_bit (fixwidth 16 (n2v 0), 16)) (lval_field (lval_varname (varn_name "standard_metadata")) "mcast_grp") of
      | SOME scope_list'' =>
       SOME (v1model_ascope, scope_list'', status_returnv v_bot)
      | NONE => NONE)
@@ -177,7 +177,7 @@ End
 (* As BMv2: the smallest length requested for the packet, in bytes, cuts the output *)
 Definition v1model_truncate_def:
  v1model_truncate ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "length")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "length")) of
   | SOME (v_bit (bl, n)) =>
    let bl' = (case ALOOKUP v_map "truncate_length" of
               | SOME (v_bit (bl_old, n_old)) => if v2n bl_old <= v2n bl then bl_old else bl
@@ -254,21 +254,21 @@ End
 (* The width of the result is that of the out parameter, as in register_read *)
 Definition v1model_hash_def:
  v1model_hash random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "result")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "result")) of
   | SOME (v_bit (bl_res, width)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "algo")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "algo")) of
     | SOME (v_bit (bl_algo, n_algo)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "base")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "base")) of
       | SOME (v_bit (bl_base, n_base)) =>
-       (case lookup_lval' scope_list (lval_varname (varn_name "max")) of
+       (case lookup_lval_exec scope_list (lval_varname (varn_name "max")) of
         | SOME (v_bit (bl_max, n_max)) =>
-         (case lookup_lval' scope_list (lval_varname (varn_name "data")) of
+         (case lookup_lval_exec scope_list (lval_varname (varn_name "data")) of
           | SOME data =>
            (case data_bits data of
             | SOME bl =>
              (case v1model_hash_inner (v2n bl_algo) width oracle_index random_oracle bl of
               | SOME (h, oracle_index') =>
-               (case assign' scope_list (v_bit (fixwidth width (n2v (v1model_hash_range (v2n bl_base) (v2n bl_max) h)), width)) (lval_varname (varn_name "result")) of
+               (case assign_exec scope_list (v_bit (fixwidth width (n2v (v1model_hash_range (v2n bl_base) (v2n bl_max) h)), width)) (lval_varname (varn_name "result")) of
                 | SOME scope_list' =>
                  SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index'), scope_list', status_returnv v_bot)
                 | NONE => NONE)
@@ -299,13 +299,13 @@ End
 (* The width of the result is that of the out parameter, as in register_read *)
 Definition v1model_random_def:
  v1model_random random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "result")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "result")) of
   | SOME (v_bit (bl_res, w)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "lo")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "lo")) of
     | SOME (v_bit (bl_lo, n_lo)) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "hi")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "hi")) of
       | SOME (v_bit (bl_hi, n_hi)) =>
-       (case assign' scope_list (v_bit (v1model_random_inner bl_lo bl_hi w oracle_index random_oracle, w)) (lval_varname (varn_name "result")) of
+       (case assign_exec scope_list (v_bit (v1model_random_inner bl_lo bl_hi w oracle_index random_oracle, w)) (lval_varname (varn_name "result")) of
         | SOME scope_list' =>
          SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index + w), scope_list', status_returnv v_bot)
         | NONE => NONE)
@@ -331,24 +331,24 @@ End
 (* Any algorithm, data length and checksum width; the comparison is numeric, as in bmv2 *)
 Definition v1model_verify_checksum_gen_def:
  (v1model_verify_checksum_gen with_payload ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  (case lookup_lval' scope_list (lval_varname (varn_name "condition")) of
+  (case lookup_lval_exec scope_list (lval_varname (varn_name "condition")) of
    | SOME $ v_bool b =>
     if b
     then
-     (case lookup_lval' scope_list (lval_varname (varn_name "algo")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "algo")) of
       | SOME $ v_bit (bl, n) =>
-       (case lookup_lval' scope_list (lval_varname (varn_name "data")) of
+       (case lookup_lval_exec scope_list (lval_varname (varn_name "data")) of
         | SOME data =>
          (case OPTION_BIND (data_bits data) (v1model_checksum_data with_payload ext_obj_map v_map) of
           | SOME bl_data =>
            (case v1model_hash_det (v2n bl) bl_data of
             | SOME h =>
-             (case lookup_lval' scope_list (lval_varname (varn_name "checksum")) of
+             (case lookup_lval_exec scope_list (lval_varname (varn_name "checksum")) of
               | SOME $ v_bit (bl', n') =>
                (if v2n bl' = h
                 then SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index), scope_list, status_returnv v_bot)
                 else
-                 (case assign' [v_map_to_scope v_map] (v_bit ([T], 1)) (lval_field (lval_varname (varn_name "standard_metadata")) "checksum_error") of
+                 (case assign_exec [v_map_to_scope v_map] (v_bit ([T], 1)) (lval_field (lval_varname (varn_name "standard_metadata")) "checksum_error") of
                   | SOME [v_map_scope] =>
                    (case scope_to_vmap v_map_scope of
                     | SOME v_map' =>
@@ -386,23 +386,23 @@ End
 (* csum16 into a 16-bit field stays the folded v1model_update_checksum_inner for symbolic execution *)
 Definition v1model_update_checksum_gen_def:
  (v1model_update_checksum_gen with_payload ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  (case lookup_lval' scope_list (lval_varname (varn_name "condition")) of
+  (case lookup_lval_exec scope_list (lval_varname (varn_name "condition")) of
    | SOME $ v_bool b =>
     if b
     then
-     (case lookup_lval' scope_list (lval_varname (varn_name "algo")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "algo")) of
       | SOME $ v_bit (bl, n) =>
-       (case lookup_lval' scope_list (lval_varname (varn_name "data")) of
+       (case lookup_lval_exec scope_list (lval_varname (varn_name "data")) of
         | SOME data =>
          (case OPTION_BIND (data_bits data) (v1model_checksum_data with_payload ext_obj_map v_map) of
           | SOME bl_data =>
-           (case lookup_lval' scope_list (lval_varname (varn_name "checksum")) of
+           (case lookup_lval_exec scope_list (lval_varname (varn_name "checksum")) of
             | SOME $ v_bit (bl', n') =>
              if v2n bl = 6 /\ n' = 16
              then
               (case v1model_update_checksum_inner (pad_bits 16 bl_data) of
                | SOME checksum =>
-                (case assign' scope_list checksum (lval_varname (varn_name "checksum")) of
+                (case assign_exec scope_list checksum (lval_varname (varn_name "checksum")) of
                  | SOME scope_list' =>
                   SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
                  | NONE => NONE)
@@ -410,7 +410,7 @@ Definition v1model_update_checksum_gen_def:
              else
               (case v1model_hash_det (v2n bl) bl_data of
                | SOME h =>
-                (case assign' scope_list (v_bit (fixwidth n' (n2v h), n')) (lval_varname (varn_name "checksum")) of
+                (case assign_exec scope_list (v_bit (fixwidth n' (n2v h), n')) (lval_varname (varn_name "checksum")) of
                  | SOME scope_list' =>
                   SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
                  | NONE => NONE)
@@ -457,14 +457,14 @@ End
 (* v1model.p4 leaves the initial contents unspecified (BMv2 zeroes them), so they are oracle bits *)
 Definition register_construct_def:
  (register_construct random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "size")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "size")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "targ1")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "targ1")) of
     | SOME (v_bit (bl', n')) =>
      let size = v2n bl in
      let width = n' in
      let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_register (v1model_register_construct_inner size width oracle_index random_oracle))) in
-     (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
+     (case assign_exec scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
       | SOME scope_list' =>
        SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index + (size*width)), scope_list', status_returnv v_bot)
       | NONE => NONE)
@@ -476,15 +476,15 @@ End
 (* OLD:
 Definition register_read_def:
  (register_read ((counter, ext_obj_map, v_map, ctrl):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
     | SOME (v_ext_ref i) =>
      (case ALOOKUP ext_obj_map i of
       | SOME (INR (v1model_v_ext_register array)) =>
        (case oEL (v2n bl) array of
         | SOME (bl', n') =>
-         (case assign' scope_list (v_bit (bl', n')) (lval_varname (varn_name "result")) of
+         (case assign_exec scope_list (v_bit (bl', n')) (lval_varname (varn_name "result")) of
           | SOME scope_list' =>
            SOME ((counter, ext_obj_map, v_map, ctrl), scope_list', status_returnv v_bot)
           | NONE => NONE)
@@ -508,17 +508,17 @@ End
 (* Always has a result (v1model.p4); the oracle index advances by the result width, also in range *)
 Definition register_read_def:
  (register_read random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
     | SOME (v_ext_ref i) =>
      (case ALOOKUP ext_obj_map i of
       | SOME (INR (v1model_v_ext_register array)) =>
        (* TODO: HACK, looking up the result variable to get the result width. *)
-       (case lookup_lval' scope_list (lval_varname (varn_name "result")) of
+       (case lookup_lval_exec scope_list (lval_varname (varn_name "result")) of
         | SOME (v_bit (bl'', n'')) =>
          let (bl', n') = v1model_register_read_inner n'' bl array oracle_index random_oracle in
-           (case assign' scope_list (v_bit (bl', n')) (lval_varname (varn_name "result")) of
+           (case assign_exec scope_list (v_bit (bl', n')) (lval_varname (varn_name "result")) of
             | SOME scope_list' =>
              SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index + n''), scope_list', status_returnv v_bot)
             | NONE => NONE)
@@ -537,11 +537,11 @@ End
 
 Definition register_write_def:
  (register_write ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "value")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "value")) of
     | SOME (v_bit (bl', n')) =>
-     (case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+     (case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
       | SOME (v_ext_ref i) =>
        (case ALOOKUP ext_obj_map i of
         | SOME (INR (v1model_v_ext_register array)) =>
@@ -562,12 +562,12 @@ End
 (* Counter state: CounterType, size and the (packets, bytes) of the touched indices *)
 Definition counter_construct_def:
  (counter_construct ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "size")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "size")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "type")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "type")) of
     | SOME (v_bit (bl', n')) =>
      let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_counter (v2n bl', v2n bl, []))) in
-     (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
+     (case assign_exec scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
       | SOME scope_list' =>
        SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
       | NONE => NONE)
@@ -588,9 +588,9 @@ End
 
 Definition counter_count_def:
  (counter_count ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "index")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "index")) of
   | SOME (v_bit (bl, n)) =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "this")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "this")) of
     | SOME (v_ext_ref i) =>
      (case ALOOKUP ext_obj_map i of
       | SOME (INR (v1model_v_ext_counter counter_state)) =>
@@ -616,7 +616,7 @@ End
 Definition ipsec_crypt_construct_def:
  (ipsec_crypt_construct ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
    let ext_obj_map' = AUPDATE ext_obj_map (counter, INR (v1model_v_ext_ipsec_crypt)) in
-   (case assign' scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
+   (case assign_exec scope_list (v_ext_ref counter) (lval_varname (varn_name "this")) of
     | SOME scope_list' =>
      SOME ((counter + 1, ext_obj_map', v_map, ctrl, oracle_index), scope_list', status_returnv v_bot)
     | NONE => NONE)
@@ -643,17 +643,17 @@ End
 (* The P4-IPsec extern marks the packet for dropping on a failed HMAC check, so egress_spec is drawn *)
 Definition ipsec_crypt_decrypt_aes_ctr_def:
  (ipsec_crypt_decrypt_aes_ctr random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "ipv4")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "ipv4")) of
   | SOME ipv4_header =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "esp")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "esp")) of
     | SOME esp_header =>
      let (v1, oracle_index') = init_out_v random_oracle oracle_index ipv4_header in
-     (case assign' scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
+     (case assign_exec scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
       | SOME scope_list' =>
        let (v2, oracle_index'') = init_out_v random_oracle oracle_index' esp_header in
-       (case assign' scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
+       (case assign_exec scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
         | SOME scope_list'' =>
-         (case assign' scope_list'' (v_bit (get_oracle_calls 9 oracle_index'' random_oracle, 9)) (lval_field (lval_varname (varn_name "standard_metadata")) "egress_spec") of
+         (case assign_exec scope_list'' (v_bit (get_oracle_calls 9 oracle_index'' random_oracle, 9)) (lval_field (lval_varname (varn_name "standard_metadata")) "egress_spec") of
           | SOME scope_list''' =>
            SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index'' + 9), scope_list''', status_returnv v_bot)
           | _ => NONE)
@@ -666,15 +666,15 @@ End
 
 Definition ipsec_crypt_encrypt_aes_ctr_def:
  (ipsec_crypt_encrypt_aes_ctr random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "ipv4")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "ipv4")) of
   | SOME ipv4_header =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "esp")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "esp")) of
     | SOME esp_header =>
      let (v1, oracle_index') = init_out_v random_oracle oracle_index ipv4_header in
-     (case assign' scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
+     (case assign_exec scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
       | SOME scope_list' =>
        let (v2, oracle_index'') = init_out_v random_oracle oracle_index' esp_header in
-       (case assign' scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
+       (case assign_exec scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
         | SOME scope_list'' =>
          SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index''), scope_list'', status_returnv v_bot)
         | _ => NONE)
@@ -686,15 +686,15 @@ End
 
 Definition ipsec_crypt_encrypt_null_def:
  (ipsec_crypt_encrypt_null random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "ipv4")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "ipv4")) of
   | SOME ipv4_header =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "esp")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "esp")) of
     | SOME esp_header =>
      let (v1, oracle_index') = init_out_v random_oracle oracle_index ipv4_header in
-     (case assign' scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
+     (case assign_exec scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
       | SOME scope_list' =>
        let (v2, oracle_index'') = init_out_v random_oracle oracle_index' esp_header in
-       (case assign' scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
+       (case assign_exec scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
         | SOME scope_list'' =>
          SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index''), scope_list'', status_returnv v_bot)
         | _ => NONE)
@@ -707,15 +707,15 @@ End
 (* The P4-IPsec extern leaves standard_metadata unchanged *)
 Definition ipsec_crypt_decrypt_null_def:
  (ipsec_crypt_decrypt_null random_oracle ((counter, ext_obj_map, v_map, ctrl, oracle_index):v1model_ascope, g_scope_list:g_scope_list, scope_list) =
-  case lookup_lval' scope_list (lval_varname (varn_name "ipv4")) of
+  case lookup_lval_exec scope_list (lval_varname (varn_name "ipv4")) of
   | SOME ipv4_header =>
-   (case lookup_lval' scope_list (lval_varname (varn_name "esp")) of
+   (case lookup_lval_exec scope_list (lval_varname (varn_name "esp")) of
     | SOME esp_header =>
      let (v1, oracle_index') = init_out_v random_oracle oracle_index ipv4_header in
-     (case assign' scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
+     (case assign_exec scope_list (set_validity T v1) (lval_varname (varn_name "ipv4")) of
       | SOME scope_list' =>
        let (v2, oracle_index'') = init_out_v random_oracle oracle_index' esp_header in
-       (case assign' scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
+       (case assign_exec scope_list' (set_validity T v2) (lval_varname (varn_name "esp")) of
         | SOME scope_list'' =>
          SOME ((counter, ext_obj_map, v_map, ctrl, oracle_index''), scope_list'', status_returnv v_bot)
         | _ => NONE)
@@ -855,7 +855,7 @@ Definition v1model_postparser_def:
           let v_map' = AUPDATE v_map ("hdr", v) in
            (case ALOOKUP v_map "parseError" of
             | SOME v' =>
-             (case assign' [v_map_to_scope v_map'] v' (lval_field (lval_varname (varn_name "standard_metadata")) "parser_error") of
+             (case assign_exec [v_map_to_scope v_map'] v' (lval_field (lval_varname (varn_name "standard_metadata")) "parser_error") of
               | SOME [v_map_scope] =>
                (case scope_to_vmap v_map_scope of
                 | SOME v_map'' =>

@@ -60,7 +60,7 @@ fun get_existentials eval_thm =
   [steps, ab_index', ascope', g_scope_list', arch_frame_list', status']
  end
 
- fun is_v2w8l' tm = is_comb tm andalso same_const (rator tm) “v2w8l'”
+ fun is_v2w8l tm = is_comb tm andalso same_const (rator tm) “v2w8l”
 
  (* Splits an expected bit list into its leading elements and its end: nil for
   * packets matched exactly, a tail variable for packets matched as a prefix *)
@@ -82,16 +82,16 @@ fun get_existentials eval_thm =
   end
 
  (* Witnesses for the existentially quantified variables of one conjunct
-  * v2w8l' expected = computed: the bits that are don't-care in the expected
+  * v2w8l expected = computed: the bits that are don't-care in the expected
   * packet, and the tail that remains after the expected prefix *)
  fun bits_witnesses tm =
   if not (is_eq tm) then [] else
   let
    val (test_l, test_r) = dest_eq tm
    val (test_l, test_r) =
-    if is_v2w8l' test_l then (test_l, test_r)
-    else if is_v2w8l' test_r then (test_r, test_l)
-    else raise ERR "bits_witnesses" "no v2w8l'"
+    if is_v2w8l test_l then (test_l, test_r)
+    else if is_v2w8l test_r then (test_r, test_l)
+    else raise ERR "bits_witnesses" "no v2w8l"
    val bits_r = fst $ dest_list $ rhs $ concl $ EVAL “FLAT $ MAP w2v ^test_r”
    val (prefix, rest) = split_bits $ rand test_l
    val n = length prefix
@@ -123,7 +123,7 @@ val exists_bits_tac =
       | NONE => raise ERR "exists_bits_tac" ("no witness for "^(term_to_string v))
     in
      MAP_EVERY (EXISTS_TAC o witness) existentials
-     >> FULL_SIMP_TAC (bool_ss++bitstringLib.v2w_n2w_ss) [v2w8l'_def]
+     >> FULL_SIMP_TAC (bool_ss++bitstringLib.v2w_n2w_ss) [v2w8l_def]
     end)
 
 in

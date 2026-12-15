@@ -253,7 +253,7 @@ End
 
 Definition e_exec_slice_def:
  (e_exec_slice (e_v (v_bit bitv1)) (e_v (v_bit bitv2)) (e_v (v_bit bitv3)) =
-  case slice' bitv1 bitv2 bitv3 of
+  case slice_exec bitv1 bitv2 bitv3 of
   | SOME bitv => SOME $ v_bit bitv
   | NONE => NONE)
   /\
@@ -281,7 +281,7 @@ End
 
 Definition stmt_exec_ass_def:
  (stmt_exec_ass lval (e_v v) ss =
-  assign' ss v lval)
+  assign_exec ss v lval)
   /\
  (stmt_exec_ass _ _ _ = NONE)
 End
@@ -307,12 +307,12 @@ Definition stmt_exec_cond_def:
 End
 
 (* Exportable version of save_arg of the relational semantics, using
- * lookup_lval' instead of lookup_lval. The exportable copyin_exec is in p4_aux *)
+ * lookup_lval_exec instead of lookup_lval. The exportable copyin_exec is in p4_aux *)
 Definition save_arg_exec_def:
  save_arg_exec gsl ss e =
   case get_lval_of_e e of
   | SOME lval =>
-   (case lookup_lval' (ss++gsl) lval of
+   (case lookup_lval_exec (ss++gsl) lval of
     | SOME v => SOME (e_saved e v)
     | NONE => NONE)
   | NONE => NONE
@@ -2083,7 +2083,7 @@ Definition frames_exec_def:
             (* Comp2 *)
             (case frame_list' of
              | [(funn, stmt_stack'', scope_list'')] =>
-              (case assign' g_scope_list'' v (lval_varname (varn_star funn)) of
+              (case assign_exec g_scope_list'' v (lval_varname (varn_star funn)) of
                | SOME g_scope_list''' =>
                 (case scopes_to_retrieve_exec funn func_map b_func_map g_scope_list g_scope_list''' of
                  | SOME g_scope_list'''' =>
@@ -2693,34 +2693,34 @@ PairCases_on ‘h’ >>
 gs[match_all_exec_def, match_all_def, match_exec_eq_match]
 QED
 
-Theorem slice'_imp:
+Theorem slice_exec_imp:
 !v bl v1 bl1 v2 bl2 bitv.
-slice' (v,bl) (v1,bl1) (v2,bl2) = SOME bitv ==>
+slice_exec (v,bl) (v1,bl1) (v2,bl2) = SOME bitv ==>
 slice (v,bl) (v1,bl1) (v2,bl2) = bitv
 Proof
-gs[slice'_def, slice_def]
+gs[slice_exec_def, slice_def]
 QED
 
-Theorem slice_lval'_imp:
+Theorem slice_lval_exec_imp:
 !v e0 e v'.
-slice_lval' v e0 e = SOME v' ==>
+slice_lval_exec v e0 e = SOME v' ==>
 slice_lval v e0 e = SOME v'
 Proof
-gs[slice_lval'_def] >>
+gs[slice_lval_exec_def] >>
 rpt strip_tac >>
-gvs[slice_lval_def, slice'_imp, AllCaseEqs()]
+gvs[slice_lval_def, slice_exec_imp, AllCaseEqs()]
 QED
 
-Theorem lookup_lval'_imp:
+Theorem lookup_lval_exec_imp:
 !lval ss v.
-lookup_lval' ss lval = SOME v ==>
+lookup_lval_exec ss lval = SOME v ==>
 lookup_lval ss lval = SOME v
 Proof
 Induct >> (
- gs[lookup_lval'_def, lookup_lval_def] >>
+ gs[lookup_lval_exec_def, lookup_lval_def] >>
  rpt strip_tac >>
  gvs[AllCaseEqs()] >>
- metis_tac[slice_lval'_imp]
+ metis_tac[slice_lval_exec_imp]
 )
 QED
 
@@ -2734,26 +2734,26 @@ Cases_on ‘vb’ >> Cases_on ‘vb'’ >> (
 )
 QED
 
-Theorem assign_to_slice'_imp:
+Theorem assign_to_slice_exec_imp:
 !vb vb' e0 e v.
-assign_to_slice' vb vb' e0 e = SOME v ==>
+assign_to_slice_exec vb vb' e0 e = SOME v ==>
 assign_to_slice vb vb' e0 e = SOME v
 Proof
-gs[assign_to_slice'_def, assign_to_slice_def] >>
+gs[assign_to_slice_exec_def, assign_to_slice_def] >>
 rpt strip_tac >>
 gvs[replace_bits_imp, AllCaseEqs()]
 QED
 
-Theorem assign'_imp:
+Theorem assign_exec_imp:
 !lval ss v ss'.
-assign' ss v lval = SOME ss' ==>
+assign_exec ss v lval = SOME ss' ==>
 assign ss v lval = SOME ss'
 Proof
 Induct >> (
- gs[assign'_def, assign_def, AllCaseEqs()]
+ gs[assign_exec_def, assign_def, AllCaseEqs()]
 ) >>
 rpt strip_tac >>
-metis_tac[lookup_lval'_imp, assign_to_slice'_imp]
+metis_tac[lookup_lval_exec_imp, assign_to_slice_exec_imp]
 QED
 
 Theorem separate_exec_imp:
@@ -2774,7 +2774,7 @@ Proof
 gs[save_arg_exec_def, save_arg_def] >>
 rpt strip_tac >>
 gvs[AllCaseEqs()] >>
-imp_res_tac lookup_lval'_imp >>
+imp_res_tac lookup_lval_exec_imp >>
 gs[]
 QED
 
@@ -2784,7 +2784,7 @@ arg_lval_v_exec ss lval e = SOME v ==>
 arg_lval_v ss lval e = SOME v
 Proof
 Cases_on ‘e’ >> (
- gs[arg_lval_v_exec_def, arg_lval_v_def, lookup_lval'_imp]
+ gs[arg_lval_v_exec_def, arg_lval_v_def, lookup_lval_exec_imp]
 )
 QED
 
@@ -2905,7 +2905,7 @@ rpt strip_tac >| [
  PairCases_on ‘d’ >>
  Cases_on ‘c’ >>
  gvs[AllCaseEqs()] >>
- metis_tac[assign'_imp]
+ metis_tac[assign_exec_imp]
 ]
 QED
 

@@ -224,7 +224,7 @@ Cases_on `is_v e` >> (
  ] >> (
   irule ((valOf o find_clause_stmt_red) "stmt_ass_v") >>
   fs[clause_name_def] >>
-  metis_tac[assign'_imp, separate_exec_imp]
+  metis_tac[assign_exec_imp, separate_exec_imp]
  ),
 
  Cases_on `stmt_stack` >| [

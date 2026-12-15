@@ -625,7 +625,7 @@ Theorem compute_checksum16_inner_LENGTH:
 !l. LENGTH (compute_checksum16_inner l) = 16
 Proof
 Cases >>
-simp[compute_checksum16_inner_def, add_ones_complement'_def, add_with_carry'_def, bitstringTheory.length_fixwidth] >>
+simp[compute_checksum16_inner_def, add_ones_complement_def, add_with_carry'_def, bitstringTheory.length_fixwidth] >>
 rw[bitstringTheory.length_fixwidth]
 QED
 

@@ -190,7 +190,7 @@ Cases_on `is_v_bit e1` >> (
  irule ((valOf o find_clause_e_red) "e_slice_v") >>
  fs [clause_name_def] >>
  Cases_on ‘p’ >> Cases_on ‘p'’ >> Cases_on ‘p''’ >>
- fs[slice_def, slice'_def, AllCaseEqs()],
+ fs[slice_def, slice_exec_def, AllCaseEqs()],
 
  Cases_on `e_exec ctx g_scope_list scopes_stack e1` >> (
   fs [e_exec_def]
