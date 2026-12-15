@@ -858,10 +858,10 @@ fun translate_p4 progname dict actx astate n_max debug_mode inlogic =
    then
     let
      val actx_debug_def =
-      Define ‘actx_debug (n:num) : v1model_ascope' actx' = ^actx’;
+      Define ‘actx_debug (n:num) : v1model_ascope_cake actx_cake = ^actx’;
 
      val astate_debug_def =
-      Define ‘astate_debug (n:num) : v1model_ascope' astate' = ^astate’;
+      Define ‘astate_debug (n:num) : v1model_ascope_cake astate_cake = ^astate’;
 
      val n_max_debug_def =
       Define ‘n_max_debug (n:num) : num = ^n_max’;
@@ -872,20 +872,20 @@ fun translate_p4 progname dict actx astate n_max debug_mode inlogic =
 
      val _ = translate n_max_debug_def;
 
-     val p4_append_input_list'_debug_def =
-      Define ‘p4_append_input_list'_debug input astate : v1model_ascope' astate' = p4_append_input_list' input astate’;
-     val _ = translate p4_append_input_list'_debug_def;
+     val p4_append_input_list_cake_debug_def =
+      Define ‘p4_append_input_list_cake_debug input astate : v1model_ascope_cake astate_cake = p4_append_input_list_cake input astate’;
+     val _ = translate p4_append_input_list_cake_debug_def;
 
      val p4_get_output_list_debug_def =
-      Define ‘p4_get_output_list_debug (astate:v1model_ascope' astate') : ((word8 list # num) list) = p4_get_output_list astate’;
+      Define ‘p4_get_output_list_debug (astate:v1model_ascope_cake astate_cake) : ((word8 list # num) list) = p4_get_output_list astate’;
      val _ = translate p4_get_output_list_debug_def;
 
      val get_frame_list_def =
       Define
-       ‘get_frame_list (arch_frame_list':arch_frame_list') : frame_list' option =
+       ‘get_frame_list (arch_frame_list':arch_frame_list_cake) : frame_list_cake option =
 	 case arch_frame_list' of
-         | arch_frame_list'_empty => NONE
-         | arch_frame_list'_regular frame_list =>
+         | arch_frame_list_empty_cake => NONE
+         | arch_frame_list_regular_cake frame_list =>
           SOME frame_list’;
      val _ = translate get_frame_list_def;
 
@@ -909,9 +909,9 @@ fun translate_p4 progname dict actx astate n_max debug_mode inlogic =
          let
           word =
 	   (case funn' of
-	    | funn'_name func_name => func_name
-	    | funn'_inst ext_obj_name => ext_obj_name
-	    | funn'_ext ext_obj_name func_name => func_name)
+	    | funn_name_cake func_name => func_name
+	    | funn_inst_cake ext_obj_name => ext_obj_name
+	    | funn_ext_cake ext_obj_name func_name => func_name)
          in
           ALOOKUP ^dict word’;
      val _ = translate get_funn_string_def;
@@ -921,10 +921,10 @@ fun translate_p4 progname dict actx astate n_max debug_mode inlogic =
       Define
        ‘cake_top_exec (input:(word8 list # num)) =
 	 (case
-	  arch_multi_exec' ^actx
-	   (p4_append_input_list' [input] ^astate) ^n_max of
+	  arch_multi_exec_total_cake ^actx
+	   (p4_append_input_list_cake [input] ^astate) ^n_max of
 	 | SOME res => SOME res
-	 | NONE => NONE) : (v1model_ascope' astate') option’;
+	 | NONE => NONE) : (v1model_ascope_cake astate_cake) option’;
 
      (* TODO: This is the bottleneck... *)
      val _ = translate cake_top_exec_def;
@@ -938,9 +938,9 @@ fun translate_p4 progname dict actx astate n_max debug_mode inlogic =
       Define
        ‘cake_top_exec input =
 	 case
-	  arch_multi_exec' ^actx
-	   (p4_append_input_list' [input] ^astate) ^n_max of
-	 | SOME res => SOME $ p4_get_output_list' res
+	  arch_multi_exec_total_cake ^actx
+	   (p4_append_input_list_cake [input] ^astate) ^n_max of
+	 | SOME res => SOME $ p4_get_output_list_cake res
 	 | NONE => NONE’;
 
      (* TODO: This is the bottleneck... *)

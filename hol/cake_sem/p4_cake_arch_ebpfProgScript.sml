@@ -25,65 +25,65 @@ val _ = ml_prog_update (open_module "p4_cake_arch_ebpfProg");
 
 (* Architectural functions: *)
 
-val _ = translate v_map_to_scope'_def;
+val _ = translate v_map_to_scope_cake_def;
 val _ = translate oCONS_def;
-val _ = translate scope_to_vmap'_def;
+val _ = translate scope_to_vmap_cake_def;
 
-val _ = translate ebpf_ascope_lookup'_def;
-val _ = translate ebpf_ascope_update'_def;
-val _ = translate ebpf_ascope_update_v_map'_def;
+val _ = translate ebpf_ascope_lookup_cake_def;
+val _ = translate ebpf_ascope_update_cake_def;
+val _ = translate ebpf_ascope_update_v_map_cake_def;
 
-val _ = translate lookup_lval_header'_def;
+val _ = translate lookup_lval_header_cake_def;
 val _ = translate (EVAL “w2v (w:word8)” |> SIMP_RULE (srw_ss()) [word_bit_test,word_bit_def,word_bit]);
 val _ = translate w8_to_v_def;
 val _ = translate byte_list_to_bool_list_take_def;
 val _ = translate lookup_ascope_gen_def;
-val _ = translate size_in_bits'_def;
-val _ = translate set_bool'_def;
-val _ = translate set_bit'_def;
-val _ = translate set_fields'_def;
-val _ = translate set_header'_def;
+val _ = translate size_in_bits_cake_def;
+val _ = translate set_bool_cake_def;
+val _ = translate set_bit_cake_def;
+val _ = translate set_fields_cake_def;
+val _ = translate set_header_cake_def;
 val _ = translate update_ascope_gen_def;
-val _ = translate packet_in_extract_gen'_def;
-val _ = translate ebpf_packet_in_extract'_def;
+val _ = translate packet_in_extract_gen_cake_def;
+val _ = translate ebpf_packet_in_extract_cake_def;
 
-val _ = translate set_struct'_def;
-val _ = translate set_v'_def;
-val _ = translate packet_in_lookahead_gen'_def;
-val _ = translate ebpf_packet_in_lookahead'_def;
+val _ = translate set_struct_cake_def;
+val _ = translate set_v_cake_def;
+val _ = translate packet_in_lookahead_gen_cake_def;
+val _ = translate ebpf_packet_in_lookahead_cake_def;
 
-val _ = translate lookup_lval_bit32'_def;
-val _ = translate packet_in_advance_gen'_def;
-val _ = translate ebpf_packet_in_advance'_def;
+val _ = translate lookup_lval_bit32_cake_def;
+val _ = translate packet_in_advance_gen_cake_def;
+val _ = translate ebpf_packet_in_advance_cake_def;
 
-val _ = translate flatten_v_l'_def;
+val _ = translate flatten_v_l_cake_def;
 val _ = translate v2w8_def;
 val _ = translate bool_list_to_byte_list_def;
-val _ = translate packet_out_emit_gen'_def;
-val _ = translate ebpf_packet_out_emit'_def;
+val _ = translate packet_out_emit_gen_cake_def;
+val _ = translate ebpf_packet_out_emit_cake_def;
 
-val _ = translate verify_gen'_def;
-val _ = translate ebpf_verify'_def;
+val _ = translate verify_gen_cake_def;
+val _ = translate ebpf_verify_cake_def;
 
 (* Extern implementations *)
 
-val _ = translate CounterArray_construct'_def;
+val _ = translate CounterArray_construct_cake_def;
 
-val _ = translate CounterArray_increment'_def;
+val _ = translate CounterArray_increment_cake_def;
 
-val _ = translate CounterArray_add'_def;
+val _ = translate CounterArray_add_cake_def;
 
 (* Misc. arch functions *)
 
-val _ = translate ebpf_input_f'_def;
+val _ = translate ebpf_input_f_cake_def;
 
-val _ = translate ebpf_reduce_nonout'_def;
+val _ = translate ebpf_reduce_nonout_cake_def;
 
-val _ = translate ebpf_copyin_pbl'_def;
+val _ = translate ebpf_copyin_pbl_cake_def;
 
-val _ = translate ebpf_lookup_obj'_def;
-val _ = translate ebpf_inputPort_to_num'_def;
-val _ = translate ebpf_output_f'_def;
+val _ = translate ebpf_lookup_obj_cake_def;
+val _ = translate ebpf_inputPort_to_num_cake_def;
+val _ = translate ebpf_output_f_cake_def;
 
 
 val _ =
@@ -91,20 +91,20 @@ val _ =
  then
   let
 (*
-   val _ = translate match_all_e_alt''_def;
+   val _ = translate match_all_e_alt_cake_words_def;
 *)
-   val _ = translate FOLDL_MATCH''_def;
+   val _ = translate FOLDL_MATCH_cake_words_def;
    val _ = translate e_list_to_word64s_list_def;
-   val _ = translate ebpf_apply_table_f''_def;
+   val _ = translate ebpf_apply_table_f_cake_words_def;
   in
    ()
   end
  else
   let
-   val _ = translate match_all'_def;
-   val _ = translate FOLDL_MATCH_alt'_def;
-   val _ = translate FOLDL_MATCH'_def;
-   val _ = translate ebpf_apply_table_f'_def;
+   val _ = translate match_all_cake_def;
+   val _ = translate FOLDL_MATCH_alt_cake_def;
+   val _ = translate FOLDL_MATCH_cake_def;
+   val _ = translate ebpf_apply_table_f_cake_def;
   in
    ()
   end

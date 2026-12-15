@@ -62,35 +62,35 @@ gs[definition "n2v_side_def", n2l_side_thm]
 QED
 val _ = update_precondition n2v_side;
 
-val _ = translate find_topmost_map'_def;
-val _ = translate lookup_map'_def;
-val _ = translate lookup_vexp2'_def;
-val _ = translate is_v'_def;
-val _ = translate e_exec_acc'_def;
+val _ = translate find_topmost_map_cake_def;
+val _ = translate lookup_map_cake_def;
+val _ = translate lookup_vexp2_cake_def;
+val _ = translate is_v_cake_def;
+val _ = translate e_exec_acc_cake_def;
 val _ = translate INDEX_FIND_def;
-val _ = translate is_const'_def;
-val _ = translate unred_mem'_def;
-val _ = translate unred_mem_index'_def;
+val _ = translate is_const_cake_def;
+val _ = translate unred_mem_cake_def;
+val _ = translate unred_mem_index_cake_def;
 val _ = translate MAP_SND_def;
-val _ = translate v_of_e'_def;
-val _ = translate vl_of_el'_def;
+val _ = translate v_of_e_cake_def;
+val _ = translate vl_of_el_cake_def;
 val _ = translate MAP_FST_def;
 val _ = translate oEL_def;
 val _ = translate listTheory.LUPDATE_DEF;
 
 (* Function call *)
-val _ = translate lookup_funn_sig_body'_def;
+val _ = translate lookup_funn_sig_body_cake_def;
 val _ = translate is_d_out_def;
-val _ = translate get_lval_of_e'_def;
-val _ = translate is_e_lval'_def;
-val _ = translate is_arg_red'_def;
-val _ = translate find_unred_arg'_def;
-val _ = translate unred_arg_index'_def;
+val _ = translate get_lval_of_e_cake_def;
+val _ = translate is_e_lval_cake_def;
+val _ = translate is_arg_red_cake_def;
+val _ = translate find_unred_arg_cake_def;
+val _ = translate unred_arg_index_cake_def;
 val _ = translate listTheory.FOLDL;
-val _ = translate find_topmost_map'_def;
-val _ = translate lookup_map'_def;
-val _ = translate lookup_v'_def;
-val _ = translate acc_f'_def;
+val _ = translate find_topmost_map_cake_def;
+val _ = translate lookup_map_cake_def;
+val _ = translate lookup_v_cake_def;
+val _ = translate acc_f_cake_def;
 
 val _ = translate rich_listTheory.SEG;
 Theorem seg_side_thm:
@@ -114,18 +114,18 @@ simp[Once $ definition "slice_exec_side_def"] \\
 simp[Once $ definition "bitv_bitslice_side_def"]
 QED
 val _ = update_precondition slice_exec_side;
-val _ = translate slice_lval'_def;
-val _ = translate lookup_lval''_def;
+val _ = translate slice_lval_cake_def;
+val _ = translate lookup_lval_cake_def;
 
 val _ = translate is_d_in_def;
 val _ = translate bitstringTheory.extend_def;
 val _ = translate init_out_v_cake_def;
-val _ = translate one_arg_val_for_newscope'_def;
+val _ = translate one_arg_val_for_newscope_cake_def;
 val _ = translate AFUPDKEY_def;
 val _ = translate AUPDATE_def;
-val _ = translate update_arg_for_newscope'_def;
-val _ = translate all_arg_update_for_newscope'_def;
-val _ = translate copyin'_def;
+val _ = translate update_arg_for_newscope_cake_def;
+val _ = translate all_arg_update_for_newscope_cake_def;
+val _ = translate copyin_cake_def;
 
 (* Cast *)
 val _ = translate bitstringTheory.zero_extend_def;
@@ -136,7 +136,7 @@ val _ = translate bitv_cast_def;
 val _ = translate oHD_def;
 val _ = translate to_bool_cast_exec_def;
 val _ = translate cast_exec_def;
-val _ = translate e_exec_cast'_def;
+val _ = translate e_exec_cast_cake_def;
 
 (* Unops *)
 val _ = translate bitv_1comp_def;
@@ -147,8 +147,8 @@ Proof
 gs[definition "bitv_2comp_side_def", arithmeticTheory.LT_IMP_LE, bitstringTheory.v2n_lt]
 QED
 val _ = update_precondition bitv_2comp_side;
-val _ = translate unop_exec'_def;
-val _ = translate e_exec_unop'_def;
+val _ = translate unop_exec_cake_def;
+val _ = translate e_exec_unop_cake_def;
 
 (* Binops *)
 val _ = translate bitv_ls_def;
@@ -159,7 +159,7 @@ val _ = translate get_bitv_binpred_def;
 val _ = translate bitv_binpred_def;
 
 val _ = translate is_short_circuitable_def;
-val _ = translate e_exec_short_circuit'_def;
+val _ = translate e_exec_short_circuit_cake_def;
 
 val _ = translate bitv_mul_def;
 val _ = translate bitv_div_def;
@@ -190,8 +190,8 @@ val _ = translate (EVAL “w2v (w:word64)” |> SIMP_RULE (srw_ss()) [word_bit_t
 val _ = translate (word_eq_def |> INST_TYPE [alpha|->match_width] |> INST_TYPE [beta|->match_width]);
 *)
 
-val _ = translate binop_exec'_def;
-val _ = translate e_exec_binop'_def;
+val _ = translate binop_exec_cake_def;
+val _ = translate e_exec_binop_cake_def;
 
 (* Select *)
 val _ =
@@ -232,11 +232,11 @@ val _ =
    val _ = update_precondition nzcv_side;
    val _ = translate (word_ls_def |> INST_TYPE [alpha|->match_width]);
    val _ = translate (word_lo_def |> INST_TYPE [alpha|->match_width]);
-   val _ = translate p4_match_range''_def;
-   val _ = translate p4_match_mask''_def;
-   val _ = translate match''_def;
-   val _ = translate match_all''_def;
-   val _ = translate match_all_first''_def;
+   val _ = translate p4_match_range_cake_words_def;
+   val _ = translate p4_match_mask_cake_words_def;
+   val _ = translate match_cake_words_def;
+   val _ = translate match_all_cake_words_def;
+   val _ = translate match_all_first_cake_words_def;
 
    val v2w_64_thm = Q.prove(
     ‘!v. v2w v = (n2w (v2n v)):word64’,
@@ -250,116 +250,116 @@ val _ =
   end
  else
   let
-   val _ = translate p4_match_mask'_def;
-   val _ = translate p4_match_range'_def;
-   val _ = translate match'_def;
-   val _ = translate match_all'_def;
+   val _ = translate p4_match_mask_cake_def;
+   val _ = translate p4_match_range_cake_def;
+   val _ = translate match_cake_def;
+   val _ = translate match_all_cake_def;
 
-   val _ = translate pre_match_check'_def;
+   val _ = translate pre_match_check_cake_def;
   in
    ()
   end
 ;
 
-val _ = translate e_exec_select'_def;
+val _ = translate e_exec_select_cake_def;
 
 (* Concatenation *)
 val _ = translate bitv_concat_def;
-val _ = translate e_exec_concat'_def;
-val _ = translate is_v_bit'_def;
+val _ = translate e_exec_concat_cake_def;
+val _ = translate is_v_bit_cake_def;
 
 (* Slicing *)
-val _ = translate e_exec_slice'_def;
+val _ = translate e_exec_slice_cake_def;
 
 (* The whole expression-level semantics: *)
-val _ = translate e_exec'_def;
+val _ = translate e_exec_cake_def;
 
 
 (** Statement semantics **)
 
 (* Assignment *)
-val _ = translate lookup_out'_def;
+val _ = translate lookup_out_cake_def;
 val _ = translate listTheory.INDEX_OF_def;
 val _ = translate replace_bits_def;
-val _ = translate assign_to_slice'_def;
-val _ = translate assign'_def;
-val _ = translate stmt_exec_ass'_def;
+val _ = translate assign_to_slice_cake_def;
+val _ = translate assign_cake_def;
+val _ = translate stmt_exec_ass_cake_def;
 val _ = translate oDROP_def;
 val _ = translate oTAKE_def;
 val _ = translate get_e_ctx_def;
 
 (* Conditional *)
-val _ = translate is_v_bool'_def;
-val _ = translate stmt_exec_cond'_def;
+val _ = translate is_v_bool_cake_def;
+val _ = translate stmt_exec_cond_cake_def;
 
 (* Block *)
 val _ = translate init_v_from_tau_cake_def;
-val _ = translate declare_list_in_fresh_scope'_def;
+val _ = translate declare_list_in_fresh_scope_cake_def;
 
 (* Return *)
-val _ = translate get_v'_def;
+val _ = translate get_v_cake_def;
 
 (* Sequence *)
-val _ = translate is_empty'_def;
+val _ = translate is_empty_cake_def;
 
 (* Transition *)
-val _ = translate is_v_str'_def;
-val _ = translate stmt_exec_trans'_def;
+val _ = translate is_v_str_cake_def;
+val _ = translate stmt_exec_trans_cake_def;
 
 (* Apply *)
-val _ = translate index_not_const'_def;
-val _ = translate is_consts_exec'_def;
+val _ = translate index_not_const_cake_def;
+val _ = translate is_consts_exec_cake_def;
 
 (* Extern *)
-val _ = translate lookup_ext_fun'_def;
-val _ = translate separate'_def;
-val _ = translate stmt_exec'_def;
+val _ = translate lookup_ext_fun_cake_def;
+val _ = translate separate_cake_def;
+val _ = translate stmt_exec_cake_def;
 
 
 (** Frame semantics **)
 
-val _ = translate scopes_to_pass'_def;
-val _ = translate map_to_pass'_def;
-val _ = translate tbl_to_pass'_def;
-val _ = translate scopes_to_retrieve'_def;
+val _ = translate scopes_to_pass_cake_def;
+val _ = translate map_to_pass_cake_def;
+val _ = translate tbl_to_pass_cake_def;
+val _ = translate scopes_to_retrieve_cake_def;
 
 val _ = translate is_d_none_in_def;
-val _ = translate update_return_frame'_def;
-val _ = translate copyout'_def;
-val _ = translate frames_exec'_def;
+val _ = translate update_return_frame_cake_def;
+val _ = translate copyout_cake_def;
+val _ = translate frames_exec_cake_def;
 
 
 (** Arch semantics **)
 
 val _ = translate lookup_block_body_def;
 val _ = translate oLASTN_def;
-val _ = translate declare_list_in_scope'_def;
+val _ = translate declare_list_in_scope_cake_def;
 val _ = translate AUPDATE_LIST_def;
-val _ = translate var_star_updates_of_func_map'_def;
-val _ = translate var_star_updates_of_ext_map'_def;
-val _ = translate initialise_var_stars'_def;
+val _ = translate var_star_updates_of_func_map_cake_def;
+val _ = translate var_star_updates_of_ext_map_cake_def;
+val _ = translate initialise_var_stars_cake_def;
 val _ = translate state_fin_exec_def;
-val _ = translate set_fin_status'_def;
+val _ = translate set_fin_status_cake_def;
 
-val _ = translate arch_exec'_def;
+val _ = translate arch_exec_cake_def;
 
-val _ = translate arch_multi_exec'_def;
+val _ = translate arch_multi_exec_total_cake_def;
 
 (** Core arch implementation **)
 
-val _ = translate header_is_valid'_def;
+val _ = translate header_is_valid_cake_def;
 
-val _ = translate header_set_valid'_def;
+val _ = translate header_set_valid_cake_def;
 
-val _ = translate header_set_invalid'_def;
+val _ = translate header_set_invalid_cake_def;
 
 (* Common extern functions: *)
 
 val _ = translate oTAKE_DROP_def;
 val _ = translate v2w16s'''_def;
-val _ = translate header_entries2v'_def;
+val _ = translate header_entries2v_cake_def;
 val _ = translate v2w16s''_def;
-val _ = translate p4_cake_archTheory.get_checksum_incr''_def;
+val _ = translate p4_cake_archTheory.get_checksum_incr_cake_def;
 
 val _ = translate add_with_carry'_def;
 val _ = translate add_ones_complement_def;
@@ -406,8 +406,8 @@ val _ = update_precondition compute_checksum16_side;
 
 (** For wrapper, rewrites, et.c. **)
 
-val _ = translate p4_append_input_list'_def;
-val _ = translate p4_get_output_list'_def;
+val _ = translate p4_append_input_list_cake_def;
+val _ = translate p4_get_output_list_cake_def;
 
 val _ = translate word_def;
 

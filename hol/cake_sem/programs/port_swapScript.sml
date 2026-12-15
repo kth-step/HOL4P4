@@ -189,7 +189,7 @@ val (dict', actx', astate') =
 
 (*
 
-val res = dest_some $ rhs $ concl $ EVAL “arch_multi_exec' ^actx' (p4_append_input_list' [^input] ^astate') 200”
+val res = dest_some $ rhs $ concl $ EVAL “arch_multi_exec_total_cake ^actx' (p4_append_input_list_cake [^input] ^astate') 200”
 
 
 UDP output:

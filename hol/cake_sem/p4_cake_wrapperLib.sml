@@ -71,7 +71,7 @@ fun append_prog_p4_wrapper debug_mode () =
        ;’;
 
       val _ = append_prog o process_topdecs $
-       ‘fun get_scope_list ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope' astate') =
+       ‘fun get_scope_list ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope_cake astate_cake) =
 	 case get_frame_list arch_frame_list' of
            None =>
           let
@@ -90,7 +90,7 @@ fun append_prog_p4_wrapper debug_mode () =
 	    end);’;
 
       val _ = append_prog o process_topdecs $
-       ‘fun get_block_index ((i, (io_list, (io_list', ascope))):v1model_ascope' aenv') = i;’;
+       ‘fun get_block_index ((i, (io_list, (io_list', ascope))):v1model_ascope_cake aenv_cake) = i;’;
 
       val _ = append_prog o process_topdecs $
        ‘fun print_frame_name frame_list =
@@ -103,11 +103,11 @@ fun append_prog_p4_wrapper debug_mode () =
 	   | [] => String.implode (empty_frame_list 1)));’;
 
       val _ = append_prog o process_topdecs $
-       ‘fun arch_multi_exec'_debug (actx:v1model_ascope' actx') ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope' astate') (fuel:int) =
+       ‘fun arch_multi_exec_total_cake_debug (actx:v1model_ascope_cake actx_cake) ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope_cake astate_cake) (fuel:int) =
 	 (case fuel of
-	    0 => Some ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope' astate')
+	    0 => Some ((aenv, (g_scope_list', (arch_frame_list', status'))):v1model_ascope_cake astate_cake)
 	  | n =>
-	   (case arch_exec' actx ((aenv, (g_scope_list', (arch_frame_list', status')))) of
+	   (case arch_exec_cake actx ((aenv, (g_scope_list', (arch_frame_list', status')))) of
 	      Some astate' =>
              let
               val _ = (print ("At fuel "); print_int fuel; print ": State before exec: ")
@@ -118,7 +118,7 @@ fun append_prog_p4_wrapper debug_mode () =
                    | Some frame_list => (print "regular frame list, "; print_frame_name frame_list; print ".\n"))
 
              in
-	      arch_multi_exec'_debug actx astate' (n-1)
+	      arch_multi_exec_total_cake_debug actx astate' (n-1)
              end
 	    | None =>
              Some ((aenv, (g_scope_list', (arch_frame_list', status'))))));’;
@@ -126,8 +126,8 @@ fun append_prog_p4_wrapper debug_mode () =
       val _ = append_prog o process_topdecs $
       ‘fun cake_top_exec_debug (input:((bool list) * int)) = 
 	 (case
-	  arch_multi_exec'_debug (actx_debug 1)
-	   (p4_append_input_list'_debug [input] (astate_debug 1)) (n_max_debug 1) of
+	  arch_multi_exec_total_cake_debug (actx_debug 1)
+	   (p4_append_input_list_cake_debug [input] (astate_debug 1)) (n_max_debug 1) of
 	   Some res => Some (p4_get_output_list_debug res)
 	  | None => None);’;
 
@@ -213,10 +213,10 @@ fun translate_p4 progname dict actx astate n_max debug_mode =
    then
     let
      val actx_debug_def =
-      Define ‘actx_debug (n:num) : v1model_ascope' actx' = ^actx’;
+      Define ‘actx_debug (n:num) : v1model_ascope_cake actx_cake = ^actx’;
 
      val astate_debug_def =
-      Define ‘astate_debug (n:num) : v1model_ascope' astate' = ^astate’;
+      Define ‘astate_debug (n:num) : v1model_ascope_cake astate_cake = ^astate’;
 
      val n_max_debug_def =
       Define ‘n_max_debug (n:num) : num = ^n_max’;
@@ -229,20 +229,20 @@ fun translate_p4 progname dict actx astate n_max debug_mode =
 
 
 
-     val p4_append_input_list'_debug_def =
-      Define ‘p4_append_input_list'_debug input astate : v1model_ascope' astate' = p4_append_input_list' input astate’;
-     val _ = translate p4_append_input_list'_debug_def;
+     val p4_append_input_list_cake_debug_def =
+      Define ‘p4_append_input_list_cake_debug input astate : v1model_ascope_cake astate_cake = p4_append_input_list_cake input astate’;
+     val _ = translate p4_append_input_list_cake_debug_def;
 
      val p4_get_output_list_debug_def =
-      Define ‘p4_get_output_list_debug (astate:v1model_ascope' astate') : ((bool list # num) list) = p4_get_output_list astate’;
+      Define ‘p4_get_output_list_debug (astate:v1model_ascope_cake astate_cake) : ((bool list # num) list) = p4_get_output_list astate’;
      val _ = translate p4_get_output_list_debug_def;
 
      val get_frame_list_def =
       Define
-       ‘get_frame_list (arch_frame_list':arch_frame_list') : frame_list' option =
+       ‘get_frame_list (arch_frame_list':arch_frame_list_cake) : frame_list_cake option =
 	 case arch_frame_list' of
-         | arch_frame_list'_empty => NONE
-         | arch_frame_list'_regular frame_list =>
+         | arch_frame_list_empty_cake => NONE
+         | arch_frame_list_regular_cake frame_list =>
           SOME frame_list’;
      val _ = translate get_frame_list_def;
 
@@ -266,9 +266,9 @@ fun translate_p4 progname dict actx astate n_max debug_mode =
          let
           word =
 	   (case funn' of
-	    | funn'_name func_name => func_name
-	    | funn'_inst ext_obj_name => ext_obj_name
-	    | funn'_ext ext_obj_name func_name => func_name)
+	    | funn_name_cake func_name => func_name
+	    | funn_inst_cake ext_obj_name => ext_obj_name
+	    | funn_ext_cake ext_obj_name func_name => func_name)
          in
           ALOOKUP ^dict word’;
      val _ = translate get_funn_string_def;
@@ -278,10 +278,10 @@ fun translate_p4 progname dict actx astate n_max debug_mode =
       Define
        ‘cake_top_exec (input:(bool list # num)) =
 	 (case
-	  arch_multi_exec' ^actx
-	   (p4_append_input_list' [input] ^astate) ^n_max of
+	  arch_multi_exec_total_cake ^actx
+	   (p4_append_input_list_cake [input] ^astate) ^n_max of
 	 | SOME res => SOME res
-	 | NONE => NONE) : (v1model_ascope' astate') option’;
+	 | NONE => NONE) : (v1model_ascope_cake astate_cake) option’;
 
      (* TODO: This is the bottleneck... *)
      val _ = translate cake_top_exec_def;
@@ -295,8 +295,8 @@ fun translate_p4 progname dict actx astate n_max debug_mode =
       Define
        ‘cake_top_exec input =
 	 case
-	  arch_multi_exec' ^actx
-	   (p4_append_input_list' [input] ^astate) ^n_max of
+	  arch_multi_exec_total_cake ^actx
+	   (p4_append_input_list_cake [input] ^astate) ^n_max of
 	 | SOME res => SOME $ p4_get_output_list res
 	 | NONE => NONE’;
 

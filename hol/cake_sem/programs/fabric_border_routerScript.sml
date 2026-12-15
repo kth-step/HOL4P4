@@ -12161,7 +12161,7 @@ val (dict', actx', astate') =
 
 (* Test of IPv4 path:
         
-rhs $ concl $ EVAL “arch_multi_exec' ^actx' (THE $ p4_append_input_list' [^input_tm] ^astate') 1650”
+rhs $ concl $ EVAL “arch_multi_exec_total_cake ^actx' (THE $ p4_append_input_list_cake [^input_tm] ^astate') 1650”
 
 val res = rhs $ concl $ EVAL “FLAT $ MAP w2v [2w; 17w; 34w; 51w; 68w; 2w; 2w; 17w; 34w; 51w; 68w; 4w; 8w; 0w;
            115w; 56w; 193w; 72w; 9w; 86w; 65w; 54w; 16w; 17w; 117w; 245w;

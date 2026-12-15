@@ -47,11 +47,11 @@ fun ascope_of_arch arch_opt_tm =
 (* The ascope type of the CakeML-translated semantics, as a string, for output *)
 fun ascope'_of_arch arch_opt_tm =
  if is_arch_vss $ dest_some arch_opt_tm
- then "“:vss_ascope'”"
+ then "“:vss_ascope_cake”"
  else if is_arch_ebpf $ dest_some arch_opt_tm
- then "“:ebpf_ascope'”"
+ then "“:ebpf_ascope_cake”"
  else if is_arch_v1model $ dest_some arch_opt_tm
- then "“:v1model_ascope'”"
+ then "“:v1model_ascope_cake”"
  else "“:'a”"
 ;
 
@@ -767,7 +767,7 @@ val (v2w8l_tm, mk_v2w8l, dest_v2w8l, is_v2w8l) =
   syntax_fns1 "p4_aux" "v2w8l";
 
 (* The test theorem for the CakeML-translated semantics (hol4p4exe modes): the program is
- * transformed by transform_program and run by arch_multi_exec''. Only supports STF files
+ * transformed by transform_program and run by arch_multi_exec_cake. Only supports STF files
  * with one phase (no table updates after packets) *)
 fun output_test_cake_theorem outstream valname arch_opt (phases:(string * (string * term * int * string * term) list * stf_restype list * (int * term list) list * (int * term list * bool) list) list) =
  let
@@ -799,11 +799,11 @@ fun output_test_cake_theorem outstream valname arch_opt (phases:(string * (strin
   val theorem =
    String.concat ["?n ab_index' ascope' g_scope_list' arch_frame_list' status' ",
                   terms_to_string out_vars', ".\n",
-                  "arch_multi_exec'' ^", actx_name, "' ^", astate, "' n =\n",
+                  "arch_multi_exec_cake ^", actx_name, "' ^", astate, "' n =\n",
                   " SOME ((ab_index', [], ", term_to_string out_packets,
                   ", ascope'), g_scope_list', arch_frame_list', status')\n",
                   "Proof\n",
-                  "p4_eval_test_tac' ", ascope'_of_arch arch_opt, " ", actx_name, "' ", astate, "'\n",
+                  "p4_eval_test_cake_tac ", ascope'_of_arch arch_opt, " ", actx_name, "' ", astate, "'\n",
                   "QED\n\n"]
   val _ = TextIO.output (outstream, theorem);
  in

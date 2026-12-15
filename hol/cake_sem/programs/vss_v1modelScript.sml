@@ -720,11 +720,11 @@ val (dict', actx', astate') =
 
 (*
 
-val astate'2_opt = rhs $ concl $ EVAL “arch_multi_exec' ^actx' (THE $ p4_append_input_bool_list' [^input] ^astate') 267”
+val astate'2_opt = rhs $ concl $ EVAL “arch_multi_exec_total_cake ^actx' (THE $ p4_append_input_bool_list_cake [^input] ^astate') 267”
 
 val astate'2 = dest_some astate'2_opt
 
-val astate'2_opt = rhs $ concl $ EVAL “arch_multi_exec' ^actx' (THE $ p4_append_input_bool_list' [^input] ^astate'2) 267”
+val astate'2_opt = rhs $ concl $ EVAL “arch_multi_exec_total_cake ^actx' (THE $ p4_append_input_bool_list_cake [^input] ^astate'2) 267”
 
 val res =
  bool_list_to_hex $ rhs $ concl $ EVAL “FLAT $ MAP w2v ([2w; 17w; 34w; 51w; 68w; 2w; 2w; 17w; 34w; 51w; 68w; 4w; 8w; 0w;

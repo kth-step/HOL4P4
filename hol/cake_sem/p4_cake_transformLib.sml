@@ -188,7 +188,7 @@ fun transform_actx arch dict actx =
      val param1' = dest_some $ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “transform_v ^dict''' ^param1”
      val param2' = dest_some $ rhs $ concl $ computeLib.RESTR_EVAL_CONV [“word”] “transform_v ^dict''' ^param2”
     in
-     (mk_comb (mk_comb (“v1model_input_f'”, n), mk_pair (param1', param2')),
+     (mk_comb (mk_comb (“v1model_input_f_cake”, n), mk_pair (param1', param2')),
       dict''')
     end
    else
@@ -196,7 +196,7 @@ fun transform_actx arch dict actx =
      (* The argument of ebpf_input_f is the number of persistent extern objects *)
      val n = snd $ dest_comb input_f
     in
-     (mk_comb (“ebpf_input_f'”, n), dict')
+     (mk_comb (“ebpf_input_f_cake”, n), dict')
     end
   val actx'_opt =
    if arch = "v1model"
@@ -219,26 +219,26 @@ fun transform_actx arch dict actx =
       List.mapPartial
        (fn (name, ff) =>
          let val w_opt = rhs $ concl $ EVAL “ALOOKUP ^dict''' ^(stringSyntax.fromMLstring name)”
-         in if is_some w_opt then SOME (mk_pair (dest_some w_opt, mk_comb (“ffblock'_ff:(v1model_ascope' -> v1model_ascope' option) -> v1model_ascope' ffblock'”, ff))) else NONE end)
-       [("postparser", “v1model_postparser'”),
-        ("preingress", “v1model_preingress'”),
-        ("traffic_manager", “v1model_traffic_manager'”),
-        ("next_copy", “v1model_next_copy'”)]
+         in if is_some w_opt then SOME (mk_pair (dest_some w_opt, mk_comb (“ffblock_ff_cake:(v1model_ascope_cake -> v1model_ascope_cake option) -> v1model_ascope_cake ffblock_cake”, ff))) else NONE end)
+       [("postparser", “v1model_postparser_cake”),
+        ("preingress", “v1model_preingress_cake”),
+        ("traffic_manager", “v1model_traffic_manager_cake”),
+        ("next_copy", “v1model_next_copy_cake”)]
     in
      (dict''',
       list_mk_pair [
-       “^ab_list':ab_list'”,
-       “^pblock_map':pblock_map'”,
-       mk_list (ffblocks, “:(identifier # v1model_ascope' ffblock')”),
-       “(^input_f'):v1model_ascope' input_f'”,
-       “v1model_output_f':v1model_ascope' output_f'”,
-       “v1model_copyin_pbl':v1model_ascope' copyin_pbl'”,
-       “v1model_copyout_pbl':v1model_ascope' copyout_pbl'”,
+       “^ab_list':ab_list_cake”,
+       “^pblock_map':pblock_map_cake”,
+       mk_list (ffblocks, “:(identifier # v1model_ascope_cake ffblock_cake)”),
+       “(^input_f'):v1model_ascope_cake input_f_cake”,
+       “v1model_output_f_cake:v1model_ascope_cake output_f_cake”,
+       “v1model_copyin_pbl_cake:v1model_ascope_cake copyin_pbl_cake”,
+       “v1model_copyout_pbl_cake:v1model_ascope_cake copyout_pbl_cake”,
        if matching_optimization
-       then “v1model_apply_table_f'':v1model_ascope' apply_table_f'”
-       else “v1model_apply_table_f':v1model_ascope' apply_table_f'”,
-       “^ext_map':v1model_ascope' ext_map'”,
-       “^func_map':func_map'”])
+       then “v1model_apply_table_f_cake_words:v1model_ascope_cake apply_table_f_cake”
+       else “v1model_apply_table_f_cake:v1model_ascope_cake apply_table_f_cake”,
+       “^ext_map':v1model_ascope_cake ext_map_cake”,
+       “^func_map':func_map_cake”])
     end
    else
     let
@@ -249,44 +249,44 @@ fun transform_actx arch dict actx =
     in
      (dict''',
       list_mk_pair [
-       “^ab_list':ab_list'”,
-       “^pblock_map':pblock_map'”,
+       “^ab_list':ab_list_cake”,
+       “^pblock_map':pblock_map_cake”,
        (* The parser_reject block of p4_ebpf is the identity here, as before *)
        (case rhs $ concl $ EVAL “ALOOKUP ^dict''' "parser_reject"” of
           w_opt => if is_some w_opt
-                   then “[(^(dest_some w_opt), ffblock'_ff (\ascope. SOME ascope))]:ebpf_ascope' ffblock_map'”
-                   else “[]:ebpf_ascope' ffblock_map'”),
-       “(^input_f'):ebpf_ascope' input_f'”,
-       “ebpf_output_f':ebpf_ascope' output_f'”,
-       “ebpf_copyin_pbl':ebpf_ascope' copyin_pbl'”,
-       “ebpf_copyout_pbl':ebpf_ascope' copyout_pbl'”,
+                   then “[(^(dest_some w_opt), ffblock_ff_cake (\ascope. SOME ascope))]:ebpf_ascope_cake ffblock_map_cake”
+                   else “[]:ebpf_ascope_cake ffblock_map_cake”),
+       “(^input_f'):ebpf_ascope_cake input_f_cake”,
+       “ebpf_output_f_cake:ebpf_ascope_cake output_f_cake”,
+       “ebpf_copyin_pbl_cake:ebpf_ascope_cake copyin_pbl_cake”,
+       “ebpf_copyout_pbl_cake:ebpf_ascope_cake copyout_pbl_cake”,
        if matching_optimization
-       then “ebpf_apply_table_f'':ebpf_ascope' apply_table_f'”
-       else “ebpf_apply_table_f':ebpf_ascope' apply_table_f'”,
-       “^ext_map':ebpf_ascope' ext_map'”,
-       “^func_map':func_map'”])
+       then “ebpf_apply_table_f_cake_words:ebpf_ascope_cake apply_table_f_cake”
+       else “ebpf_apply_table_f_cake:ebpf_ascope_cake apply_table_f_cake”,
+       “^ext_map':ebpf_ascope_cake ext_map_cake”,
+       “^func_map':func_map_cake”])
     end
   else raise Fail "transform_actx failed to translate actx"
  end
 ;
 
 (*
-val match_fun = “(match_all_e_alt'
+val match_fun = “(match_all_e_alt_cake
              (* 00001010.00000000.00000000.00000010 *)
-            [s'_sing $ v'_bit ([F; F; F; F; T; F; T; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
+            [s_sing_cake $ v_bit_cake ([F; F; F; F; T; F; T; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F; F;
                               F; F; F; F; F; F; T; F],32)],4:num)”
 
-is_match_all_e_alt' match_fun
+is_match_all_e_alt_cake match_fun
 *)
 
 (* TODO: Make syntax file *)
 (*
-val (match_all_e_alt'_tm, mk_match_all_e_alt', dest_match_all_e_alt', is_match_all_e_alt') =
-  syntax_fns2 "p4_exec_sem_cake" "match_all_e_alt'";
+val (match_all_e_alt_cake_tm, mk_match_all_e_alt_cake, dest_match_all_e_alt_cake, is_match_all_e_alt_cake) =
+  syntax_fns2 "p4_exec_sem_cake" "match_all_e_alt_cake";
 *)
 (*
-val (match_all_e_alt''_tm, mk_match_all_e_alt'', dest_match_all_e_alt'', is_match_all_e_alt'') =
-  syntax_fns2 "p4_cake_exec_sem" "match_all_e_alt''";
+val (match_all_e_alt_cake_words_tm, mk_match_all_e_alt_cake_words, dest_match_all_e_alt_cake_words, is_match_all_e_alt_cake_words) =
+  syntax_fns2 "p4_cake_exec_sem" "match_all_e_alt_cake_words";
 
 fun transform_match_fun dict match_fun =
  let
@@ -298,15 +298,15 @@ fun transform_match_fun dict match_fun =
    let
     val (t1, t2) = dest_abs f
     val t_name = fst $ dest_var t1
-    val t1' = mk_var (t_name, “:e' list”)
+    val t1' = mk_var (t_name, “:e_cake list”)
     val (match_all, t3) = dest_comb t2
     val (zip, t4) = dest_comb t3
     val (map_tm, s_list) = dest_pair t4
-    val map_tm' = “MAP v'_of_e' ^t1'”;
+    val map_tm' = “MAP v_cake_of_e_cake ^t1'”;
     val s'_list_opt = rhs $ concl $ EVAL “oFOLDR (transform_s ^dict) ^s_list”
    in
     if is_some s'_list_opt
-    then mk_pair (mk_abs (t1', mk_comb (“match_all'”, mk_zip (map_tm', rhs $ concl $ EVAL “MAP FST ^(dest_some s'_list_opt)”))), prio)
+    then mk_pair (mk_abs (t1', mk_comb (“match_all_cake”, mk_zip (map_tm', rhs $ concl $ EVAL “MAP FST ^(dest_some s'_list_opt)”))), prio)
     else raise Fail "transform_match_fun failed to translate set expression list"
    end
   else
@@ -316,7 +316,7 @@ fun transform_match_fun dict match_fun =
     val s'_list_opt = rhs $ concl $ EVAL “oFOLDR (transform_s ^dict) ^s_list”
    in
     if is_some s'_list_opt
-    then mk_pair (mk_comb (match_all_e_alt''_tm, rhs $ concl $ EVAL “MAP FST ^(dest_some s'_list_opt)”), prio)
+    then mk_pair (mk_comb (match_all_e_alt_cake_words_tm, rhs $ concl $ EVAL “MAP FST ^(dest_some s'_list_opt)”), prio)
     else raise Fail "transform_match_fun failed to translate set expression list"
    end
  end
@@ -362,8 +362,8 @@ fun transform_entries dict [] = []
  end
 ;
 *)
-val (tbl'_regular_tm, mk_tbl'_regular, dest_tbl'_regular, is_tbl'_regular) =
-  syntax_fns1 "p4_cake_arch" "tbl'_regular";
+val (tbl_regular_cake_tm, mk_tbl_regular_cake, dest_tbl_regular_cake, is_tbl_regular_cake) =
+  syntax_fns1 "p4_cake_arch" "tbl_regular_cake";
 
 (*
 val tbl = el 1 (fst $ dest_list ctrl);
@@ -383,7 +383,7 @@ fun transform_tbl dict tbl =
     in
      if is_some entries'_opt
      then
-      mk_pair (dest_some name'_opt, mk_tbl'_regular $ dest_some entries'_opt)
+      mk_pair (dest_some name'_opt, mk_tbl_regular_cake $ dest_some entries'_opt)
      else
       raise Fail "transform_tbl_regular failed"
     end
@@ -398,7 +398,7 @@ fun transform_tbl dict tbl =
 
 to
 
- f':(((word64 # word64) list -> (identifier # e_list')))
+ f':(((word64 # word64) list -> (identifier # e_list_cake)))
 
 Make new term:
 
@@ -410,20 +410,20 @@ return an option type: this would solve the issue.
 
  *)
     in
-     mk_pair (dest_some name'_opt, mk_tbl'_impl f')
+     mk_pair (dest_some name'_opt, mk_tbl_impl_cake f')
     end
 *)
   else raise Fail "transform_tbl failed to translate table name (one or more table names could not be found in the dictionary)"
  end
 ;
 fun transform_ctrl dict ctrl =
- mk_list (map (transform_tbl dict) (fst $ dest_list ctrl), “:(^identifier # tbl')”)
+ mk_list (map (transform_tbl dict) (fst $ dest_list ctrl), “:(^identifier # tbl_cake)”)
 ;
 
 (* TODO: Updated ctrl as argument, for now... *)
 (*
 val dict = v1model_dict;
-val ctrl' = “[]:v1model_ctrl'”;
+val ctrl' = “[]:v1model_ctrl_cake”;
 *)
 fun transform_program dict arch actx astate =
  let

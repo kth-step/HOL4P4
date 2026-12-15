@@ -9,10 +9,10 @@ open p4_cake_validationTheory;
 
 val ERR = mk_HOL_ERR "p4_cake_validationLib";
 
-val (arch_multi_exec''_tm, _, dest_arch_multi_exec'', is_arch_multi_exec'') =
-  syntax_fns3 "p4_cake_validation" "arch_multi_exec''";
-val mk_arch_multi_exec'' =
- (fn (ctx, state, fuel) => (#2 (syntax_fns3 "p4_cake_validation" "arch_multi_exec''")) (ctx, state, term_of_int fuel));
+val (arch_multi_exec_cake_tm, _, dest_arch_multi_exec_cake, is_arch_multi_exec_cake) =
+  syntax_fns3 "p4_cake_validation" "arch_multi_exec_cake";
+val mk_arch_multi_exec_cake =
+ (fn (ctx, state, fuel) => (#2 (syntax_fns3 "p4_cake_validation" "arch_multi_exec_cake")) (ctx, state, term_of_int fuel));
 
 fun final_state_is_none step_thm = optionSyntax.is_none $ rhs $ concl step_thm;
 
@@ -22,7 +22,7 @@ fun eval_step_cake' actx comp_thm step_thm =
  let
   val curr_state = the_final_state step_thm
   val step_thm2 =
-   EVAL “^(mk_arch_multi_exec'' (actx, curr_state, 1))”;
+   EVAL “^(mk_arch_multi_exec_cake (actx, curr_state, 1))”;
  in
   if final_state_is_none step_thm2
   then step_thm
@@ -39,8 +39,8 @@ in
 fun eval_step_cake ascope_ty actx astate =
  let
   val step_thm =
-   EVAL “^(mk_arch_multi_exec'' (actx, astate, 1))”;
-  val comp_thm = INST_TYPE [Type.alpha |-> ascope_ty] arch_multi_exec''_comp_n_tl;
+   EVAL “^(mk_arch_multi_exec_cake (actx, astate, 1))”;
+  val comp_thm = INST_TYPE [Type.alpha |-> ascope_ty] arch_multi_exec_cake_comp_n_tl;
  in
   if final_state_is_none step_thm
   then raise UNCHANGED
@@ -127,7 +127,7 @@ val exists_bits_tac =
     end)
 
 in
-fun p4_eval_test_tac' aenv_ty actx astate =
+fun p4_eval_test_cake_tac aenv_ty actx astate =
  let
   (* eval_steps repeatedly evaluates until NONE is reached *)
   val step_thm = eval_step_cake aenv_ty actx astate
